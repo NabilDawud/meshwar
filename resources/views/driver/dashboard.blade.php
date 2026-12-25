@@ -16,8 +16,9 @@
 @endphp
 <div class="p-4 flex flex-col gap-4" x-data="driverDashboard({
     status: @js($route->status ?? 'on_route'),
-    statusArabic: @js($route->status_arabic ?? 'عامل على الخط المعتاد')
-})" x-init="init()">
+    statusArabic: @js($route->status_arabic ?? 'عامل على الخط المعتاد'),
+    routeId: @js($route?->id)
+})">
     <!-- Header Banner -->
     <div class="bg-gradient-to-l from-amber-600 to-amber-700 text-white p-5 rounded-3xl shadow-sm flex items-center justify-between">
         <div>
@@ -195,9 +196,13 @@
                     </div>
                 </div>
                 <span 
-                    class="text-xs font-bold px-2.5 py-1 rounded-full"
-                    :class="isTripActive ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'"
-                    x-text="isTripActive ? 'بث نشط 🟢' : 'متوقف ⚪'"
+                    class="text-xs font-bold px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap"
+                    :class="{
+                        'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300': isTripActive && sending === 'sent',
+                        'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300': isEndWaiting || (isTripActive && sending !== 'sent'),
+                        'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300': !isTripActive && !isEndWaiting
+                    }"
+                    x-text="tripBadge()"
                 ></span>
             </div>
 
@@ -205,9 +210,14 @@
             <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
                 <div class="flex items-center gap-1.5">
                     <span>📍</span>
-                    <span class="font-bold text-slate-700 dark:text-slate-200" x-text="lastLandmark || 'لم يتم البث بعد'"></span>
+                    <span class="font-bold text-slate-700 dark:text-slate-200" x-text="lastLandmark ? 'أقرب محطة: ' + lastLandmark : 'لم يتم البث بعد'"></span>
                 </div>
-                <span class="text-[11px] font-mono text-slate-400" x-text="lastPositionAge"></span>
+                <span class="text-[11px] font-mono text-slate-400" x-text="lastSentText()"></span>
+            </div>
+
+            <!-- Trip ended without internet -->
+            <div x-show="isEndWaiting" x-cloak class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs leading-relaxed">
+                توقف هاتفك عن إرسال الموقع، لكن آخر موقع لك ما زال ظاهراً للركاب. سننهي الرحلة تلقائياً عند عودة الإنترنت.
             </div>
 
             <!-- GPS Warning Alert -->
@@ -244,7 +254,7 @@
 
                 <button 
                     type="button" 
-                    @click="broadcastCurrentPosition"
+                    @click="updatePositionNow"
                     :disabled="!isTripActive || isBroadcasting"
                     class="h-11 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 disabled:opacity-40 rounded-2xl text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1"
                 >
@@ -478,7 +488,7 @@
                     </span>
                     <span class="text-[10px] text-slate-500 dark:text-slate-400">
                         @if($todaySchedule && !empty($todaySchedule['is_day_off']))
-                            مركبتك لن تظهر في بحث وتواجد الركاب اليوم
+                            مركبتك لن تظهر للركاب اليوم إلا إذا بدأت رحلة
                         @else
                             المسار: {{ $todaySchedule['route_name'] ?? ($route->name ?? 'خط السير المعتمد') }}
                         @endif
@@ -535,17 +545,33 @@ function driverDashboard(initialData) {
         activeDirection: '{{ $route->active_direction ?? 'outbound' }}',
         activeDirectionArabic: '{{ $route->active_direction_arabic ?? 'رحلة الذهاب' }}',
         isTwoWay: {{ ($route->is_two_way ?? true) ? 'true' : 'false' }},
-        isTripActive: {{ ($route->is_trip_active ?? false) ? 'true' : 'false' }},
-        lastLandmark: @js($route->last_landmark ?? ''),
-        lastPositionAge: '{{ $route->position_age_arabic ?? 'غير محدد' }}',
+        isTripActive: @js((bool) $route?->hasLivePosition()) && !tripEnd.isWaiting && !tripEnd.isDone,
+        isEndWaiting: tripEnd.isWaiting,
+        sending: 'waiting', // 'waiting' | 'sent' | 'failed'
+        lastLandmark: @js($route?->last_landmark),
+        lastSentAt: @js($route?->last_position_at?->toISOString()),
         isBroadcasting: false,
         gpsWarning: null,
-        lastSentPoint: @if($route && $route->last_latitude && $route->last_longitude) { lat: {{ $route->last_latitude }}, lng: {{ $route->last_longitude }} } @else null @endif,
-        tripTimer: null,
+        lastSentPoint: null,
 
+        // Alpine calls this once when the page opens, so a live trip goes on after a reload
         init() {
+            this.keepSending();
+            setInterval(() => this.keepSending(), 15000);
+
+            window.addEventListener('trip-ended', () => {
+                this.isEndWaiting = false;
+                if (this.isTripActive) {
+                    this.updatePositionNow();
+                } else {
+                    this.lastLandmark = null;
+                    this.lastSentAt = null;
+                }
+            });
+
             // Listen to browser network changes for low-bandwidth / offline environments (Gaza)
             window.addEventListener('online', () => {
+                this.keepSending();
                 if (this.syncState === 'offline_saved') {
                     this.syncState = 'syncing';
                     this.syncStatusWithServer(this.status);
@@ -695,114 +721,133 @@ function driverDashboard(initialData) {
             }
         },
 
-        async toggleTrip() {
-            this.isTripActive = !this.isTripActive;
+        toggleTrip() {
             if (this.isTripActive) {
-                this.broadcastCurrentPosition();
-                // Periodic GPS check every 15s using gaza-geo-sync standing-still throttle
-                if (!this.tripTimer) {
-                    this.tripTimer = setInterval(() => {
-                        if (this.isTripActive && navigator.onLine) {
-                            this.broadcastCurrentPosition();
-                        }
-                    }, 15000);
-                }
+                this.isTripActive = false;
+                this.gpsWarning = null;
+                this.endTrip();
             } else {
-                if (this.tripTimer) {
-                    clearInterval(this.tripTimer);
-                    this.tripTimer = null;
-                }
-                try {
-                    const res = await fetch('{{ route('api.driver.position') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify({ is_trip_active: false })
-                    });
-                    if (!res.ok) throw new Error('Trip not ended: ' + res.status);
-                    this.lastSentPoint = null;
-                    this.lastLandmark = '';
-                    this.lastPositionAge = '';
-                } catch (e) {
-                    // Riders can still see the vehicle, so the page must not say that the trip is over
-                    this.isTripActive = true;
-                    this.showToast('⚠️ لم يتم إنهاء الرحلة، وما زال آخر موقع لك ظاهراً للركاب. تحقق من الاتصال وحاول مرة أخرى.');
-                }
+                tripEnd.cancel();
+                this.isEndWaiting = false;
+                this.isTripActive = true;
+                this.sending = 'waiting';
+                this.updatePositionNow();
             }
         },
 
-        async broadcastCurrentPosition() {
-            const sendPos = async (rawLat, rawLng, landmarkName) => {
-                // The phone can answer after the driver has already ended the trip
+        async endTrip() {
+            this.isEndWaiting = !(await tripEnd.start());
+        },
+
+        // Sends even if the vehicle has not moved since the last time
+        updatePositionNow() {
+            this.lastSentPoint = null;
+            this.broadcastCurrentPosition();
+        },
+
+        keepSending() {
+            if (this.isTripActive) {
+                this.broadcastCurrentPosition();
+            }
+        },
+
+        tripBadge() {
+            if (this.isEndWaiting) return 'بانتظار الإنترنت ⏳';
+            if (!this.isTripActive) return 'متوقف ⚪';
+
+            return {
+                waiting: 'جاري تحديد الموقع ⏳',
+                sent: 'بث نشط 🟢',
+                failed: 'الموقع لا يصل للركاب ⚠️'
+            }[this.sending];
+        },
+
+        lastSentText() {
+            return this.lastSentAt
+                ? 'آخر إرسال ' + new Date(this.lastSentAt).toLocaleTimeString('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit' })
+                : '';
+        },
+
+        notSent(reason) {
+            this.isBroadcasting = false;
+            if (this.isTripActive) {
+                this.sending = 'failed';
+                this.gpsWarning = reason;
+            }
+        },
+
+        broadcastCurrentPosition() {
+            if (!navigator.onLine) {
+                return this.notSent('لا يوجد إنترنت الآن. سنرسل موقعك تلقائياً عند عودة الاتصال.');
+            }
+
+            if (!('geolocation' in navigator)) {
+                return this.notSent('المتصفح الحالي لا يدعم خدمة تحديد الموقع الجغرافي GPS');
+            }
+
+            this.isBroadcasting = true;
+            navigator.geolocation.getCurrentPosition(
+                pos => this.sendPosition(pos.coords.latitude, pos.coords.longitude),
+                err => this.notSent({
+                    1: 'تم رفض الإذن بالوصول للموقع، يرجى تفعيل إذن الموقع في إعدادات المتصفح',
+                    2: 'إشارة GPS غير متوفرة حالياً، يرجى التأكد من تشغيل الموقع بالهاتف'
+                }[err.code] ?? 'استغرق تحديد موقع GPS وقتاً أطول من المعتاد، يرجى المحاولة في مكان مفتوح'),
+                { timeout: 10000, enableHighAccuracy: true, maximumAge: 10000 }
+            );
+        },
+
+        async sendPosition(rawLat, rawLng) {
+            const point = { lat: GazaGeoSync.quantize(rawLat), lng: GazaGeoSync.quantize(rawLng) };
+
+            // The phone can answer after the driver has already ended the trip
+            if (!this.isTripActive) {
+                this.isBroadcasting = false;
+                return;
+            }
+
+            // Standing still: the position sent less than a minute ago is still right
+            if (!GazaGeoSync.worthSending(this.lastSentPoint, point)) {
+                this.isBroadcasting = false;
+                this.sending = 'sent';
+                this.gpsWarning = null;
+                return;
+            }
+
+            try {
+                const res = await fetch('{{ route('api.driver.position') }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({ ...point, is_trip_active: true })
+                });
+                if (!res.ok) throw new Error('Position not accepted: ' + res.status);
+                const data = await res.json();
+
+                // Ended while this position was on its way. It may have arrived last, so end the trip again.
                 if (!this.isTripActive) {
                     this.isBroadcasting = false;
+                    this.endTrip();
                     return;
                 }
 
-                const lat = window.GazaGeoSync ? window.GazaGeoSync.quantize(rawLat) : Math.round(rawLat * 1e5) / 1e5;
-                const lng = window.GazaGeoSync ? window.GazaGeoSync.quantize(rawLng) : Math.round(rawLng * 1e5) / 1e5;
-
-                // gaza-geo-sync standing-still throttle: don't re-upload if vehicle hasn't moved 15m unless 60s passed
-                if (window.GazaGeoSync && !window.GazaGeoSync.worthSending(this.lastSentPoint, { lat, lng })) {
+                // The page was left open since yesterday and shows another route
+                if (data.route_id !== initialData.routeId) {
+                    location.reload();
                     return;
                 }
 
-                this.isBroadcasting = true;
-
-                try {
-                    const res = await fetch('{{ route('api.driver.position') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            lat: lat,
-                            lng: lng,
-                            landmark: landmarkName || 'موقع حي على الخط',
-                            is_trip_active: true
-                        })
-                    });
-                    const data = await res.json();
-                    if (data.ok) {
-                        this.lastLandmark = data.position.landmark;
-                        this.lastPositionAge = data.position.position_age_arabic;
-                        this.lastSentPoint = { lat, lng, sentAt: Date.now() };
-                        this.gpsWarning = null;
-                    }
-                } catch (err) {
-                    console.warn('Offline: GPS position saved in outbox', err);
-                } finally {
-                    this.isBroadcasting = false;
-                }
-            };
-
-            if ('geolocation' in navigator) {
-                this.isBroadcasting = true;
-                navigator.geolocation.getCurrentPosition(
-                    pos => {
-                        this.gpsWarning = null;
-                        sendPos(pos.coords.latitude, pos.coords.longitude, 'موقع حي GPS');
-                    },
-                    err => {
-                        this.isBroadcasting = false;
-                        if (err.code === 1) {
-                            this.gpsWarning = 'تم رفض الإذن بالوصول للموقع، يرجى تفعيل إذن الموقع في إعدادات المتصفح';
-                        } else if (err.code === 2) {
-                            this.gpsWarning = 'إشارة GPS غير متوفرة حالياً، يرجى التأكد من تشغيل الموقع بالهاتف';
-                        } else {
-                            this.gpsWarning = 'استغرق تحديد موقع GPS وقتاً أطول من المعتاد، يرجى المحاولة في مكان مفتوح';
-                        }
-                    },
-                    { timeout: 10000, enableHighAccuracy: true, maximumAge: 10000 }
-                );
-            } else {
+                this.lastLandmark = data.position.landmark;
+                this.lastSentAt = data.position.last_position_at;
+                this.lastSentPoint = { ...point, sentAt: Date.now() };
+                this.sending = 'sent';
+                this.gpsWarning = null;
                 this.isBroadcasting = false;
-                this.gpsWarning = 'المتصفح الحالي لا يدعم خدمة تحديد الموقع الجغرافي GPS';
+            } catch (err) {
+                console.warn('Position not sent', err);
+                this.notSent('لم يصل موقعك للركاب. سنحاول مرة أخرى تلقائياً.');
             }
         }
     };

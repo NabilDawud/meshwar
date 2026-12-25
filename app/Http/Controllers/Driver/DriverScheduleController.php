@@ -91,8 +91,8 @@ class DriverScheduleController extends Controller
                     'is_day_off' => (bool) $sched->is_day_off,
                 ];
             } else {
-                // Friday defaults to day off; other days default to active route
-                $isFriday = ($dayNum === 5);
+                // The usual day off, until the driver plans it; other days default to active route
+                $isFriday = ($dayNum === User::USUAL_DAY_OFF);
                 $schedules[] = [
                     'id' => null,
                     'day_of_week' => $dayNum,
@@ -185,6 +185,8 @@ class DriverScheduleController extends Controller
                 ]
             );
         }
+
+        $user->endTripsOnOtherRoutes();
 
         return response()->json([
             'ok' => true,

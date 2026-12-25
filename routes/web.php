@@ -72,14 +72,10 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
         $user->load(['vehicle', 'driverRoutes', 'schedules.route']);
         $vehicle = $user->vehicle;
         $driverRoutes = $user->driverRoutes;
-        $todaySchedule = collect(DriverScheduleController::getDriverWeeklySchedule($user, $user->schedules))->firstWhere('day_of_week', now()->dayOfWeek);
+        $schedules = DriverScheduleController::getDriverWeeklySchedule($user, $user->schedules);
+        $todaySchedule = collect($schedules)->firstWhere('day_of_week', now()->dayOfWeek);
         $currentDayName = $todaySchedule['day_name_arabic'] ?? DriverScheduleController::DAYS_ORDER[now()->dayOfWeek] ?? 'اليوم';
-        $todayRoute = null;
-        if ($todaySchedule && ! empty($todaySchedule['route_id'])) {
-            $todayRoute = $driverRoutes->firstWhere('id', $todaySchedule['route_id']);
-        }
-        $route = $todayRoute ?? ($driverRoutes->firstWhere('is_active', true) ?? $driverRoutes->first());
-        $schedules = DriverScheduleController::getDriverWeeklySchedule($user, $user->schedules, $route);
+        $route = $user->todaysRoute();
 
         return view('driver.dashboard', compact('vehicle', 'route', 'driverRoutes', 'schedules', 'todaySchedule', 'currentDayName'));
     })->name('driver.dashboard');

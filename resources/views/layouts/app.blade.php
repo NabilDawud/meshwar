@@ -338,6 +338,69 @@
         }
     </script>
 
+    @if(Auth::user()?->role === 'driver')
+    <!-- A trip that ended without internet is ended on the server once the phone is online again, whatever page is open -->
+    <script>
+        const tripEnd = {
+            key: 'meshwar_trip_end_outbox',
+            isWaiting: false,
+            isDone: false, // ended while this page was open, so the page itself may still say that the trip is live
+
+            // Ends the trip on the server, now or when the internet is back. Tells whether it is done.
+            start() {
+                this.isWaiting = true;
+                try {
+                    localStorage.setItem(this.key, '1');
+                } catch (e) {
+                    // Storage is blocked, so this lasts as long as the page is open
+                }
+
+                return this.send();
+            },
+
+            // The driver started a new trip before the last one was ended
+            cancel() {
+                this.isWaiting = false;
+                try {
+                    localStorage.removeItem(this.key);
+                } catch (e) {}
+            },
+
+            async send() {
+                if (!this.isWaiting || !navigator.onLine) return !this.isWaiting;
+
+                try {
+                    const res = await fetch('{{ route('api.driver.position') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ is_trip_active: false })
+                    });
+                    if (!res.ok) return false;
+
+                    this.cancel();
+                    this.isDone = true;
+                    window.dispatchEvent(new Event('trip-ended'));
+
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
+        };
+
+        try {
+            tripEnd.isWaiting = localStorage.getItem(tripEnd.key) !== null;
+        } catch (e) {}
+        tripEnd.send();
+        setInterval(() => tripEnd.send(), 15000);
+        window.addEventListener('online', () => tripEnd.send());
+    </script>
+    @endif
+
     <!-- Notification Center State -->
     @auth
     <script>

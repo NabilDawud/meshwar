@@ -107,7 +107,6 @@ class Milestone3Test extends TestCase
         $response = $this->actingAs($driver)->postJson('/api/driver/position', [
             'lat' => 31.4170,
             'lng' => 34.3510,
-            'landmark' => 'دوار البركة - دير البلح',
             'is_trip_active' => true,
         ]);
 
@@ -115,13 +114,13 @@ class Milestone3Test extends TestCase
             ->assertJson([
                 'ok' => true,
                 'position' => [
-                    'landmark' => 'دوار البركة - دير البلح',
+                    'landmark' => 'بحر دير البلح - شارع الرشيد',
                     'is_trip_active' => true,
                 ],
             ]);
 
         $route = $driver->driverRoute->fresh();
-        $this->assertEquals('دوار البركة - دير البلح', $route->last_landmark);
+        $this->assertEquals('بحر دير البلح - شارع الرشيد', $route->last_landmark);
         $this->assertEquals(31.4170, (float) $route->last_latitude);
         $this->assertEquals(34.3510, (float) $route->last_longitude);
         $this->assertTrue((bool) $route->is_trip_active);

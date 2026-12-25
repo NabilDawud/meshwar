@@ -131,9 +131,9 @@ class DemoCarsTest extends TestCase
     }
 
     /**
-     * A driver can start a trip on a day off. The car is on the map then, but not in the list.
+     * A driver can start a trip on a day off. The car is on the map and in the list then.
      */
-    public function test_real_car_that_is_only_on_the_map_hides_demo_cars_too(): void
+    public function test_real_car_on_a_trip_on_its_day_off_hides_demo_cars_too(): void
     {
         $this->turnDemoOn();
         $driver = $this->createDriver();
@@ -144,7 +144,7 @@ class DemoCarsTest extends TestCase
 
         $response = $this->getJson('/api/rides/active-vehicles');
 
-        $response->assertJsonCount(0, 'vehicles')->assertJsonPath('demo_vehicles', []);
+        $response->assertJsonCount(1, 'vehicles')->assertJsonPath('demo_vehicles', []);
         $this->getJson('/api/rides/map-pins')->assertJsonPath('count', 1);
     }
 

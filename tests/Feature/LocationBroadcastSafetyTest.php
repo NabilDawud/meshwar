@@ -63,7 +63,10 @@ class LocationBroadcastSafetyTest extends TestCase
             'start_point' => 'دوار الميناء',
             'first_trip_time' => '07:00',
             'status' => 'on_route',
-            'stops' => [],
+            'stops' => [
+                ['order' => 1, 'name' => 'دوار الميناء - غزة', 'lat' => 31.5200, 'lng' => 34.4400, 'fare_ils' => 0],
+                ['order' => 2, 'name' => 'دير البلح', 'lat' => 31.4170, 'lng' => 34.3500, 'fare_ils' => 6],
+            ],
         ]);
 
         $this->actingAs($driver);
@@ -71,16 +74,15 @@ class LocationBroadcastSafetyTest extends TestCase
         $response = $this->postJson(route('api.driver.position'), [
             'lat' => 31.4172,
             'lng' => 34.3512,
-            'landmark' => 'مفترق دير البلح - شارع الرشيد',
             'is_trip_active' => true,
         ]);
 
         $response->assertOk();
-        $response->assertJsonPath('position.landmark', 'مفترق دير البلح - شارع الرشيد');
+        $response->assertJsonPath('position.landmark', 'دير البلح');
 
         $route->refresh();
         $this->assertEquals(31.4172, (float) $route->last_latitude);
         $this->assertEquals(34.3512, (float) $route->last_longitude);
-        $this->assertEquals('مفترق دير البلح - شارع الرشيد', $route->last_landmark);
+        $this->assertEquals('دير البلح', $route->last_landmark);
     }
 }

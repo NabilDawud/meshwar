@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Driver;
 use App\Http\Controllers\Controller;
 use App\Models\DriverRoute;
 use App\Services\GazetteerService;
+use App\Services\RouteDriftService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -110,7 +111,7 @@ class DriverRouteController extends Controller
                 'start_point' => $validated['start_point'],
                 'first_trip_time' => $validated['first_trip_time'],
                 'status' => $validated['status'] ?? 'on_route',
-                'is_active' => true,
+                'is_active' => $user->driverRoutes()->where('is_active', true)->doesntExist(),
                 'is_two_way' => $request->has('is_two_way') ? $request->boolean('is_two_way') : true,
                 'stops' => $validated['stops'],
             ]);
@@ -198,7 +199,7 @@ class DriverRouteController extends Controller
             'status' => ['required', 'string', 'in:on_route,temporary_route,off_route,skip_work'],
         ]);
 
-        $route = $user->driverRoute;
+        $route = $user->todaysRoute();
         if (! $route) {
             return response()->json(['error' => 'لا يوجد خط سير مسجل بعد'], 404);
         }
@@ -224,7 +225,7 @@ class DriverRouteController extends Controller
             return response()->json(['error' => 'حساب السائق مطلوب'], 403);
         }
 
-        $route = $user->driverRoute;
+        $route = $user->todaysRoute();
         if (! $route) {
             return response()->json(['error' => 'لا يوجد خط سير مسجل بعد'], 404);
         }
@@ -257,7 +258,7 @@ class DriverRouteController extends Controller
             return response()->json(['error' => 'حساب السائق مطلوب'], 403);
         }
 
-        $route = $user->driverRoute;
+        $route = $user->todaysRoute();
         if (! $route) {
             return response()->json(['error' => 'لا يوجد خط سير مسجل بعد'], 404);
         }
@@ -279,7 +280,7 @@ class DriverRouteController extends Controller
      * Broadcast live GPS position during active trip.
      * Ending the trip deletes the last position instead of saving it again.
      */
-    public function updatePosition(Request $request): JsonResponse
+    public function updatePosition(Request $request, RouteDriftService $drift): JsonResponse
     {
         $user = Auth::user();
 
@@ -287,7 +288,7 @@ class DriverRouteController extends Controller
             return response()->json(['error' => 'حساب السائق مطلوب'], 403);
         }
 
-        $route = $user->driverRoute;
+        $route = $user->todaysRoute();
         if (! $route) {
             return response()->json(['error' => 'لا يوجد خط سير مسجل'], 404);
         }
@@ -295,12 +296,11 @@ class DriverRouteController extends Controller
         $validated = $request->validate([
             'lat' => ['required_unless:is_trip_active,false', 'numeric', 'between:31.1,31.7'],
             'lng' => ['required_unless:is_trip_active,false', 'numeric', 'between:34.1,34.6'],
-            'landmark' => ['nullable', 'string', 'max:150'],
             'is_trip_active' => ['nullable', 'boolean'],
         ]);
 
         if (! ($validated['is_trip_active'] ?? $route->is_trip_active)) {
-            $route->update(DriverRoute::NO_LIVE_TRIP);
+            $user->driverRoutes()->update(DriverRoute::NO_LIVE_TRIP);
 
             return response()->json([
                 'ok' => true,
@@ -309,20 +309,13 @@ class DriverRouteController extends Controller
             ]);
         }
 
-        $lat = round((float) $validated['lat'], 5);
-        $lng = round((float) $validated['lng'], 5);
-
-        $route->update([
-            'last_latitude' => $lat,
-            'last_longitude' => $lng,
-            'last_landmark' => $validated['landmark'] ?? $route->last_landmark,
-            'is_trip_active' => true,
-            'last_position_at' => now(),
-        ]);
+        $user->endTripsOnOtherRoutes();
+        $drift->follow($route, round((float) $validated['lat'], 5), round((float) $validated['lng'], 5));
 
         return response()->json([
             'ok' => true,
             'message' => 'تم تحديث الموقع المباشر بنجاح',
+            'route_id' => $route->id,
             'position' => [
                 'lat' => (float) $route->last_latitude,
                 'lng' => (float) $route->last_longitude,
@@ -356,6 +349,10 @@ class DriverRouteController extends Controller
 
         $route->delete();
 
+        if ($user->driverRoutes()->where('is_active', true)->doesntExist()) {
+            $user->driverRoutes()->oldest('id')->first()->update(['is_active' => true]);
+        }
+
         return response()->json([
             'ok' => true,
             'message' => 'تم حذف المسار بنجاح',
@@ -375,8 +372,9 @@ class DriverRouteController extends Controller
 
         $targetRoute = DriverRoute::where('driver_id', $user->id)->findOrFail($id);
 
-        $user->driverRoutes()->where('id', '!=', $id)->update(['is_active' => false, ...DriverRoute::NO_LIVE_TRIP]);
+        $user->driverRoutes()->where('id', '!=', $id)->update(['is_active' => false]);
         $targetRoute->update(['is_active' => true]);
+        $user->endTripsOnOtherRoutes();
 
         return response()->json([
             'ok' => true,
