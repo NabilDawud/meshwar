@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\DriverRoute;
+use App\Services\GazetteerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -278,6 +279,38 @@ class StopSafetyTest extends TestCase
         foreach (DriverRoute::toBase()->pluck('stops') as $savedStops) {
             $this->assertEmpty(array_diff(array_column(json_decode($savedStops, true), 'id'), $open));
         }
+    }
+
+    public function test_pages_name_the_last_map_check_so_that_phones_drop_older_lists(): void
+    {
+        $this->markStops(['gaza_seaport' => 'closed']);
+
+        $response = $this->get('/');
+
+        $response->assertOk()->assertSee("stopsCheckedOn: '2026-12-25'", escape: false);
+    }
+
+    #[TestWith(['/', 'rider'])]
+    #[TestWith(['/plan', 'rider'])]
+    #[TestWith(['/driver/route', 'driver'])]
+    public function test_pages_ask_for_the_stop_list_only_after_the_phones_older_one_is_gone(string $page, string $role): void
+    {
+        $this->actingAs($role === 'driver' ? $this->createDriver() : $this->createRider());
+
+        $response = $this->get($page);
+
+        $response->assertOk()->assertSeeInOrder(['await phoneStorage.olderStopsGone;', route('api.gazetteer')], escape: false);
+    }
+
+    public function test_last_map_check_is_the_newest_date_in_the_list(): void
+    {
+        $gazetteer = new GazetteerService([
+            ['id' => 'near', 'name_ar' => 'قريبة', 'status' => 'warning', 'status_checked_on' => '2026-12-25'],
+            ['id' => 'inside', 'name_ar' => 'في الداخل', 'status' => 'closed', 'status_checked_on' => '2027-01-10'],
+            ['id' => 'open', 'name_ar' => 'مفتوحة'],
+        ]);
+
+        $this->assertSame('2027-01-10', $gazetteer->lastCheckedOn());
     }
 
     /**

@@ -2,8 +2,7 @@ const CACHE_NAME = 'mishwar-v2';
 const TILE_CACHE_NAME = 'mishwar-map-tiles-v1';
 
 const STATIC_ASSETS = [
-    // Saved as a guest sees it, so it never holds the name of the person who was signed in
-    new Request('/', { credentials: 'omit' }),
+    '/api/gazetteer',
     '/manifest.json',
     '/images/sample-ajala.svg',
     'https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap',
@@ -14,9 +13,12 @@ const STATIC_ASSETS = [
 
 self.addEventListener('install', (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => {
-            return cache.addAll(STATIC_ASSETS).catch((err) => console.warn('PWA preload cache notice:', err));
-        })
+        caches.open(CACHE_NAME).then((cache) => Promise.all([
+            // Saved as a guest sees it, so it never holds the name of the person who was signed in.
+            // If it can't be saved, the phone keeps its old offline page and tries again on the next visit.
+            cache.add(new Request('/', { credentials: 'omit' })),
+            ...STATIC_ASSETS.map((asset) => cache.add(asset).catch((err) => console.warn('PWA preload cache notice:', err)))
+        ]))
     );
     self.skipWaiting();
 });

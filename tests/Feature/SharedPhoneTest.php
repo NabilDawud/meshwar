@@ -44,4 +44,11 @@ class SharedPhoneTest extends TestCase
         $this->assertStringContainsString("new Request('/', { credentials: 'omit' })", $worker);
         $this->assertDoesNotMatchRegularExpression("#^\s*'/',#m", $worker);
     }
+
+    public function test_one_failed_download_does_not_cost_the_phone_its_offline_page(): void
+    {
+        $worker = (string) file_get_contents(public_path('sw.js'));
+
+        $this->assertStringNotContainsString('.addAll(', $worker, 'addAll saves nothing when a single file fails.');
+    }
 }

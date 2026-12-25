@@ -602,6 +602,7 @@ function riderHome() {
 
         async fetchGazetteer() {
             try {
+                await phoneStorage.olderStopsGone;
                 const gRes = await fetch('{{ route('api.gazetteer') }}');
                 const gData = await gRes.json();
                 if (gData.ok) {

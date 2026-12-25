@@ -11,7 +11,8 @@
     <script>
         const phoneStorage = {
             account: @js((string) Auth::id()),
-            forEveryone: ['meshwar_active_vehicles_cache', 'mishwar_route_graph'],
+            forEveryone: ['meshwar_active_vehicles_cache', 'mishwar_route_graph', 'mishwar_stops_checked_on'],
+            stopsCheckedOn: @js((string) app(\App\Services\GazetteerService::class)->lastCheckedOn()),
 
             isMine() {
                 return !this.account || localStorage.getItem('mishwar_account') === this.account;
@@ -34,6 +35,22 @@
                 } else if (!localStorage.getItem('mishwar_account')) {
                     this.forget();
                 }
+            },
+
+            // A stop can close, so no stops, routes or vehicles saved before the last check of the map are used again
+            dropOlderStops() {
+                if ((localStorage.getItem('mishwar_stops_checked_on') ?? '') >= this.stopsCheckedOn) {
+                    return;
+                }
+
+                localStorage.removeItem('meshwar_active_vehicles_cache');
+                localStorage.removeItem('mishwar_route_graph');
+
+                // Pages wait for this before they ask for the list, or a slow phone would still get the old one
+                this.olderStopsGone = window.caches?.keys()
+                    .then(names => Promise.all(names.map(async name => (await caches.open(name)).delete('/api/gazetteer'))))
+                    .then(() => localStorage.setItem('mishwar_stops_checked_on', this.stopsCheckedOn))
+                    .catch(() => {});
             },
 
             // The back button can show a page from before someone signed out
@@ -61,6 +78,7 @@
 
         try {
             phoneStorage.claim();
+            phoneStorage.dropOlderStops();
             window.addEventListener('pageshow', (event) => {
                 if (event.persisted && !phoneStorage.isMine()) {
                     phoneStorage.reload();

@@ -184,6 +184,7 @@ function tripPlannerView() {
 
         async init() {
             try {
+                await phoneStorage.olderStopsGone;
                 const res = await fetch('{{ route('api.gazetteer') }}');
                 const data = await res.json();
                 if (data.ok) {

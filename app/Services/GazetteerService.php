@@ -8,8 +8,8 @@ use Illuminate\Support\Collection;
  * The stops the app knows, from data/gaza-gazetteer.json.
  *
  * A stop with the status "closed" lies inside the Yellow Line, a military danger area on OpenStreetMap
- * (way 1313327399). A stop with the status "warning" lies less than one kilometre from it. Changing the status
- * in that file is all it takes to close a stop or to open it again.
+ * (way 1313327399). A stop with the status "warning" lies less than one kilometre from it. To close a stop,
+ * change its status in that file and write the day of the check next to it.
  */
 class GazetteerService
 {
@@ -88,6 +88,14 @@ class GazetteerService
         }
 
         return null;
+    }
+
+    /**
+     * The newest check in the list, or null when no stop is marked. Phones drop what they saved before that day.
+     */
+    public function lastCheckedOn(): ?string
+    {
+        return collect($this->stops)->max('status_checked_on');
     }
 
     /**
