@@ -119,6 +119,24 @@ class DemoDataTest extends TestCase
         $this->assertDatabaseCount('notifications', 1);
     }
 
+    /**
+     * MySQL refused this when the rider was deleted before the booking's driver. SQLite, the default for tests, never does.
+     */
+    public function test_migration_removes_a_demo_rider_who_rated_a_booking_with_a_newer_driver(): void
+    {
+        $email = 'demo-rider@meshwar.local';
+        $demoRider = $this->createRider(['email' => $email, 'google_id' => 'mock-google-'.md5($email)]);
+        $realDriver = $this->createDriver();
+        $booking = $this->createBooking($demoRider, $this->createRoute($realDriver), ['status' => 'completed']);
+        $rating = $booking->rating()->create(['rider_id' => $demoRider->id, 'driver_id' => $realDriver->id, 'rating' => 1]);
+
+        $this->removeDemoAccounts();
+
+        $this->assertSame([$realDriver->id], User::pluck('id')->all());
+        $this->assertModelMissing($booking);
+        $this->assertModelMissing($rating);
+    }
+
     public function test_migration_removes_a_real_riders_booking_on_the_demo_car_only(): void
     {
         $this->seed(DatabaseSeeder::class);
