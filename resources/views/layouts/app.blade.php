@@ -7,6 +7,70 @@
 
     <title>{{ config('app.name', 'مشوار - غزة') }}</title>
 
+    <!-- Phones are shared, so what the app saves on one belongs to a single account. Runs before any other script. -->
+    <script>
+        const phoneStorage = {
+            account: @js((string) Auth::id()),
+            forEveryone: ['meshwar_active_vehicles_cache', 'mishwar_route_graph'],
+
+            isMine() {
+                return !this.account || localStorage.getItem('mishwar_account') === this.account;
+            },
+
+            forget() {
+                Object.keys(localStorage)
+                    .filter(key => !this.forEveryone.includes(key))
+                    .forEach(key => localStorage.removeItem(key));
+            },
+
+            claim() {
+                const isOldCopy = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+
+                if (!this.isMine() && isOldCopy) {
+                    this.reload();
+                } else if (!this.isMine()) {
+                    this.forget();
+                    localStorage.setItem('mishwar_account', this.account);
+                } else if (!localStorage.getItem('mishwar_account')) {
+                    this.forget();
+                }
+            },
+
+            // The back button can show a page from before someone signed out
+            reload() {
+                document.documentElement.style.display = 'none';
+                location.reload();
+            },
+
+            signOut() {
+                if (!navigator.onLine) {
+                    alert('لا يمكن تسجيل الخروج بدون إنترنت. حاول مرة أخرى عند عودة الاتصال.');
+                    return false;
+                }
+
+                const isWaiting = Object.keys(localStorage)
+                    .some(key => key.includes('outbox') && !['[]', 'null'].includes(localStorage.getItem(key)));
+                if (isWaiting && !confirm('لديك حجز أو طلب أو رسالة لم تُرسل بعد، وستُحذف إذا خرجت الآن. هل تريد الخروج؟')) {
+                    return false;
+                }
+
+                this.forget();
+                return true;
+            }
+        };
+
+        try {
+            phoneStorage.claim();
+            window.addEventListener('pageshow', (event) => {
+                if (event.persisted && !phoneStorage.isMine()) {
+                    phoneStorage.reload();
+                }
+            });
+        } catch (e) {
+            // Storage is blocked, so nothing can be saved on this phone
+        }
+    </script>
+
     <!-- Open Graph / WhatsApp / Facebook Preview Tags -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ url()->current() }}">
@@ -169,7 +233,7 @@
                         @endif
                         <span class="text-xs text-slate-700 dark:text-slate-300 font-bold group-hover:text-teal-600 hidden sm:inline truncate max-w-[120px]">{{ Auth::user()->name }}</span>
                     </a>
-                    <form method="POST" action="{{ route('logout') }}" class="inline">
+                    <form method="POST" action="{{ route('logout') }}" class="inline" onsubmit="return phoneStorage.signOut()">
                         @csrf
                         <button type="submit" class="text-xs text-rose-600 dark:text-rose-400 font-medium px-2 py-1 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">خروج</button>
                     </form>

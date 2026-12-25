@@ -1,8 +1,9 @@
-const CACHE_NAME = 'mishwar-v1';
+const CACHE_NAME = 'mishwar-v2';
 const TILE_CACHE_NAME = 'mishwar-map-tiles-v1';
 
 const STATIC_ASSETS = [
-    '/',
+    // Saved as a guest sees it, so it never holds the name of the person who was signed in
+    new Request('/', { credentials: 'omit' }),
     '/manifest.json',
     '/images/sample-ajala.svg',
     'https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap',
@@ -83,6 +84,11 @@ self.addEventListener('fetch', (event) => {
     if (event.request.mode === 'navigate') {
         event.respondWith(
             fetch(event.request).catch(async () => {
+                // A form that was never sent (signing out, for example) must not look as if it worked
+                if (event.request.method !== 'GET') {
+                    return new Response('لم يُرسل طلبك لأن الاتصال مقطوع. ارجع وحاول مرة أخرى.', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+                }
+
                 const cache = await caches.open(CACHE_NAME);
                 return await cache.match('/') || new Response('Offline in Gaza', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
             })
