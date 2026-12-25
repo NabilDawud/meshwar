@@ -39,6 +39,12 @@ class SimulateMishwarCommand extends Command
      */
     public function handle(GazetteerService $gazetteer): int
     {
+        if (app()->isProduction()) {
+            $this->error('The trip simulator never runs in production.');
+
+            return self::FAILURE;
+        }
+
         $vehicleCount = (int) $this->option('vehicles');
         $bookingCount = (int) $this->option('bookings');
         $requestCount = (int) $this->option('requests');

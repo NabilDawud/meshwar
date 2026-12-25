@@ -38,9 +38,9 @@ RUN chown -R www-data:www-data storage bootstrap/cache && \
 ENV PORT=80
 EXPOSE 80
 
-# Startup: always run as production, ensure key, migrate database, seed demo data, optimize caches,
+# Startup: always run as production, ensure key, migrate database, optimize caches,
 # run scheduled tasks in the background (deleting old positions), then boot server
-CMD ["sh", "-c", "export APP_ENV=production; if [ -z \"$APP_KEY\" ]; then php artisan key:generate --force; fi && php artisan migrate --force && php artisan db:seed --force && php artisan optimize && (php artisan schedule:work --quiet &) && frankenphp run --config /etc/caddy/Caddyfile"]
+CMD ["sh", "-c", "export APP_ENV=production; if [ -z \"$APP_KEY\" ]; then php artisan key:generate --force; fi && php artisan migrate --force && php artisan optimize && (php artisan schedule:work --quiet &) && frankenphp run --config /etc/caddy/Caddyfile"]
 
 
 
