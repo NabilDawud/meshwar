@@ -11,12 +11,14 @@ use Illuminate\Support\Facades\File;
 abstract class TestCase extends BaseTestCase
 {
     /**
-     * In tests every stop is open, so closing a stop in the real list never breaks them.
+     * In tests every stop is open, so closing a stop in the real list never breaks them. It is always the same Saturday,
+     * because drivers without a weekly plan are off on Fridays.
      */
     protected function setUp(): void
     {
         parent::setUp();
 
+        $this->travelTo('2027-01-02 09:00');
         $this->markStops([]);
     }
 

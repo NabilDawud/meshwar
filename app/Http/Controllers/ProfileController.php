@@ -119,16 +119,13 @@ class ProfileController extends Controller
         }
 
         if ($user->role === 'driver') {
-            $route = $user->driverRoute;
-            if ($route) {
-                $hasBoardedPassenger = Booking::query()
-                    ->where('route_id', $route->id)
-                    ->whereIn('status', ['boarded', 'in_progress'])
-                    ->exists();
+            $hasBoardedPassenger = Booking::query()
+                ->whereIn('route_id', $user->driverRoutes()->select('id'))
+                ->whereIn('status', ['boarded', 'in_progress'])
+                ->exists();
 
-                if ($hasBoardedPassenger) {
-                    return true;
-                }
+            if ($hasBoardedPassenger) {
+                return true;
             }
 
             // Check for active accepted special offer

@@ -243,11 +243,7 @@ class BookingController extends Controller
         $todayDate = today()->toDateString();
         $tomorrowDate = today()->addDay()->toDateString();
 
-        // Check driver's schedule for this day to pick scheduled route if available
-        $schedule = $user->schedules()->where('day_of_week', $dayOfWeek)->first();
-        $route = ($schedule && $schedule->route_id)
-            ? DriverRoute::find($schedule->route_id)
-            : ($user->driverRoute ?? $user->driverRoutes()->first());
+        $route = $user->routeOn($dayOfWeek);
 
         if (! $route) {
             return response()->json(['error' => 'لا يوجد مسار مسجل للسائق'], 404);

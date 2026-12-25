@@ -32,6 +32,7 @@ class DriverRoute extends Model
         'last_longitude' => null,
         'last_landmark' => null,
         'last_position_at' => null,
+        'left_route_at' => null,
     ];
 
     /**
@@ -53,6 +54,7 @@ class DriverRoute extends Model
         'last_longitude',
         'last_landmark',
         'last_position_at',
+        'left_route_at',
         'stops',
     ];
 
@@ -82,6 +84,7 @@ class DriverRoute extends Model
             'last_latitude' => 'float',
             'last_longitude' => 'float',
             'last_position_at' => 'datetime',
+            'left_route_at' => 'datetime',
         ];
     }
 
@@ -221,7 +224,7 @@ class DriverRoute extends Model
             return null;
         }
 
-        return max(0, (int) now()->diffInMinutes($this->last_position_at));
+        return max(0, (int) $this->last_position_at->diffInMinutes(now()));
     }
 
     /**
@@ -251,7 +254,12 @@ class DriverRoute extends Model
             return "منذ {$minutes} دقائق";
         }
 
-        return "منذ {$minutes} دقيقة";
+        if ($minutes < 60) {
+            return "منذ {$minutes} دقيقة";
+        }
+
+        // Carbon leaves a space after the Arabic "and", which belongs to the next word
+        return str_replace(' و ', ' و', $this->last_position_at->locale('ar')->diffForHumans(['parts' => 2, 'join' => true]));
     }
 
     /**

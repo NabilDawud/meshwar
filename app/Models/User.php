@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -23,6 +24,11 @@ class User extends Authenticatable
      * What a suspended person reads instead of the app.
      */
     public const string SUSPENDED = 'أوقفنا هذا الحساب على مشوار، ولا يمكن استخدامه الآن.';
+
+    /**
+     * Friday, until the driver plans something else.
+     */
+    public const int USUAL_DAY_OFF = CarbonInterface::FRIDAY;
 
     /**
      * Get the single vehicle registered by this driver.
@@ -46,6 +52,46 @@ class User extends Authenticatable
     public function driverRoutes(): HasMany
     {
         return $this->hasMany(DriverRoute::class, 'driver_id');
+    }
+
+    /**
+     * The route this driver takes on a day of the week: the planned one, or else the main one.
+     */
+    public function routeOn(int $dayOfWeek): ?DriverRoute
+    {
+        $planned = $this->schedules->firstWhere('day_of_week', $dayOfWeek)?->route_id;
+
+        return $this->driverRoutes->firstWhere('id', $planned)
+            ?? $this->driverRoutes->firstWhere('is_active', true)
+            ?? $this->driverRoutes->first();
+    }
+
+    public function todaysRoute(): ?DriverRoute
+    {
+        return $this->routeOn(today()->dayOfWeek);
+    }
+
+    /**
+     * Whether the weekly plan says that this driver works on a day of the week.
+     */
+    public function worksOn(int $dayOfWeek): bool
+    {
+        $plan = $this->schedules->firstWhere('day_of_week', $dayOfWeek);
+
+        return $plan ? ! $plan->is_day_off : $dayOfWeek !== self::USUAL_DAY_OFF;
+    }
+
+    /**
+     * End a live trip left on another route, after the plan or the day changed. Only today's route can have one.
+     */
+    public function endTripsOnOtherRoutes(): void
+    {
+        $this->load(['driverRoutes', 'schedules']);
+
+        $this->driverRoutes()
+            ->whereKeyNot($this->todaysRoute()?->id)
+            ->where('is_trip_active', true)
+            ->update(DriverRoute::NO_LIVE_TRIP);
     }
 
     /**

@@ -8,6 +8,8 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\DemoCars;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -21,11 +23,12 @@ class ActiveVehicleController extends Controller
      */
     public function mapPins(Request $request): JsonResponse
     {
+        $bookedSeatsByRoute = $this->bookedSeatsByRoute(today());
+
         $pins = $this->vehiclesOnTheMap()
-            ->map(function (Vehicle $vehicle) {
-                $route = $vehicle->driver->driverRoute;
-                $bookedSeats = $route->confirmedBookings ? $route->confirmedBookings->sum('seats') : 0;
-                $freeSeats = max(0, (int) $vehicle->seat_count - $bookedSeats);
+            ->map(function (Vehicle $vehicle) use ($bookedSeatsByRoute) {
+                $route = $vehicle->driver->todaysRoute();
+                $freeSeats = max(0, (int) $vehicle->seat_count - (int) ($bookedSeatsByRoute[$route->id] ?? 0));
 
                 return [
                     'vehicle_id' => $vehicle->id,
@@ -58,7 +61,7 @@ class ActiveVehicleController extends Controller
         return Vehicle::query()
             ->select(['id', 'driver_id', 'type', 'seat_count', 'status'])
             ->openToRiders()
-            ->with(['driver.driverRoute.confirmedBookings'])
+            ->with(['driver.driverRoutes', 'driver.schedules'])
             ->orderBy('id', 'desc')
             ->get()
             ->filter(function (Vehicle $vehicle) {
@@ -66,10 +69,27 @@ class ActiveVehicleController extends Controller
                 if (! $driver) {
                     return false;
                 }
-                $route = $driver->driverRoute;
+                $route = $driver->todaysRoute();
 
                 return $route && in_array($route->status, ['on_route', 'temporary_route']) && $route->hasLivePosition() && $route->hasTrip();
             });
+    }
+
+    /**
+     * Seats booked on each route for one day, in a single query. A booking without a date counts for today.
+     *
+     * @return Collection<int, mixed>
+     */
+    private function bookedSeatsByRoute(CarbonInterface $day): Collection
+    {
+        return Booking::query()
+            ->where('status', 'confirmed')
+            ->where(fn (Builder $query) => $query
+                ->whereDate('travel_date', $day)
+                ->when($day->isToday(), fn (Builder $query) => $query->orWhereNull('travel_date')))
+            ->groupBy('route_id')
+            ->selectRaw('route_id, sum(seats) as total_booked')
+            ->pluck('total_booked', 'route_id');
     }
 
     /**
@@ -105,23 +125,10 @@ class ActiveVehicleController extends Controller
             });
         }
 
-        // Pre-query date-scoped seat inventory in a single bulk query to eliminate N+1 overhead
-        $bookedSeatsByRouteQuery = Booking::where('status', 'confirmed');
-        if ($isToday) {
-            $bookedSeatsByRouteQuery->where(function ($q) use ($targetDate) {
-                $q->whereDate('travel_date', $targetDate)
-                    ->orWhereNull('travel_date');
-            });
-        } else {
-            $bookedSeatsByRouteQuery->whereDate('travel_date', $targetDate);
-        }
-        $bookedSeatsByRoute = $bookedSeatsByRouteQuery
-            ->groupBy('route_id')
-            ->selectRaw('route_id, sum(seats) as total_booked')
-            ->pluck('total_booked', 'route_id');
+        $bookedSeatsByRoute = $this->bookedSeatsByRoute($parsedDate);
 
         $available = $vehiclesQuery
-            ->with(['driver.driverRoute', 'driver.driverRoutes', 'driver.schedules.route', 'driver.ratingsReceived'])
+            ->with(['driver.driverRoutes', 'driver.schedules', 'driver.ratingsReceived'])
             ->orderBy('id', 'asc')
             ->get()
             ->filter(function (Vehicle $vehicle) use ($dayOfWeek, $isToday) {
@@ -130,28 +137,15 @@ class ActiveVehicleController extends Controller
                     return false;
                 }
 
-                // Resolve schedule for target day of week
-                $schedule = $driver->schedules ? $driver->schedules->firstWhere('day_of_week', $dayOfWeek) : null;
-
-                if ($schedule) {
-                    if ($schedule->is_day_off) {
-                        return false;
-                    }
-
-                    $route = $schedule->route
-                        ?? ($schedule->route_id ? $driver->driverRoutes->firstWhere('id', $schedule->route_id) : null)
-                        ?? $driver->driverRoute
-                        ?? $driver->driverRoutes->first();
-
-                    $startTime = $schedule->start_time ?? ($route?->first_trip_time ?? '07:00');
-                    $endTime = $schedule->end_time ?? '16:00';
-                } else {
-                    $route = $driver->driverRoute ?? $driver->driverRoutes->first();
-                    $startTime = $route?->first_trip_time ?? '07:00';
-                    $endTime = '16:00';
-                }
+                $schedule = $driver->schedules->firstWhere('day_of_week', $dayOfWeek);
+                $route = $driver->routeOn($dayOfWeek);
 
                 if (! $route) {
+                    return false;
+                }
+
+                // Starting a trip on a day off means that the driver works after all
+                if (! $driver->worksOn($dayOfWeek) && ! ($isToday && $route->hasLivePosition())) {
                     return false;
                 }
 
@@ -166,17 +160,15 @@ class ActiveVehicleController extends Controller
 
                 $vehicle->resolved_route = $route;
                 $vehicle->operating_window = [
-                    'start_time' => $startTime,
-                    'end_time' => $endTime,
+                    'start_time' => $schedule?->start_time ?? $route->first_trip_time ?? '07:00',
+                    'end_time' => $schedule?->end_time ?? '16:00',
                 ];
 
                 return true;
             });
 
         // Real cars come first: a single one on that day hides every demo car, whatever the search is
-        $demoVehicles = $available->isEmpty() && ! ($isToday && $this->vehiclesOnTheMap()->isNotEmpty())
-            ? $demo->forRiders($from, $to)
-            : collect();
+        $demoVehicles = $available->isEmpty() ? $demo->forRiders($from, $to) : collect();
 
         $filtered = $available
             ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $isFutureDate, $bookedSeatsByRoute) {

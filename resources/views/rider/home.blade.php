@@ -270,7 +270,7 @@
                         <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between text-xs">
                             <div class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
                                 <span class="text-base">📍</span>
-                                <span>آخر موقع مسجل:</span>
+                                <span>أقرب محطة:</span>
                                 <span class="font-bold text-teal-700 dark:text-teal-300" x-text="vehicle.last_landmark"></span>
                             </div>
                             <div class="flex items-center gap-1 text-[11px] text-slate-500 font-bold bg-white dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
@@ -765,7 +765,7 @@ function riderHome() {
                 [
                     ['font-size: 13px; font-weight: bold;', `${pin.vehicle_type_arabic} - ${pin.free_seats} مقاعد`],
                     ['font-size: 11px; color: #475569;', pin.route_name],
-                    ['font-size: 11px; color: #0d9488; font-weight: bold;', `آخر موقع: ${pin.last_landmark}`],
+                    ['font-size: 11px; color: #0d9488; font-weight: bold;', `أقرب محطة: ${pin.last_landmark}`],
                     ['font-size: 10px; color: #64748b;', `⏱️ ${pin.position_age_arabic}`]
                 ].forEach(([style, text]) => {
                     const line = document.createElement('div');

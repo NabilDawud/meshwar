@@ -199,7 +199,7 @@
                 <div x-show="s.is_day_off" class="p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-slate-100/60 dark:bg-slate-900/60 text-xs text-slate-500 dark:text-slate-400">
                     <div class="flex items-center gap-2">
                         <span class="text-2xl">🏖️</span>
-                        <span>إجازة أسبوعية (مركبتك لن تظهر في بحث وتواجد الركاب لهذا اليوم)</span>
+                        <span>إجازة أسبوعية (مركبتك لن تظهر للركاب في هذا اليوم إلا إذا بدأت رحلة)</span>
                     </div>
                     <button 
                         type="button" 

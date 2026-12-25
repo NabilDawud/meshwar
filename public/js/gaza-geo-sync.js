@@ -36,7 +36,7 @@
      * Only send if moved at least 15m or 60s heartbeat elapsed.
      */
     function worthSending(last, next, now = Date.now()) {
-        if (!last || (now - last.sentAt) >= SEND_HEARTBEAT_MS) {
+        if (!last?.sentAt || (now - last.sentAt) >= SEND_HEARTBEAT_MS) {
             return true;
         }
         return distanceMeters(last, next) >= SEND_MIN_METERS;
