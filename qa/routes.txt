@@ -13,10 +13,11 @@ GET /sw.js                 PWA Service Worker for offline map tile caching (Stat
 GET /manifest.json         PWA Web App Manifest (Status: 200)
 
 # Auth Endpoints (Milestone 1)
-GET /login                 Auth landing with Google Sign In & dev mock (Status: 200)
+GET /login                 Auth landing with Google Sign In (demo buttons on local only, Status: 200)
+POST /logout               Sign out and return to the home screen (Status: 302, requires auth)
 GET /auth/google           Socialite redirect to Google OAuth consent screen (Status: 302)
 GET /auth/google/callback  Socialite OAuth callback handler (Status: 302)
-GET /auth/google/mock      Dev-only mock login: ?role=driver | ?role=rider | ?role=new (Status: 302)
+GET /auth/google/mock      Local-only mock login: ?role=driver | ?role=rider | ?role=new (Status: 302, always 404 in production)
 GET /auth/role-choice      First-time role selection screen with Palestinian phone input (Status: 200)
 POST /auth/role-choice     Store permanent role selection and phone number (Status: 302)
 
@@ -69,7 +70,7 @@ POST /api/requests/{id}/complete Complete a special charter trip upon arrival (S
 # Gazetteer & Health
 GET /api/gazetteer         Verified Gaza OpenStreetMap landmark nodes (Status: 200)
 GET /api/health            Health check endpoint returning {"ok": true, "commit": "..."} (Status: 200)
-GET /api/qa-login          Zero-credential test login: ?as=driver | ?as=rider (Status: 200, QA_MODE=1)
+GET /api/qa-login          Zero-credential test login: ?as=driver | ?as=rider (Status: 200, QA_MODE=1, always 404 in production)
 
 # Console Commands
 meshwar:plan-trip {from} {to} [--time=] CLI corridor pathfinding check

@@ -9,7 +9,9 @@ use App\Models\Vehicle;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as GoogleUser;
 use Throwable;
 
 class GoogleAuthController extends Controller
@@ -24,34 +26,34 @@ class GoogleAuthController extends Controller
 
     /**
      * Handle the OAuth callback from Google.
+     *
+     * People are recognised by their Google ID. The email only counts on the first
+     * sign-in, and only when Google says it has been verified.
      */
     public function callback(): RedirectResponse
     {
         try {
             $googleUser = Socialite::driver('google')->user();
         } catch (Throwable $e) {
-            return redirect()->route('login')->withErrors([
-                'auth' => 'فشل تسجيل الدخول باستخدام Google، يرجى المحاولة مرة أخرى.',
-            ]);
+            return $this->refuseSignIn('فشل تسجيل الدخول باستخدام Google، يرجى المحاولة مرة أخرى.');
         }
 
-        $user = User::where('google_id', $googleUser->getId())
-            ->orWhere('email', $googleUser->getEmail())
-            ->first();
+        $user = User::firstWhere('google_id', $googleUser->getId());
 
         if ($user) {
-            $user->update([
-                'google_id' => $googleUser->getId(),
-                'avatar' => $googleUser->getAvatar() ?? $user->avatar,
-            ]);
+            $user->update(['avatar' => $googleUser->getAvatar() ?? $user->avatar]);
         } else {
-            $user = User::create([
-                'name' => $googleUser->getName() ?? 'مستخدم مشوار',
-                'email' => $googleUser->getEmail(),
-                'google_id' => $googleUser->getId(),
-                'avatar' => $googleUser->getAvatar(),
-                'role' => null,
-            ]);
+            if (! filter_var($googleUser->getRaw()['email_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+                return $this->refuseSignIn('لم يؤكد Google بريدك الإلكتروني بعد. أكّده من حساب Google ثم حاول مرة أخرى.');
+            }
+
+            $user = User::firstOrNew(['email' => $googleUser->getEmail()]);
+
+            if ($user->google_id) {
+                return $this->refuseSignIn('هذا البريد مرتبط بحساب Google آخر. سجّل الدخول بالحساب الذي استخدمته أول مرة.');
+            }
+
+            $this->startAccount($user, $googleUser);
         }
 
         Auth::login($user, remember: true);
@@ -60,14 +62,57 @@ class GoogleAuthController extends Controller
     }
 
     /**
-     * Local development & demo mock login to simulate Google OAuth without network requests.
-     * Strictly restricted to local/testing environments, or when QA_MODE / DEMO_MODE is explicitly enabled.
+     * Sign the user out and return them to the home screen.
+     */
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('home');
+    }
+
+    /**
+     * Set up an account for a first-time Google user.
+     *
+     * The app has only ever offered Google sign-in, so an account that already has this email
+     * but no Google ID was not made by its owner. Whoever made it must lose every way in.
+     */
+    private function startAccount(User $user, GoogleUser $googleUser): void
+    {
+        if ($user->exists) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+            DB::table('passkeys')->where('user_id', $user->id)->delete();
+        }
+
+        $user->forceFill([
+            'name' => $googleUser->getName() ?? 'مستخدم مشوار',
+            'google_id' => $googleUser->getId(),
+            'avatar' => $googleUser->getAvatar(),
+            'role' => null,
+            'phone' => null,
+            'password' => null,
+            'remember_token' => null,
+        ])->save();
+    }
+
+    /**
+     * Return to the login page and say why the sign-in was refused.
+     */
+    private function refuseSignIn(string $reason): RedirectResponse
+    {
+        return redirect()->route('login')->withErrors(['auth' => $reason]);
+    }
+
+    /**
+     * Demo sign-in that simulates Google OAuth without network requests.
+     * It works on a developer's machine and in tests only. No setting can open it on the live site.
      */
     public function mockLogin(Request $request): RedirectResponse
     {
-        if (! app()->environment('local', 'testing') && config('app.qa_mode', env('QA_MODE')) !== '1' && config('app.demo_mode', env('DEMO_MODE')) !== '1') {
-            abort(404);
-        }
+        abort_unless(app()->environment('local', 'testing'), 404);
 
         $role = $request->query('role', 'new'); // 'rider' | 'driver' | 'new'
 

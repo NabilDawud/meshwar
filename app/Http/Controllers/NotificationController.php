@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Notifications\MishwarNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -34,7 +35,7 @@ class NotificationController extends Controller
                 'message' => $n->data['message'] ?? '',
                 'type' => $n->data['type'] ?? 'general',
                 'icon' => $n->data['icon'] ?? '🔔',
-                'action_url' => $n->data['action_url'] ?? null,
+                'action_url' => MishwarNotification::pathOnly($n->data['action_url'] ?? null),
                 'time_ago' => $n->created_at->diffForHumans(),
                 'created_at' => $n->created_at->toISOString(),
             ];

@@ -37,6 +37,10 @@ Route::get('/rides', function () {
     return view('rider.home');
 })->name('rider.home');
 
+// Sign-in is through Google only: there are no password, registration or passkey pages
+Route::view('/login', 'auth.login')->middleware('guest')->name('login');
+Route::post('/logout', [GoogleAuthController::class, 'logout'])->middleware('auth')->name('logout');
+
 // Google Socialite Authentication
 Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
@@ -275,9 +279,9 @@ Route::get('/api/health', function () {
     ]);
 })->name('api.health');
 
-// QA Login Endpoint (Zero-credential sign in for testing)
+// QA Login Endpoint (Zero-credential sign in for testing, never in production)
 Route::get('/api/qa-login', function (Request $request) {
-    if (config('app.qa_mode', env('QA_MODE')) !== '1') {
+    if (app()->environment('production') || config('app.qa_mode', env('QA_MODE')) !== '1') {
         abort(404);
     }
 

@@ -12,6 +12,12 @@
         <h1 class="text-2xl font-black text-slate-800 dark:text-slate-100 mb-1">مشوار</h1>
         <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">شبكة المواصلات الحية لقطاع غزة</p>
 
+        @error('auth')
+            <p role="alert" class="w-full mb-4 p-3.5 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 rounded-2xl text-xs leading-relaxed text-rose-700 dark:text-rose-300">
+                {{ $message }}
+            </p>
+        @enderror
+
         <!-- Google OAuth Button -->
         <a href="{{ route('auth.google') }}" class="w-full min-h-[52px] flex items-center justify-center gap-3 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-2xl px-4 py-3 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-50 dark:hover:bg-slate-700/50 active:scale-[0.98] transition shadow-sm mb-4">
             <svg class="w-5 h-5" viewBox="0 0 24 24">
@@ -27,7 +33,7 @@
             تسجيل الدخول يتم بأمان عبر حساب Google المعتمد دون الحاجة لكلمات مرور إضافية.
         </p>
 
-        @if(app()->environment('local') || env('QA_MODE') === '1' || env('DEMO_MODE') === '1' || empty(config('services.google.client_id')))
+        @env(['local', 'testing'])
             <!-- Demo & QA Quick Login -->
             <div class="w-full pt-4 border-t border-slate-100 dark:border-slate-700/80 flex flex-col gap-2">
                 <span class="text-xs font-semibold text-amber-600 dark:text-amber-400">⚡ تجربة سريعة (وضع العرض التجريبي)</span>
@@ -40,7 +46,7 @@
                     </a>
                 </div>
             </div>
-        @endif
+        @endenv
 
         <a href="{{ route('home') }}" class="mt-6 text-xs text-slate-500 hover:text-teal-600 dark:text-slate-400 font-medium">
             ← العودة للرئيسية كزائر

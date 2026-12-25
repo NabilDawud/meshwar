@@ -112,10 +112,10 @@ class ExhaustiveRouteHealthCheckTest extends TestCase
             '/rides' => 200,
             '/plan' => 200,
             '/login' => 200,
-            '/register' => 200,
-            '/forgot-password' => 200,
-            '/reset-password/test-token' => 200,
-            '/two-factor-challenge' => 302, // Redirects to /login if no active 2FA login challenge in session
+            '/register' => 404, // Sign-in is through Google only
+            '/forgot-password' => 404,
+            '/reset-password/test-token' => 404,
+            '/two-factor-challenge' => 404,
             '/up' => 200,
             '/api/health' => 200,
             '/api/gazetteer' => 200,
@@ -149,7 +149,6 @@ class ExhaustiveRouteHealthCheckTest extends TestCase
             "/chat/{$this->offer->id}",
             '/trips',
             '/profile',
-            '/user/confirm-password',
         ];
 
         foreach ($riderWebViews as $uri) {

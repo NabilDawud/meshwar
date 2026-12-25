@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\DriverRoute;
 use App\Models\User;
 use App\Models\Vehicle;
 
@@ -33,5 +34,26 @@ trait CreatesTransitData
         ]);
 
         return $driver;
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function createRoute(User $driver, array $attributes = []): DriverRoute
+    {
+        return DriverRoute::create([
+            'driver_id' => $driver->id,
+            'name' => 'دير البلح <-> ميناء غزة',
+            'start_point' => 'دير البلح',
+            'first_trip_time' => '07:00',
+            'status' => 'on_route',
+            'is_active' => true,
+            'stops' => [
+                ['order' => 1, 'name' => 'دير البلح', 'lat' => 31.4170, 'lng' => 34.3500, 'fare_ils' => 0],
+                ['order' => 2, 'name' => 'دوار النصيرات', 'lat' => 31.4485, 'lng' => 34.3912, 'fare_ils' => 5],
+                ['order' => 3, 'name' => 'ميناء غزة', 'lat' => 31.5270, 'lng' => 34.4330, 'fare_ils' => 12],
+            ],
+            ...$attributes,
+        ]);
     }
 }
