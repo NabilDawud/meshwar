@@ -70,6 +70,8 @@
         </button>
     </div>
 
+    @include('layouts.load-problem', ['title' => 'لم نتمكن من البحث.', 'reload' => 'retry()'])
+
     <!-- AI Advice Box (When available) -->
     <div x-show="planResult && planResult.ai_advice && planResult.ai_advice.tip" class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
         <span class="text-lg">💡</span>
@@ -199,18 +201,20 @@ function tripPlannerView() {
         to: '',
         isPlanning: false,
         planResult: null,
+        loadProblem: null,
+        savedAt: null,
 
         async init() {
-            try {
-                await phoneStorage.olderStopsGone;
-                const res = await fetch('{{ route('api.gazetteer') }}');
-                const data = await res.json();
-                if (data.ok) {
-                    this.landmarks = data.landmarks;
-                }
-            } catch (e) {
-                console.warn('Using cached gazetteer', e);
+            await phoneStorage.olderStopsGone;
+            const { ok, data, problem } = await server.get('{{ route('api.gazetteer') }}');
+            this.loadProblem = problem;
+            if (ok) {
+                this.landmarks = data.landmarks;
             }
+        },
+
+        retry() {
+            return this.landmarks.length === 0 ? this.init() : this.planTrip();
         },
 
         stopsNearDanger(trip) {
@@ -222,23 +226,15 @@ function tripPlannerView() {
             if (!this.from || !this.to) return;
             this.isPlanning = true;
             this.planResult = null;
+            this.loadProblem = null;
 
-            try {
-                // Online search via backend
-                const url = `{{ route('api.rides.plan') }}?from=${encodeURIComponent(this.from)}&to=${encodeURIComponent(this.to)}`;
-                const res = await fetch(url);
-                const data = await res.json();
-                this.planResult = data;
-            } catch (err) {
-                console.warn('Network offline, using client-side graph pathfinding', err);
-                if (window.offlinePlanner) {
-                    this.planResult = window.offlinePlanner.plan(this.from, this.to);
-                } else {
-                    this.planResult = { ok: true, found: false, message: 'تعذر الاتصال بالخادم ولم يتم تحميل المخطط المحلي بعد' };
-                }
-            } finally {
-                this.isPlanning = false;
-            }
+            const url = `{{ route('api.rides.plan') }}?from=${encodeURIComponent(this.from)}&to=${encodeURIComponent(this.to)}`;
+            const { ok, isRefused, data, problem } = await server.get(url);
+
+            // The phone can search in the routes it saved last time
+            this.planResult = ok ? data : (isRefused ? null : window.offlinePlanner?.plan(this.from, this.to) ?? null);
+            this.loadProblem = this.planResult ? null : problem;
+            this.isPlanning = false;
         }
     };
 }

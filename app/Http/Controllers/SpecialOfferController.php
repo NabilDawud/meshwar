@@ -26,10 +26,6 @@ class SpecialOfferController extends Controller
         /** @var SpecialRequest $specialRequest */
         $specialRequest = SpecialRequest::findOrFail($requestId);
 
-        if (! $specialRequest->isAwaitingOffers()) {
-            return response()->json(['error' => 'عذراً، هذا الطلب لم يعد متاحاً لتلقي العروض'], 422);
-        }
-
         $validated = $request->validate([
             'price_ils' => ['required', 'numeric', 'min:5', 'max:5000'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -58,6 +54,10 @@ class SpecialOfferController extends Controller
                     ],
                 ]);
             }
+        }
+
+        if (! $specialRequest->isAwaitingOffers()) {
+            return response()->json(['error' => 'عذراً، هذا الطلب لم يعد متاحاً لتلقي العروض'], 422);
         }
 
         // Create or update driver's offer on this request

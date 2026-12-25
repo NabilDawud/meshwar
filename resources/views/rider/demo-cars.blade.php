@@ -119,31 +119,20 @@ function demoBooking() {
         async book() {
             this.sending = true;
             this.problem = '';
-            try {
-                const res = await fetch('{{ route('api.demo_bookings.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        car: this.chosen.id,
-                        travel_date: this.selectedDate || this.todayDate,
-                        seats: this.seats,
-                        pickup_stop: this.pickup,
-                        dropoff_stop: this.dropoff
-                    })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    window.location.href = '{{ route('rider.bookings') }}';
-                    return;
-                }
-                this.problem = data.error || data.message;
-            } catch (e) {
-                this.problem = 'الحجز التجريبي يحتاج إلى إنترنت. حاول مرة أخرى عند عودة الاتصال.';
+            const { ok, problem } = await server.post('{{ route('api.demo_bookings.store') }}', {
+                car: this.chosen.id,
+                travel_date: this.selectedDate || this.todayDate,
+                seats: this.seats,
+                pickup_stop: this.pickup,
+                dropoff_stop: this.dropoff
+            });
+
+            if (ok) {
+                window.location.href = '{{ route('rider.bookings') }}';
+                return;
             }
+
+            this.problem = problem;
             this.sending = false;
         }
     };

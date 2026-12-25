@@ -3,7 +3,7 @@
 @section('title', 'سجل رحلاتي - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="riderHistoryState()" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="riderHistoryState()">
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
@@ -18,22 +18,7 @@
         </button>
     </div>
 
-    <!-- Offline Alert -->
-    <div x-show="isOffline" x-cloak class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-2">
-        <span>⚠️</span>
-        <span>أنت غير متصل بالإنترنت. يتم عرض سجل الرحلات المحفوظ محلياً.</span>
-    </div>
-
-    <!-- Outbox Banner (Pending Ratings Waiting to Sync) -->
-    <div x-show="outboxRatings.length > 0" x-cloak class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs flex flex-col gap-1">
-        <span class="font-bold flex items-center gap-1.5">
-            <span class="animate-pulse">⏳</span>
-            <span>تقييمات في انتظار الإرسال (<span x-text="outboxRatings.length"></span>)</span>
-        </span>
-        <span class="text-[11px] text-teal-700 dark:text-teal-300">
-            تم حفظ تقييمك محلياً على هاتفك. سيتم إرساله وتحديث متوسط تقييم السائق فور الاتصال.
-        </span>
-    </div>
+    @include('layouts.load-problem', ['reload' => 'fetchHistory(pagination.current_page)'])
 
     <!-- Success Toast -->
     <div x-show="successMessage" x-cloak class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-between">
@@ -46,14 +31,14 @@
         <div class="p-4 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
             <span class="text-[11px] text-slate-400 font-bold">الرحلات المكتملة</span>
             <div class="flex items-baseline gap-1">
-                <span class="text-2xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="totalTrips"></span>
+                <span class="text-2xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="totalTrips ?? '—'"></span>
                 <span class="text-xs text-slate-500">رحلة</span>
             </div>
         </div>
         <div class="p-4 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
             <span class="text-[11px] text-slate-400 font-bold">إجمالي المصروفات</span>
             <div class="flex items-baseline gap-1">
-                <span class="text-2xl font-black text-teal-600 dark:text-teal-400 font-mono" x-text="totalSpent"></span>
+                <span class="text-2xl font-black text-teal-600 dark:text-teal-400 font-mono" x-text="totalSpent ?? '—'"></span>
                 <span class="text-xs font-bold text-teal-700 dark:text-teal-300">₪</span>
             </div>
         </div>
@@ -66,7 +51,7 @@
     </div>
 
     <!-- Empty State -->
-    <div x-show="!loading && trips.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
+    <div x-show="!loading && !loadProblem && trips.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
         <span class="text-4xl">🚕</span>
         <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200">لا توجد رحلات مكتملة بعد</h3>
         <p class="text-xs text-slate-400 max-w-xs">ستظهر هنا تفاصيل أي رحلة تقوم بإتمامها سواء عبر خطوط السير العامة أو المشاوير الخاصة، لتتمكن من تقييم السائق.</p>
@@ -148,7 +133,10 @@
                 </template>
 
                 <!-- Case B: Unrated Completed Trip (Interactive Rating Selector) -->
-                <template x-if="trip.can_rate">
+                <template x-if="waitingRatings.includes(ratingId(trip))">
+                    <p class="text-sm font-bold text-amber-800 dark:text-amber-200">تقييمك ينتظر الإرسال.</p>
+                </template>
+                <template x-if="trip.can_rate && !waitingRatings.includes(ratingId(trip))">
                     <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 flex flex-col gap-2.5">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
@@ -221,12 +209,13 @@
 function riderHistoryState() {
     return {
         trips: [],
-        totalTrips: 0,
-        totalSpent: 0,
+        totalTrips: null,
+        totalSpent: null,
         loading: true,
+        loadProblem: null,
+        savedAt: null,
         successMessage: null,
-        isOffline: !navigator.onLine,
-        outboxRatings: [],
+        waitingRatings: [],
         pagination: {
             current_page: 1,
             last_page: 1,
@@ -243,40 +232,27 @@ function riderHistoryState() {
         },
 
         init() {
-            this.loadOutbox();
-
-            // Load cached history first for instant offline access
-            const cached = localStorage.getItem('meshwar_rider_history_cache');
-            if (cached) {
-                try {
-                    const data = JSON.parse(cached);
-                    this.trips = data.trips || [];
-                    this.totalTrips = data.total_trips || 0;
-                    this.totalSpent = data.total_spent_ils || 0;
-                    this.loading = false;
-                } catch(e) {}
+            const saved = savedCopies.find('rider_history');
+            if (saved) {
+                this.show(saved.value, saved.at);
+                this.loading = false;
             }
 
             this.fetchHistory();
 
-            window.addEventListener('online', () => {
-                this.isOffline = false;
-                this.syncOutbox();
-                this.fetchHistory();
-            });
-
-            window.addEventListener('offline', () => {
-                this.isOffline = true;
-            });
+            this.refreshWaiting();
+            outbox.addEventListener('change', () => this.refreshWaiting());
+            outbox.addEventListener('sent', () => this.fetchHistory(this.pagination.current_page));
+            window.addEventListener('online', () => this.fetchHistory(this.pagination.current_page));
+            window.addEventListener('offline', () => this.fetchHistory(this.pagination.current_page));
         },
 
-        loadOutbox() {
-            const raw = localStorage.getItem('meshwar_ratings_outbox');
-            this.outboxRatings = raw ? JSON.parse(raw) : [];
+        ratingId(trip) {
+            return `rating-${trip.trip_type}-${trip.id}`;
         },
 
-        saveOutbox() {
-            localStorage.setItem('meshwar_ratings_outbox', JSON.stringify(this.outboxRatings));
+        refreshWaiting() {
+            this.waitingRatings = outbox.items.filter(item => !item.isRefused).map(item => item.id);
         },
 
         getRatingValue(trip) {
@@ -298,129 +274,59 @@ function riderHistoryState() {
             }
         },
 
+        show(data, savedAt) {
+            this.trips = (data.trips || []).map(t => ({
+                ...t,
+                newRating: 5,
+                newComment: '',
+                submitting: false,
+            }));
+            this.totalTrips = data.total_trips;
+            this.totalSpent = data.total_spent_ils;
+            this.savedAt = savedAt;
+            this.pagination = {
+                current_page: data.current_page || 1,
+                last_page: data.last_page || 1,
+                total: data.total ?? data.total_trips,
+                from: data.from || 1,
+                to: data.to || (data.trips || []).length
+            };
+        },
+
         async fetchHistory(page = 1) {
-            try {
-                const res = await fetch(`{{ route('api.rider.history') }}?page=${page}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    this.trips = (data.trips || []).map(t => ({
-                        ...t,
-                        newRating: 5,
-                        newComment: '',
-                        submitting: false,
-                    }));
-                    this.totalTrips = data.total_trips;
-                    this.totalSpent = data.total_spent_ils;
-                    this.pagination = {
-                        current_page: data.current_page || page,
-                        last_page: data.last_page || 1,
-                        total: data.total ?? data.total_trips,
-                        from: data.from || 1,
-                        to: data.to || (data.trips || []).length
-                    };
-                    localStorage.setItem('meshwar_rider_history_cache', JSON.stringify(data));
-                }
-            } catch (err) {
-                console.warn('Viewing trip history offline', err);
-            } finally {
-                this.loading = false;
+            const { ok, data, problem } = await server.get(`{{ route('api.rider.history') }}?page=${page}`);
+            this.loading = false;
+            this.loadProblem = problem;
+            if (!ok) return;
+
+            this.show(data, Date.now());
+            if (page === 1) {
+                savedCopies.keep('rider_history', data);
             }
         },
 
         async submitRating(trip) {
             trip.submitting = true;
-            const ratingVal = trip.newRating || 5;
-            const commentVal = trip.newComment || null;
-            const mutationId = 'mut_rate_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-
-            const payload = {
-                trip_type: trip.trip_type,
-                trip_id: trip.id,
-                rating: ratingVal,
-                comment: commentVal,
-                client_mutation_id: mutationId,
-            };
-
-            // If offline, save in outbox immediately
-            if (!navigator.onLine) {
-                this.outboxRatings.push(payload);
-                this.saveOutbox();
-
-                // Optimistically update trip card
-                trip.rating = {
-                    rating: ratingVal,
-                    comment: commentVal,
-                    created_at: new Date().toISOString()
-                };
-                trip.can_rate = false;
-                trip.submitting = false;
-                this.successMessage = 'تم حفظ التقييم محلياً. سيتم تسجيله فور الاتصال بالإنترنت.';
-                return;
-            }
-
-            try {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch('{{ route('api.trips.rate') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken || '',
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                const data = await res.json();
-                if (res.ok && data.ok) {
-                    trip.rating = data.rating;
-                    trip.can_rate = false;
-                    this.successMessage = '🎉 شكراً لك! تم تسجيل تقييمك للسائق بنجاح.';
-                    this.fetchHistory();
-                } else {
-                    alert(data.error || 'حدث خطأ أثناء إرسال التقييم');
+            const { ok, isRefused, problem } = await outbox.add({
+                id: this.ratingId(trip),
+                label: 'تقييم رحلة',
+                details: `من ${trip.origin} إلى ${trip.destination}`,
+                url: '{{ route('api.trips.rate') }}',
+                body: {
+                    trip_type: trip.trip_type,
+                    trip_id: trip.id,
+                    rating: this.getRatingValue(trip),
+                    comment: trip.newComment || null
                 }
-            } catch (err) {
-                this.outboxRatings.push(payload);
-                this.saveOutbox();
-                trip.rating = {
-                    rating: ratingVal,
-                    comment: commentVal,
-                    created_at: new Date().toISOString()
-                };
-                trip.can_rate = false;
-                this.successMessage = 'تم حفظ التقييم في صندوق الانتظار وسيتم إرساله عند استقرار الاتصال.';
-            } finally {
-                trip.submitting = false;
-            }
-        },
+            });
+            trip.submitting = false;
 
-        async syncOutbox() {
-            if (this.outboxRatings.length === 0) return;
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const remaining = [];
-
-            for (const item of this.outboxRatings) {
-                try {
-                    const res = await fetch('{{ route('api.trips.rate') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken || '',
-                        },
-                        body: JSON.stringify(item)
-                    });
-                    if (!res.ok) remaining.push(item);
-                } catch(e) {
-                    remaining.push(item);
-                }
-            }
-
-            this.outboxRatings = remaining;
-            this.saveOutbox();
-            if (remaining.length === 0) {
-                this.successMessage = '✓ تم إرسال جميع التقييمات المعلقة وتحديث بيانات السائقين!';
-                this.fetchHistory();
+            if (isRefused) {
+                alert(problem);
+            } else {
+                this.successMessage = ok
+                    ? '🎉 شكراً لك! تم تسجيل تقييمك للسائق بنجاح.'
+                    : 'حفظنا تقييمك على هاتفك، وسنرسله عند عودة الإنترنت.';
             }
         }
     };

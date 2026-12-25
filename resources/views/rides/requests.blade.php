@@ -3,7 +3,7 @@
 @section('title', 'طلبات المشاوير الخاصة (مراسلة) - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="specialRequestsState()" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="specialRequestsState()">
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
@@ -16,22 +16,7 @@
         </button>
     </div>
 
-    <!-- Offline Waiting to Send Banner -->
-    <div x-show="outboxRequest" x-cloak class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold text-sm">
-            <span class="animate-pulse">⏳</span>
-            <span>الطلب في انتظار النشر (غير متصل بالإنترنت)</span>
-        </div>
-        <p class="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
-            تم حفظ تفاصيل المشوار الخاص محلياً على هاتفك. سيتم نشر الطلب للسائقين فور استعادة الاتصال بالإنترنت.
-        </p>
-    </div>
-
-    <!-- Sync Toast Alert -->
-    <div x-show="syncNotification" x-cloak class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-between">
-        <span x-text="syncNotification"></span>
-        <button @click="syncNotification = null" class="px-2">✕</button>
-    </div>
+    @include('layouts.load-problem', ['reload' => 'fetchRequests(pagination.current_page)'])
 
     <!-- Loading State -->
     <div x-show="loading && requests.length === 0" class="p-8 text-center text-slate-400 text-xs">
@@ -40,7 +25,7 @@
     </div>
 
     <!-- Empty State -->
-    <div x-show="!loading && requests.length === 0 && !outboxRequest" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
+    <div x-show="!loading && !loadProblem && requests.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
         <span class="text-4xl">🚕</span>
         <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200">لا توجد طلبات مشاوير خاصة منشورة</h3>
         <p class="text-xs text-slate-400 max-w-xs">إذا كنت بحاجة لمركبة خاصة أو مشوار لمجموعة في وقت محدد، انشر طلبك وسيقدم السائقون عروض أسعارهم</p>
@@ -178,6 +163,8 @@
                     <textarea x-model="form.notes" rows="2" placeholder="مثال: حقائب سفر، يفضل سيارة مكيفة، إلخ." class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"></textarea>
                 </div>
 
+                <p x-show="formProblem" x-text="formProblem" role="alert" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-sm font-bold leading-relaxed"></p>
+
                 <div class="flex items-center gap-2 pt-2">
                     <button type="submit" :disabled="submitting" class="flex-1 h-12 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-sm transition active:scale-95">
                         <span x-show="!submitting">نشر طلب المشوار ➔</span>
@@ -200,9 +187,10 @@ function specialRequestsState() {
         loading: false,
         showCreateModal: false,
         submitting: false,
-        outboxRequest: null,
-        syncing: false,
-        syncNotification: null,
+        loadProblem: null,
+        savedAt: null,
+        refusedId: undefined,
+        formProblem: null,
         pagination: {
             current_page: 1,
             last_page: 1,
@@ -220,12 +208,25 @@ function specialRequestsState() {
         },
 
         init() {
-            this.checkOutbox();
+            this.takeBackRefused();
             this.fetchRequests(1);
 
-            window.addEventListener('online', () => {
-                this.syncOutbox();
-            });
+            outbox.addEventListener('change', () => this.takeBackRefused());
+            outbox.addEventListener('sent', () => this.fetchRequests());
+            window.addEventListener('online', () => this.fetchRequests());
+        },
+
+        // It can't be posted as it is, for example because its day has passed, so the rider gets it back to change.
+        // It leaves the waiting list once they post it again or delete it there.
+        takeBackRefused() {
+            const refused = outbox.items.find(item => item.isRefused && item.url === '{{ route('api.requests.store') }}');
+            if (!refused || refused.id === this.refusedId || this.showCreateModal) return;
+
+            const { client_mutation_id, ...form } = refused.body;
+            this.form = form;
+            this.refusedId = refused.id;
+            this.formProblem = refused.problem;
+            this.showCreateModal = true;
         },
 
         changePage(p) {
@@ -235,121 +236,45 @@ function specialRequestsState() {
             }
         },
 
-        checkOutbox() {
-            try {
-                const stored = localStorage.getItem('mishwar_request_outbox');
-                if (stored) {
-                    this.outboxRequest = JSON.parse(stored);
-                    if (navigator.onLine) {
-                        this.syncOutbox();
-                    }
-                }
-            } catch (e) {}
-        },
-
-        async syncOutbox() {
-            // The page can ask for this twice at once, for example while it loads
-            if (!this.outboxRequest || !navigator.onLine || this.syncing) return;
-            this.syncing = true;
-
-            try {
-                const res = await fetch('{{ route('api.requests.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(this.outboxRequest)
-                });
-
-                const data = await res.json();
-                if (res.ok && data.ok) {
-                    localStorage.removeItem('mishwar_request_outbox');
-                    this.outboxRequest = null;
-                    this.syncNotification = 'تم نشر طلبك بنجاح بعد عودة الاتصال بالإنترنت';
-                    this.fetchRequests();
-                } else if (res.status === 422) {
-                    // It can't be posted as it is, for example because its day has passed, so the rider gets it back to change
-                    this.form = this.outboxRequest;
-                    localStorage.removeItem('mishwar_request_outbox');
-                    this.outboxRequest = null;
-                    this.showCreateModal = true;
-                    alert(data.error || 'عذراً، حدث خطأ أثناء نشر الطلب');
-                }
-            } catch (err) {
-                console.warn('Sync request outbox failed, will retry next time online', err);
-            } finally {
-                this.syncing = false;
-            }
-        },
-
         async fetchRequests(page = 1) {
             this.loading = true;
-            try {
-                const res = await fetch(`{{ route('api.requests.index') }}?page=${page}`);
-                const data = await res.json();
-                if (data.ok) {
-                    this.requests = data.requests;
-                    this.pagination = {
-                        current_page: data.current_page || page,
-                        last_page: data.last_page || 1,
-                        total: data.total ?? data.count,
-                        from: data.from || 1,
-                        to: data.to || (data.requests || []).length
-                    };
-                }
-            } catch (err) {
-                console.warn('Offline: viewing cached requests', err);
-            } finally {
-                this.loading = false;
-            }
+            const { ok, data, problem } = await server.get(`{{ route('api.requests.index') }}?page=${page}`);
+            this.loading = false;
+            this.loadProblem = problem;
+            if (!ok) return;
+
+            this.requests = data.requests;
+            this.savedAt = Date.now();
+            this.pagination = {
+                current_page: data.current_page || page,
+                last_page: data.last_page || 1,
+                total: data.total ?? data.count,
+                from: data.from || 1,
+                to: data.to || (data.requests || []).length
+            };
         },
 
         async submitRequest() {
+            if (this.submitting) return;
             this.submitting = true;
-            const mutationId = 'req_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-            const payload = {
-                ...this.form,
-                client_mutation_id: mutationId
-            };
 
-            if (!navigator.onLine) {
-                try {
-                    localStorage.setItem('mishwar_request_outbox', JSON.stringify(payload));
-                    this.outboxRequest = payload;
-                    this.showCreateModal = false;
-                    this.submitting = false;
-                } catch (e) {}
-                return;
-            }
+            const { ok, isRefused, problem } = await outbox.add({
+                id: this.refusedId,
+                label: 'طلب مشوار خاص',
+                details: `من ${this.form.origin_name} إلى ${this.form.destination_name}، ${this.form.departure_date}`,
+                url: '{{ route('api.requests.store') }}',
+                body: { ...this.form },
+                whenRefused: { text: 'عدّل الطلب', url: '{{ route('rides.requests') }}' }
+            });
+            this.submitting = false;
+            this.formProblem = isRefused ? problem : null;
 
-            try {
-                const res = await fetch('{{ route('api.requests.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
+            if (isRefused) return;
 
-                const data = await res.json();
-                if (res.ok && data.ok) {
-                    this.showCreateModal = false;
-                    this.fetchRequests();
-                } else {
-                    alert(data.error || 'عذراً، حدث خطأ أثناء نشر الطلب');
-                }
-            } catch (err) {
-                try {
-                    localStorage.setItem('mishwar_request_outbox', JSON.stringify(payload));
-                    this.outboxRequest = payload;
-                    this.showCreateModal = false;
-                } catch (e) {}
-            } finally {
-                this.submitting = false;
+            this.refusedId = undefined;
+            this.showCreateModal = false;
+            if (!ok) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
     };

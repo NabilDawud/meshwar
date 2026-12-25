@@ -3,7 +3,7 @@
 @section('title', 'مقارنة عروض السائقين - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="requestDetailState(@js((int) $id))" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="requestDetailState(@js((int) $id))">
     <!-- Navigation Back -->
     <div class="flex items-center justify-between">
         <a href="{{ route('rides.requests') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1 hover:underline">
@@ -13,11 +13,7 @@
         <span class="text-xs text-slate-400 font-mono">طلب #{{ $id }}</span>
     </div>
 
-    <!-- Offline Alert -->
-    <div x-show="isOffline" x-cloak class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-2">
-        <span>⚠️</span>
-        <span>أنت غير متصل بالإنترنت. يتم عرض بيانات العروض المحفوظة مسبقاً.</span>
-    </div>
+    @include('layouts.load-problem', ['reload' => 'fetchDetails()'])
 
     <!-- Success / Action Alert -->
     <div x-show="actionMessage" x-cloak class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-between">
@@ -236,46 +232,37 @@ function requestDetailState(requestId) {
         requestData: null,
         loading: true,
         submitting: false,
-        isOffline: !navigator.onLine,
+        loadProblem: null,
+        savedAt: null,
         actionMessage: null,
         selectedPhoto: null,
 
         init() {
-            // Load cached version first for instant offline access
-            const cached = localStorage.getItem('meshwar_req_detail_' + this.requestId);
-            if (cached) {
-                try {
-                    this.requestData = JSON.parse(cached);
-                    this.loading = false;
-                } catch (e) {
-                    console.error('Error parsing cached request detail', e);
-                }
+            const saved = savedCopies.find('request_' + this.requestId);
+            if (saved) {
+                this.requestData = saved.value;
+                this.savedAt = saved.at;
+                this.loading = false;
             }
 
             this.fetchDetails();
 
-            window.addEventListener('online', () => {
-                this.isOffline = false;
-                this.fetchDetails();
-            });
+            window.addEventListener('online', () => this.fetchDetails());
+            window.addEventListener('offline', () => this.fetchDetails());
+        },
 
-            window.addEventListener('offline', () => {
-                this.isOffline = true;
-            });
+        show(request) {
+            this.requestData = request;
+            this.savedAt = Date.now();
+            savedCopies.keep('request_' + this.requestId, request);
         },
 
         async fetchDetails() {
-            try {
-                const res = await fetch('/api/requests/' + this.requestId);
-                if (res.ok) {
-                    const data = await res.json();
-                    this.requestData = data.request;
-                    localStorage.setItem('meshwar_req_detail_' + this.requestId, JSON.stringify(data.request));
-                }
-            } catch (err) {
-                console.warn('Viewing request detail offline', err);
-            } finally {
-                this.loading = false;
+            const { ok, data, problem } = await server.get('/api/requests/' + this.requestId);
+            this.loading = false;
+            this.loadProblem = problem;
+            if (ok) {
+                this.show(data.request);
             }
         },
 
@@ -285,29 +272,14 @@ function requestDetailState(requestId) {
             }
 
             this.submitting = true;
-            try {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch(`/api/requests/${this.requestId}/offers/${offerId}/accept`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken || '',
-                    },
-                });
+            const { ok, data, problem } = await server.post(`/api/requests/${this.requestId}/offers/${offerId}/accept`);
+            this.submitting = false;
 
-                const data = await res.json();
-                if (res.ok && data.ok) {
-                    this.requestData = data.request;
-                    localStorage.setItem('meshwar_req_detail_' + this.requestId, JSON.stringify(data.request));
-                    this.actionMessage = '🎉 تم قبول العرض وتأكيد المشوار بنجاح! تم فتح بيانات التواصل مع السائق.';
-                } else {
-                    alert(data.error || 'حدث خطأ أثناء قبول العرض');
-                }
-            } catch (err) {
-                alert('أنت غير متصل بالإنترنت حالياً. يلزم الاتصال لتأكيد حجز العرض وإشعار السائق.');
-            } finally {
-                this.submitting = false;
+            if (ok) {
+                this.show(data.request);
+                this.actionMessage = '🎉 تم قبول العرض وتأكيد المشوار بنجاح! تم فتح بيانات التواصل مع السائق.';
+            } else {
+                alert('لم يتأكد قبول العرض. ' + problem);
             }
         }
     };

@@ -1,1 +1,76 @@
-//
+import { moveOlderQueues } from './older-queues.js';
+import { Outbox } from './outbox.js';
+import { ageText, SavedCopies } from './saved-copy.js';
+import { ask } from './server.js';
+import { waitingPanel } from './waiting-panel.js';
+
+const RETRY_EVERY = 15000;
+const GIVE_UP_AFTER = 30000;
+
+let isSignedOut = false;
+
+async function askAndNotice(...question) {
+    const answer = await ask(...question);
+
+    if (answer.isSignedOut && !isSignedOut) {
+        isSignedOut = true;
+        window.dispatchEvent(new Event('signed-out'));
+    }
+
+    return answer;
+}
+
+window.server = {
+    get: (url) => askAndNotice('GET', url, undefined, { timeout: GIVE_UP_AFTER }),
+    post: (url, body = {}, timeout = GIVE_UP_AFTER) => askAndNotice('POST', url, body, { timeout }),
+    delete: (url) => askAndNotice('DELETE', url, undefined, { timeout: GIVE_UP_AFTER }),
+};
+
+// Asks for the storage each time, because on a phone that blocks it even its name fails
+const storage = {
+    getItem: (key) => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+    removeItem: (key) => localStorage.removeItem(key),
+};
+
+window.outbox = new Outbox(storage, (url, body) => window.server.post(url, body));
+window.savedCopies = new SavedCopies(storage);
+window.ageText = ageText;
+window.waitingPanel = waitingPanel;
+
+try {
+    moveOlderQueues(localStorage, window.outbox);
+} catch {
+    // Storage is blocked, so there is nothing to move
+}
+
+/**
+ * Repeats a request, but never starts one before the last has its answer. On weak internet that can take longer than the wait.
+ */
+window.repeatEvery = (milliseconds, task) => {
+    let isRunning = false;
+
+    setInterval(async () => {
+        if (isRunning) return;
+
+        isRunning = true;
+        try {
+            await task();
+        } finally {
+            isRunning = false;
+        }
+    }, milliseconds);
+};
+
+// Not before the page is ready, or it would miss that something was sent and still show it as waiting
+document.addEventListener('DOMContentLoaded', () => {
+    window.outbox.send();
+    window.addEventListener('online', () => window.outbox.send());
+    window.addEventListener('storage', () => window.outbox.load());
+    window.addEventListener('pageshow', (event) => event.persisted && window.outbox.send());
+    window.repeatEvery(RETRY_EVERY, async () => {
+        if (!isSignedOut && window.outbox.items.some((item) => !item.isRefused)) {
+            await window.outbox.send();
+        }
+    });
+});

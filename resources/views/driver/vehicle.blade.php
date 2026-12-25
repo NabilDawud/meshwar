@@ -8,6 +8,8 @@
     status: @js(old('status', $vehicle->status ?? 'active')),
     existingPhotos: @js($vehicle->photos ?? [])
 })">
+    @include('layouts.unsaved-draft')
+
     <!-- Header -->
     <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
         <a href="{{ route('driver.dashboard') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
@@ -191,6 +193,9 @@
 
 @push('scripts')
 <script>
+// Photos need minutes on weak internet
+const PHOTOS_GIVE_UP_AFTER = 5 * 60 * 1000;
+
 function vehicleForm(initialData) {
     return {
         type: initialData.type,
@@ -199,6 +204,20 @@ function vehicleForm(initialData) {
         status: initialData.status,
         photos: [...initialData.existingPhotos],
         isSubmitting: false,
+        draftAt: null,
+
+        init() {
+            const draft = savedCopies.find('vehicle_draft');
+            if (draft) {
+                this.draftAt = draft.at;
+                Object.assign(this, draft.value);
+            }
+        },
+
+        dropDraft() {
+            savedCopies.drop('vehicle_draft');
+            location.reload();
+        },
 
         // Frontend Client-Side Canvas Image Resizer (Compress to max 1200x1200px / JPEG 0.8)
         async handlePhotoUpload(event) {
@@ -208,12 +227,6 @@ function vehicleForm(initialData) {
             const resizedBase64 = await this.resizeImage(file, 1200, 1200, 0.8);
             if (this.photos.length < 4) {
                 this.photos.push(resizedBase64);
-                // Cache locally in IndexedDB / LocalStorage for immediate offline viewing
-                try {
-                    localStorage.setItem('cached_vehicle_photos', JSON.stringify(this.photos));
-                } catch (e) {
-                    console.warn('LocalStorage limit reached for photo cache', e);
-                }
             }
             event.target.value = '';
         },
@@ -254,40 +267,31 @@ function vehicleForm(initialData) {
 
         removePhoto(index) {
             this.photos.splice(index, 1);
-            localStorage.setItem('cached_vehicle_photos', JSON.stringify(this.photos));
         },
 
         async saveVehicle() {
             this.isSubmitting = true;
-            try {
-                const res = await fetch('{{ route('api.driver.vehicle.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        type: this.type,
-                        seat_count: this.seatCount,
-                        license_plate: this.licensePlate,
-                        status: this.status,
-                        photos: this.photos
-                    })
-                });
+            const { ok, problem } = await server.post('{{ route('api.driver.vehicle.store') }}', {
+                type: this.type,
+                seat_count: this.seatCount,
+                license_plate: this.licensePlate,
+                status: this.status,
+                photos: this.photos
+            }, PHOTOS_GIVE_UP_AFTER);
+            this.isSubmitting = false;
 
-                const data = await res.json();
-                if (data.ok) {
-                    window.location.href = '{{ route('driver.dashboard') }}';
-                } else {
-                    alert(data.message || 'حدث خطأ أثناء حفظ المركبة');
-                }
-            } catch (err) {
-                console.error(err);
-                alert('تم حفظ البيانات محلياً. ستتم المزامنة عند عودة الاتصال.');
+            if (ok) {
+                savedCopies.drop('vehicle_draft');
                 window.location.href = '{{ route('driver.dashboard') }}';
-            } finally {
-                this.isSubmitting = false;
+            } else {
+                savedCopies.keep('vehicle_draft', {
+                    type: this.type,
+                    seatCount: this.seatCount,
+                    licensePlate: this.licensePlate,
+                    status: this.status,
+                    photos: this.photos
+                });
+                alert('لم تُحفظ بيانات المركبة، ولا يراها الركاب بعد. ' + problem);
             }
         }
     };

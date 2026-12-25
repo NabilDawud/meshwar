@@ -3,7 +3,7 @@
 @section('title', 'حجوزاتي - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="riderBookingsState({ initialBookings: @js($initialBookings ?? []) })" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="riderBookingsState({ initialBookings: @js($initialBookings ?? []) })">
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
@@ -15,19 +15,7 @@
         </button>
     </div>
 
-    <!-- Offline Waiting to Send Banner -->
-    <div x-show="outboxBooking" x-cloak class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold text-sm">
-            <span class="animate-pulse">⏳</span>
-            <span>الحجز في انتظار الإرسال (غير متصل بالإنترنت)</span>
-        </div>
-        <p class="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
-            تم حفظ طلب الحجز على هاتفك محلياً. سيتم إرساله وتأكيد المقعد تلقائياً بمجرد عودة الاتصال بشبكة الإنترنت.
-        </p>
-        <div class="text-[11px] font-mono text-amber-600 dark:text-amber-400">
-            الحالة: في انتظار الإرسال · المقاعد: <span x-text="outboxBooking ? outboxBooking.seats : 1"></span>
-        </div>
-    </div>
+    @include('layouts.load-problem', ['reload' => 'fetchBookings()'])
 
     <!-- Sync Toast Alert -->
     <div x-show="syncNotification" x-cloak class="p-4 rounded-2xl border transition-all"
@@ -49,7 +37,7 @@
     </div>
 
     <!-- Empty State -->
-    <div x-show="!loading && bookings.length === 0 && !outboxBooking" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
+    <div x-show="!loading && !loadProblem && bookings.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
         <span class="text-4xl">🎟️</span>
         <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200">لا توجد حجوزات نشطة حالياً</h3>
         <p class="text-xs text-slate-400 max-w-xs">يمكنك البحث عن مركبة على الخط وحجز مقعدك من الخريطة أو المخطط</p>
@@ -260,165 +248,79 @@ function riderBookingsState(config) {
         bookings: startingBookings,
         todayDate: '{{ today()->toDateString() }}',
         loading: startingBookings.length === 0,
-        outboxBooking: null,
+        loadProblem: null,
+        savedAt: null,
         syncNotification: null,
         locationInterval: null,
         locationProblem: false,
 
         init() {
-            this.checkOutbox();
             if (this.bookings.length === 0) {
                 this.fetchBookings(true);
             } else {
                 // Background sync silently without blocking UI
-                setTimeout(() => {
-                    if (navigator.onLine) this.fetchBookings(false);
-                }, 1500);
+                setTimeout(() => this.fetchBookings(), 1500);
             }
 
-            // Listen for network reconnection to trigger outbox sync
-            window.addEventListener('online', () => {
-                this.syncOutbox();
-                this.fetchBookings(false);
-            });
-
-            // Periodic background refresh
-            setInterval(() => {
-                if (navigator.onLine) {
-                    this.fetchBookings(false);
-                }
-            }, 15000);
-        },
-
-        checkOutbox() {
-            try {
-                const stored = localStorage.getItem('mishwar_booking_outbox');
-                if (stored) {
-                    this.outboxBooking = JSON.parse(stored);
-                    if (navigator.onLine) {
-                        this.syncOutbox();
-                    }
-                }
-            } catch (e) {}
-        },
-
-        async syncOutbox() {
-            if (!this.outboxBooking || !navigator.onLine) return;
-
-            try {
-                const payload = {
-                    route_id: this.outboxBooking.route_id,
-                    seats: this.outboxBooking.seats || 1,
-                    pickup_stop: this.outboxBooking.pickup_stop,
-                    dropoff_stop: this.outboxBooking.dropoff_stop,
-                    fare_ils: this.outboxBooking.fare_ils,
-                    client_mutation_id: this.outboxBooking.client_mutation_id
-                };
-
-                const res = await fetch('{{ route('api.bookings.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                const data = await res.json();
-                if (res.ok && data.ok) {
-                    localStorage.removeItem('mishwar_booking_outbox');
-                    this.outboxBooking = null;
-                    this.syncNotification = {
-                        ok: true,
-                        message: 'تم تأكيد حجزك بنجاح بعد استعادة الاتصال بالإنترنت'
-                    };
-                    this.fetchBookings(false);
-                } else {
-                    this.syncNotification = {
-                        ok: false,
-                        message: data.error || 'عذراً، لم تتوفر مقاعد كافية على هذه الرحلة'
-                    };
-                    localStorage.removeItem('mishwar_booking_outbox');
-                    this.outboxBooking = null;
-                }
-            } catch (err) {
-                console.warn('Sync outbox failed, will retry next time online', err);
-            }
+            outbox.addEventListener('sent', () => this.fetchBookings());
+            window.addEventListener('online', () => this.fetchBookings());
+            repeatEvery(15000, () => this.fetchBookings());
         },
 
         async fetchBookings(showLoader = false) {
             if (showLoader && this.bookings.length === 0) {
                 this.loading = true;
             }
+
+            const { ok, data, problem } = await server.get('{{ route('api.rider.bookings') }}');
+            this.loading = false;
+            this.loadProblem = problem;
+            if (!ok) return;
+
+            this.bookings = data.bookings;
+            this.savedAt = Date.now();
             try {
-                const res = await fetch('{{ route('api.rider.bookings') }}');
-                const data = await res.json();
-                if (data.ok) {
-                    this.bookings = data.bookings;
-                    try {
-                        localStorage.setItem('mishwar_cached_bookings', JSON.stringify(data.bookings));
-                    } catch (e) {}
-                    this.manageLocationSharingLoop();
-                }
-            } catch (err) {
-                console.warn('Offline: viewing cached bookings', err);
-            } finally {
-                this.loading = false;
-            }
+                localStorage.setItem('mishwar_cached_bookings', JSON.stringify(data.bookings));
+            } catch (e) {}
+            this.manageLocationSharingLoop();
         },
 
         async respondLocationShare(shareId, action) {
-            try {
-                const res = await fetch(`/api/location-shares/${shareId}/respond`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ action: action })
-                });
-
-                const data = await res.json();
-                if (!data.ok) {
-                    this.syncNotification = { ok: false, message: data.error };
-                }
-                this.fetchBookings();
-            } catch (err) {
-                console.error('Failed to respond to location share', err);
-            }
+            const { ok, problem } = await server.post(`/api/location-shares/${shareId}/respond`, { action });
+            this.syncNotification = ok ? null : { ok: false, message: 'لم يُحفظ ردك. ' + problem };
+            this.fetchBookings();
         },
 
+        // The phone stops sending at once, even when the server can only be told later
         async endLocationShare(shareId) {
-            try {
-                const res = await fetch(`/api/location-shares/${shareId}/end`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    }
-                });
+            const isEnded = outbox.add({
+                id: `share-end-${shareId}`,
+                label: 'إيقاف مشاركة الموقع',
+                url: `/api/location-shares/${shareId}/end`,
+                body: {}
+            });
+            this.manageLocationSharingLoop();
 
-                const data = await res.json();
-                if (data.ok) {
-                    this.fetchBookings();
-                }
-            } catch (err) {
-                console.error('Failed to end location share', err);
+            const { ok, isRefused, problem } = await isEnded;
+            if (ok) {
+                this.fetchBookings();
+            } else {
+                this.syncNotification = {
+                    ok: false,
+                    message: isRefused ? problem : 'توقف هاتفك عن إرسال موقعك. سنخبر السائق عند عودة الإنترنت.'
+                };
             }
         },
 
         manageLocationSharingLoop() {
-            const activeShare = this.bookings.find(b => b.location_share && b.location_share.is_active);
+            const activeShare = this.bookings.find(b => b.location_share?.is_active && !outbox.find(`share-end-${b.location_share.id}`));
 
             if (activeShare && !this.locationInterval) {
                 let lastSent = null;
                 const sendPosition = () => {
                     if (!navigator.onLine) return;
 
-                    const sendUpdate = (lat, lng) => {
+                    const sendUpdate = async (lat, lng) => {
                         const qLat = window.GazaGeoSync ? window.GazaGeoSync.quantize(lat) : lat;
                         const qLng = window.GazaGeoSync ? window.GazaGeoSync.quantize(lng) : lng;
 
@@ -426,17 +328,10 @@ function riderBookingsState(config) {
                             return;
                         }
 
-                        fetch(`/api/location-shares/${activeShare.location_share.id}/update`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                                'Accept': 'application/json'
-                            },
-                            body: JSON.stringify({ lat: qLat, lng: qLng })
-                        }).then(() => {
+                        const { ok } = await server.post(`/api/location-shares/${activeShare.location_share.id}/update`, { lat: qLat, lng: qLng });
+                        if (ok) {
                             lastSent = { lat: qLat, lng: qLng, sentAt: Date.now() };
-                        }).catch(() => {});
+                        }
                     };
 
                     if (navigator.geolocation) {

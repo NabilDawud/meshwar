@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishwar-v3';
+const CACHE_NAME = 'mishwar-v4';
 const TILE_CACHE_NAME = 'mishwar-map-tiles-v1';
 
 const STATIC_ASSETS = [
@@ -11,12 +11,24 @@ const STATIC_ASSETS = [
     'https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js'
 ];
 
+/**
+ * Saved as a guest sees it, so it never holds the name of the person who was signed in, together with the styles and
+ * scripts it names. If any of them can't be saved, the phone keeps its old offline page and tries again on the next visit.
+ */
+async function saveHomePage(cache) {
+    const page = await fetch(new Request('/', { credentials: 'omit' }));
+    if (!page.ok) {
+        throw new Error('Home page not saved: ' + page.status);
+    }
+
+    const files = (await page.clone().text()).match(/\/build\/assets\/[\w.-]+/g) ?? [];
+    await Promise.all([cache.put('/', page), ...[...new Set(files)].map((file) => cache.add(file))]);
+}
+
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME).then((cache) => Promise.all([
-            // Saved as a guest sees it, so it never holds the name of the person who was signed in.
-            // If it can't be saved, the phone keeps its old offline page and tries again on the next visit.
-            cache.add(new Request('/', { credentials: 'omit' })),
+            saveHomePage(cache),
             ...STATIC_ASSETS.map((asset) => cache.add(asset).catch((err) => console.warn('PWA preload cache notice:', err)))
         ]))
     );
@@ -82,7 +94,13 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
-    // 3. Default: Network first, fall back to cache for HTML pages
+    // 3. Our own styles and scripts. A new version of a file has a new name, so a saved one is always right.
+    if (url.origin === self.location.origin && url.pathname.startsWith('/build/assets/')) {
+        event.respondWith(caches.match(event.request).then((saved) => saved ?? fetch(event.request)));
+        return;
+    }
+
+    // 4. Default: Network first, fall back to cache for HTML pages
     if (event.request.mode === 'navigate') {
         event.respondWith(
             fetch(event.request).catch(async () => {

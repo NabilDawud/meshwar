@@ -20,14 +20,24 @@ class OfflineTripPlanner {
                 localStorage.setItem('mishwar_route_graph', JSON.stringify(this.routes));
             }
         } catch (e) {
-            const cached = localStorage.getItem('mishwar_route_graph');
-            if (cached) {
-                this.routes = JSON.parse(cached);
+            // No connection, or no answer the app can read
+        }
+
+        try {
+            if (this.routes.length === 0) {
+                this.routes = JSON.parse(localStorage.getItem('mishwar_route_graph')) ?? [];
             }
+        } catch (e) {
+            // Storage is blocked or holds something else
         }
     }
 
+    // Nothing at all when this phone has no saved routes, because that does not mean that there is no route
     plan(from, to) {
+        if (this.routes.length === 0 && this.demoRoutes.length === 0) {
+            return null;
+        }
+
         from = (from || '').trim().toLowerCase();
         to = (to || '').trim().toLowerCase();
 
