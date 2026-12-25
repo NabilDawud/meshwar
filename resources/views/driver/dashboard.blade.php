@@ -78,7 +78,7 @@
                 <div class="flex items-center text-[10px] font-bold">
                     <span x-show="syncState === 'syncing'" class="text-amber-600 dark:text-amber-400 animate-pulse">⚡ جاري المزامنة...</span>
                     <span x-show="syncState === 'synced'" class="text-teal-600 dark:text-teal-400">✓ متزامن</span>
-                    <span x-show="syncState === 'offline_saved'" class="text-amber-600 dark:text-amber-400">📡 أوفلاين (محفوظ محلياً)</span>
+                    <span x-show="syncState === 'offline_saved'" class="text-amber-600 dark:text-amber-400">⏳ لم يصل للركاب بعد</span>
                 </div>
             </div>
             
@@ -537,16 +537,26 @@ const DIRECTION_MAP = {
 };
 
 function driverDashboard(initialData) {
+    // What the driver chose last may still be on its way to the server, so this page can be behind
+    const waiting = (id) => {
+        const item = outbox.find(id);
+
+        return item && !item.isRefused ? item.body : null;
+    };
+    const waitingStatus = waiting('route_status')?.status;
+    const waitingDirection = waiting('route_direction')?.direction;
+    const isChangeWaiting = () => ['route_status', 'route_direction', 'route_two_way'].some(waiting);
+
     return {
-        status: initialData.status,
-        statusArabic: initialData.statusArabic,
-        syncState: 'idle', // 'idle' | 'syncing' | 'synced' | 'offline_saved'
+        status: waitingStatus ?? initialData.status,
+        statusArabic: STATUS_MAP[waitingStatus] ?? initialData.statusArabic,
+        syncState: isChangeWaiting() ? 'offline_saved' : 'idle', // 'idle' | 'syncing' | 'synced' | 'offline_saved'
         dashboardToast: null,
-        activeDirection: '{{ $route->active_direction ?? 'outbound' }}',
-        activeDirectionArabic: '{{ $route->active_direction_arabic ?? 'رحلة الذهاب' }}',
-        isTwoWay: {{ ($route->is_two_way ?? true) ? 'true' : 'false' }},
-        isTripActive: @js((bool) $route?->hasLivePosition()) && !tripEnd.isWaiting && !tripEnd.isDone,
-        isEndWaiting: tripEnd.isWaiting,
+        activeDirection: waitingDirection ?? '{{ $route->active_direction ?? 'outbound' }}',
+        activeDirectionArabic: DIRECTION_MAP[waitingDirection] ?? '{{ $route->active_direction_arabic ?? 'رحلة الذهاب' }}',
+        isTwoWay: waiting('route_two_way')?.is_two_way ?? {{ ($route->is_two_way ?? true) ? 'true' : 'false' }},
+        isTripActive: @js((bool) $route?->hasLivePosition()) && !waiting('trip_end'),
+        isEndWaiting: Boolean(waiting('trip_end')),
         sending: 'waiting', // 'waiting' | 'sent' | 'failed'
         lastLandmark: @js($route?->last_landmark),
         lastSentAt: @js($route?->last_position_at?->toISOString()),
@@ -559,7 +569,12 @@ function driverDashboard(initialData) {
             this.keepSending();
             setInterval(() => this.keepSending(), 15000);
 
-            window.addEventListener('trip-ended', () => {
+            outbox.addEventListener('sent', ({ detail: { item } }) => {
+                if (this.syncState === 'offline_saved' && !isChangeWaiting()) {
+                    this.showSynced();
+                }
+                if (item.id !== 'trip_end') return;
+
                 this.isEndWaiting = false;
                 if (this.isTripActive) {
                     this.updatePositionNow();
@@ -569,14 +584,13 @@ function driverDashboard(initialData) {
                 }
             });
 
-            // Listen to browser network changes for low-bandwidth / offline environments (Gaza)
-            window.addEventListener('online', () => {
-                this.keepSending();
-                if (this.syncState === 'offline_saved') {
-                    this.syncState = 'syncing';
-                    this.syncStatusWithServer(this.status);
-                }
+            // The driver can also delete the waiting end of the trip
+            outbox.addEventListener('change', () => {
+                this.isEndWaiting = this.isEndWaiting && Boolean(waiting('trip_end'));
             });
+
+            // Listen to browser network changes for low-bandwidth / offline environments (Gaza)
+            window.addEventListener('online', () => this.keepSending());
         },
 
         showToast(msg) {
@@ -588,137 +602,75 @@ function driverDashboard(initialData) {
             }, 4500);
         },
 
-        // Zero-Latency Optimistic UI Status Update
-        async updateStatus(newStatus) {
-            if (this.status === newStatus && this.syncState !== 'offline_saved') {
-                return;
+        showSynced() {
+            this.syncState = 'synced';
+            setTimeout(() => {
+                if (this.syncState === 'synced') this.syncState = 'idle';
+            }, 2500);
+        },
+
+        // The page shows the change at once. It waits on the phone until the server has it, and is undone when the server says no.
+        async saveChange(change, undo) {
+            this.syncState = 'syncing';
+            const { ok, isRefused, data, problem } = await outbox.add(change);
+
+            if (ok) {
+                this.showSynced();
+            } else if (isRefused) {
+                undo();
+                this.syncState = 'idle';
+                this.showToast('لم يُحفظ التغيير. ' + problem);
+            } else {
+                this.syncState = 'offline_saved';
+                this.showToast('لم يصل هذا التغيير للركاب بعد. سنرسله تلقائياً عند عودة الإنترنت.');
             }
 
-            const prevStatus = this.status;
-            const prevArabic = this.statusArabic;
+            return ok ? data : null;
+        },
 
-            // 1. Instant local state switch (0ms delay)
+        async updateStatus(newStatus) {
+            if (this.status === newStatus) return;
+
+            const [status, statusArabic] = [this.status, this.statusArabic];
             this.status = newStatus;
             this.statusArabic = STATUS_MAP[newStatus] || newStatus;
-            this.syncState = 'syncing';
 
-            try {
-                localStorage.setItem('meshwar_driver_status', newStatus);
-            } catch(e) {}
-
-            // 2. Background Server Sync
-            await this.syncStatusWithServer(newStatus, prevStatus, prevArabic);
+            await this.saveChange({
+                id: 'route_status',
+                label: 'حالة التشغيل',
+                details: this.statusArabic,
+                url: '{{ route('api.driver.route.status') }}',
+                body: { status: newStatus }
+            }, () => Object.assign(this, { status, statusArabic }));
         },
 
-        async syncStatusWithServer(newStatus, prevStatus = null, prevArabic = null) {
-            try {
-                const res = await fetch('{{ route('api.driver.route.status') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ status: newStatus })
-                });
-
-                const data = await res.json();
-                if (data.ok) {
-                    this.statusArabic = data.status_arabic;
-                    this.syncState = 'synced';
-                    setTimeout(() => {
-                        if (this.syncState === 'synced') this.syncState = 'idle';
-                    }, 2500);
-                } else {
-                    if (prevStatus) {
-                        this.status = prevStatus;
-                        this.statusArabic = prevArabic;
-                    }
-                    this.syncState = 'idle';
-                    this.showToast('تعذر حفظ الحالة: ' + (data.error || 'خطأ في الخادم'));
-                }
-            } catch (err) {
-                console.warn('Network offline / weak in Gaza, saved locally', err);
-                this.syncState = 'offline_saved';
-                this.showToast('⚠️ تم حفظ حالتك محلياً بالهاتف (ضعف في الإنترنت). ستتم المزامنة تلقائياً عند استقرار الاتصال.');
-            }
-        },
-
-        // Zero-Latency Optimistic UI Direction Switch
         async updateDirection(newDirection) {
             if (this.activeDirection === newDirection) return;
 
-            const prevDirection = this.activeDirection;
-            const prevArabic = this.activeDirectionArabic;
-
-            // 1. Instant local state switch (0ms delay)
+            const [activeDirection, activeDirectionArabic] = [this.activeDirection, this.activeDirectionArabic];
             this.activeDirection = newDirection;
             this.activeDirectionArabic = DIRECTION_MAP[newDirection] || newDirection;
-            this.syncState = 'syncing';
 
-            // 2. Background Server Sync
-            try {
-                const res = await fetch('{{ route('api.driver.route.direction') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ direction: newDirection })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    this.activeDirectionArabic = data.active_direction_arabic;
-                    this.syncState = 'synced';
-                    setTimeout(() => {
-                        if (this.syncState === 'synced') this.syncState = 'idle';
-                    }, 2500);
-                } else {
-                    this.activeDirection = prevDirection;
-                    this.activeDirectionArabic = prevArabic;
-                    this.syncState = 'idle';
-                }
-            } catch (err) {
-                console.warn('Direction update offline, state preserved locally', err);
-                this.syncState = 'offline_saved';
-            }
+            await this.saveChange({
+                id: 'route_direction',
+                label: 'اتجاه الرحلة',
+                details: this.activeDirectionArabic,
+                url: '{{ route('api.driver.route.direction') }}',
+                body: { direction: newDirection }
+            }, () => Object.assign(this, { activeDirection, activeDirectionArabic }));
         },
 
-        // Zero-Latency Optimistic UI Corridor Type Toggle (Round-Trip vs One-Way)
         async toggleTwoWay() {
-            const nextVal = !this.isTwoWay;
+            const isTwoWay = this.isTwoWay;
+            this.isTwoWay = !isTwoWay;
 
-            // 1. Instant local switch (0ms delay)
-            this.isTwoWay = nextVal;
-            this.syncState = 'syncing';
-
-            // 2. Background Server Sync
-            try {
-                const res = await fetch('{{ route('api.driver.route.two_way') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ is_two_way: nextVal })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    this.isTwoWay = data.is_two_way;
-                    this.syncState = 'synced';
-                    setTimeout(() => {
-                        if (this.syncState === 'synced') this.syncState = 'idle';
-                    }, 2500);
-                } else {
-                    this.isTwoWay = !nextVal;
-                    this.syncState = 'idle';
-                }
-            } catch (err) {
-                console.warn('Two-way toggle offline, state preserved locally', err);
-                this.syncState = 'offline_saved';
-            }
+            await this.saveChange({
+                id: 'route_two_way',
+                label: 'نوع الخط',
+                details: this.isTwoWay ? 'ذهاب وإياب' : 'اتجاه واحد فقط',
+                url: '{{ route('api.driver.route.two_way') }}',
+                body: { is_two_way: this.isTwoWay }
+            }, () => Object.assign(this, { isTwoWay }));
         },
 
         toggleTrip() {
@@ -727,7 +679,7 @@ function driverDashboard(initialData) {
                 this.gpsWarning = null;
                 this.endTrip();
             } else {
-                tripEnd.cancel();
+                outbox.remove('trip_end');
                 this.isEndWaiting = false;
                 this.isTripActive = true;
                 this.sending = 'waiting';
@@ -736,7 +688,17 @@ function driverDashboard(initialData) {
         },
 
         async endTrip() {
-            this.isEndWaiting = !(await tripEnd.start());
+            const { ok, isRefused, problem } = await outbox.add({
+                id: 'trip_end',
+                label: 'إنهاء الرحلة',
+                url: '{{ route('api.driver.position') }}',
+                body: { is_trip_active: false }
+            });
+            this.isEndWaiting = !ok && !isRefused && !this.isTripActive;
+
+            if (isRefused) {
+                this.showToast('لم تنتهِ الرحلة عند الركاب. ' + problem);
+            }
         },
 
         // Sends even if the vehicle has not moved since the last time
@@ -813,42 +775,30 @@ function driverDashboard(initialData) {
                 return;
             }
 
-            try {
-                const res = await fetch('{{ route('api.driver.position') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ ...point, is_trip_active: true })
-                });
-                if (!res.ok) throw new Error('Position not accepted: ' + res.status);
-                const data = await res.json();
-
-                // Ended while this position was on its way. It may have arrived last, so end the trip again.
-                if (!this.isTripActive) {
-                    this.isBroadcasting = false;
-                    this.endTrip();
-                    return;
-                }
-
-                // The page was left open since yesterday and shows another route
-                if (data.route_id !== initialData.routeId) {
-                    location.reload();
-                    return;
-                }
-
-                this.lastLandmark = data.position.landmark;
-                this.lastSentAt = data.position.last_position_at;
-                this.lastSentPoint = { ...point, sentAt: Date.now() };
-                this.sending = 'sent';
-                this.gpsWarning = null;
-                this.isBroadcasting = false;
-            } catch (err) {
-                console.warn('Position not sent', err);
-                this.notSent('لم يصل موقعك للركاب. سنحاول مرة أخرى تلقائياً.');
+            const { ok, data, problem } = await server.post('{{ route('api.driver.position') }}', { ...point, is_trip_active: true });
+            if (!ok) {
+                return this.notSent('لم يصل موقعك للركاب. ' + problem);
             }
+
+            // Ended while this position was on its way. It may have arrived last, so end the trip again.
+            if (!this.isTripActive) {
+                this.isBroadcasting = false;
+                this.endTrip();
+                return;
+            }
+
+            // The page was left open since yesterday and shows another route
+            if (data.route_id !== initialData.routeId) {
+                location.reload();
+                return;
+            }
+
+            this.lastLandmark = data.position.landmark;
+            this.lastSentAt = data.position.last_position_at;
+            this.lastSentPoint = { ...point, sentAt: Date.now() };
+            this.sending = 'sent';
+            this.gpsWarning = null;
+            this.isBroadcasting = false;
         }
     };
 }

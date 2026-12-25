@@ -4,7 +4,7 @@
 <div class="p-4 flex flex-col gap-4 pb-24" x-data="driverSchedulePage({
     routes: @js($routes),
     schedules: @js($schedules)
-})" x-init="init()">
+})">
     <!-- Navigation & Header Banner -->
     <div class="bg-gradient-to-l from-teal-700 to-teal-800 text-white p-5 rounded-3xl shadow-sm flex flex-col gap-3">
         <div class="flex items-center justify-between">
@@ -244,6 +244,10 @@ function driverSchedulePage(config) {
         toastType: 'success',
 
         init() {
+            // What the driver chose last is still on its way to the server
+            const waiting = outbox.find('weekly_schedule');
+            waiting?.body.schedules.forEach(day => Object.assign(this.schedules.find(s => s.day_of_week === day.day_of_week) ?? {}, day));
+
             // Guarantee valid initial route_id for active days
             if (this.routes.length > 0) {
                 const defaultRouteId = this.routes[0].id;
@@ -289,44 +293,29 @@ function driverSchedulePage(config) {
 
         async saveSchedules() {
             this.saving = true;
+            const { ok, isRefused, problem } = await outbox.add({
+                id: 'weekly_schedule',
+                label: 'جدول مواعيد الأسبوع',
+                url: '{{ route('api.driver.schedules.store') }}',
+                body: {
+                    schedules: this.schedules.map(s => ({
+                        day_of_week: s.day_of_week,
+                        route_id: s.is_day_off ? null : (s.route_id || (this.routes[0] ? this.routes[0].id : null)),
+                        start_time: s.start_time || '07:00',
+                        end_time: s.end_time || '16:00',
+                        is_day_off: Boolean(s.is_day_off)
+                    }))
+                },
+                whenRefused: { text: 'عدّل الجدول', url: '{{ route('driver.schedule') }}' }
+            });
+            this.saving = false;
 
-            const payload = {
-                schedules: this.schedules.map(s => ({
-                    day_of_week: s.day_of_week,
-                    route_id: s.is_day_off ? null : (s.route_id || (this.routes[0] ? this.routes[0].id : null)),
-                    start_time: s.start_time || '07:00',
-                    end_time: s.end_time || '16:00',
-                    is_day_off: Boolean(s.is_day_off)
-                }))
-            };
-
-            // Save to localStorage as offline safety backup
-            try {
-                localStorage.setItem('driver_weekly_schedules_backup', JSON.stringify(payload));
-            } catch (e) {}
-
-            try {
-                const res = await fetch('{{ route('api.driver.schedules.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                const data = await res.json();
-                if (data.ok) {
-                    this.showToast('✅ تم حفظ جدول مواعيد ومسارات الأسبوع بنجاح!');
-                } else {
-                    this.showToast(data.error || 'حدث خطأ أثناء حفظ الجدول', 'error');
-                }
-            } catch (err) {
-                console.error('Save schedules network error', err);
-                this.showToast('⚠️ تم حفظ الجدول محلياً بالهاتف نظراً لضعف الاتصال، وستتم المزامنة تلقائياً عند استقرار الإنترنت.', 'error');
-            } finally {
-                this.saving = false;
+            if (ok) {
+                this.showToast('تم حفظ جدول مواعيد ومسارات الأسبوع بنجاح!');
+            } else if (isRefused) {
+                this.showToast(problem, 'error');
+            } else {
+                this.showToast('الجدول محفوظ على هاتفك فقط، ولا يراه الركاب بعد. سنرسله عند عودة الإنترنت.', 'error');
             }
         }
     };

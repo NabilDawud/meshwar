@@ -33,7 +33,7 @@
                 <span>🔍</span>
                 <span>بحث في رحلات ومركبات غزة النشطة</span>
             </span>
-            <span class="text-[11px] font-bold text-teal-600 dark:text-teal-400" x-text="vehicles.length + ' مركبة نشطة'"></span>
+            <span x-show="vehicles.length > 0 || !loadProblem" class="text-[11px] font-bold text-teal-600 dark:text-teal-400" x-text="vehicles.length + ' مركبة نشطة'"></span>
         </div>
 
         <!-- Day Selector Pills for Advance Discovery & Booking -->
@@ -156,7 +156,7 @@
         <div id="rider-map" class="w-full h-full"></div>
         
         <!-- Live GPS & Cache Badge (demo cars never move) -->
-        <div x-show="demoCars.length === 0" class="absolute top-3 start-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shadow-sm pointer-events-none">
+        <div x-show="demoCars.length === 0 && !loadProblem" class="absolute top-3 start-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shadow-sm pointer-events-none">
             <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
             <span>تحديث حي للمركبات</span>
         </div>
@@ -172,6 +172,8 @@
             </h2>
             <span class="text-[11px] text-slate-400">انقر على أي مركبة لتحديد موقعها بالخريطة</span>
         </div>
+
+        @include('layouts.load-problem', ['reload' => 'reload()'])
 
         <!-- Vehicle Cards Grid -->
         <div class="flex flex-col gap-3" x-show="vehicles.length > 0" id="vehicle-list-container">
@@ -370,7 +372,7 @@
         </div>
 
         <!-- Empty State (Only shown when done loading and genuinely no vehicles found) -->
-        <div x-show="!loading && vehicles.length === 0 && demoCars.length === 0" class="p-8 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center flex flex-col items-center gap-2 text-xs text-slate-400">
+        <div x-show="!loading && !loadProblem && vehicles.length === 0 && demoCars.length === 0" class="p-8 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center flex flex-col items-center gap-2 text-xs text-slate-400">
             <span class="text-3xl">🚐</span>
             <span class="font-bold text-slate-600 dark:text-slate-300">لا توجد مركبات مطابقة للبحث حالياً</span>
             <span>جرب تغيير نقطة الانطلاق أو الوصول، أو اضغط على إلغاء التصفية.</span>
@@ -549,6 +551,9 @@ function riderHome() {
         sameDirectionOnly: false,
         selectedVehicleId: null,
         loading: true,
+        loadProblem: null,
+        savedAt: null,
+        shownSearch: null,
         showBookingModal: false,
         modalVehicle: null,
         modalPickup: '',
@@ -574,6 +579,8 @@ function riderHome() {
                 if (cached) {
                     const data = JSON.parse(cached);
                     this.demoCars = data.demo_vehicles ?? [];
+                    this.savedAt = data.saved_at ?? null;
+                    this.shownSearch = this.searchParams(1);
                     if (data.vehicles && data.vehicles.length > 0) {
                         this.vehicles = data.vehicles;
                         this.loading = false;
@@ -598,23 +605,22 @@ function riderHome() {
             // 4. Initialize Map
             this.initMap();
 
-            // Periodic refresh every 30 seconds
-            setInterval(() => {
-                this.fetchMapPins();
-                this.fetchVehicles(this.pagination.current_page);
-            }, 30000);
+            repeatEvery(30000, () => this.reload());
+        },
+
+        reload() {
+            if (this.landmarks.length === 0) {
+                this.fetchGazetteer();
+            }
+
+            return Promise.all([this.fetchMapPins(), this.fetchVehicles(this.pagination.current_page)]);
         },
 
         async fetchGazetteer() {
-            try {
-                await phoneStorage.olderStopsGone;
-                const gRes = await fetch('{{ route('api.gazetteer') }}');
-                const gData = await gRes.json();
-                if (gData.ok) {
-                    this.landmarks = gData.landmarks;
-                }
-            } catch (e) {
-                console.warn('Could not load gazetteer', e);
+            await phoneStorage.olderStopsGone;
+            const { ok, data } = await server.get('{{ route('api.gazetteer') }}');
+            if (ok) {
+                this.landmarks = data.landmarks;
             }
         },
 
@@ -665,15 +671,10 @@ function riderHome() {
         },
 
         async fetchMapPins() {
-            try {
-                const res = await fetch('{{ route('api.rides.map_pins') }}');
-                const data = await res.json();
-                if (data.ok) {
-                    this.mapPins = data.pins;
-                    this.renderVehicleMarkers();
-                }
-            } catch (err) {
-                console.warn('Could not load map pins', err);
+            const { ok, data } = await server.get('{{ route('api.rides.map_pins') }}');
+            if (ok) {
+                this.mapPins = data.pins;
+                this.renderVehicleMarkers();
             }
         },
 
@@ -695,42 +696,55 @@ function riderHome() {
             return dateStr;
         },
 
+        searchParams(page) {
+            const params = new URLSearchParams({ page });
+            if (this.selectedDate) params.append('date', this.selectedDate);
+            if (this.searchFrom) params.append('from', this.searchFrom);
+            if (this.searchTo) params.append('to', this.searchTo);
+            if (this.searchTime) params.append('time', this.searchTime);
+            if (this.sameDirectionOnly) params.append('same_direction_only', '1');
+
+            return params.toString();
+        },
+
         async fetchVehicles(page = 1) {
+            const search = this.searchParams(page);
             this.loading = true;
-            try {
-                const params = new URLSearchParams();
-                params.append('page', page);
-                if (this.selectedDate) params.append('date', this.selectedDate);
-                if (this.searchFrom) params.append('from', this.searchFrom);
-                if (this.searchTo) params.append('to', this.searchTo);
-                if (this.searchTime) params.append('time', this.searchTime);
-                if (this.sameDirectionOnly) params.append('same_direction_only', '1');
+            const { ok, data, problem } = await server.get(`{{ route('api.rides.active') }}?${search}`);
+            this.loading = false;
+            this.loadProblem = problem;
 
-                const res = await fetch(`{{ route('api.rides.active') }}?${params.toString()}`);
-                const data = await res.json();
-                if (data.ok) {
-                    this.vehicles = data.vehicles;
-                    this.demoCars = data.demo_vehicles;
+            if (!ok) {
+                // Vehicles of another day or search must not look like the answer to this one
+                if (search !== this.shownSearch) {
+                    this.vehicles = [];
+                    this.demoCars = [];
+                    this.savedAt = null;
+                    this.shownSearch = search;
                     this.renderVehicleMarkers();
-                    this.pagination = {
-                        current_page: data.current_page || page,
-                        last_page: data.last_page || 1,
-                        total: data.total ?? data.count,
-                        from: data.from || 1,
-                        to: data.to || data.count
-                    };
-
-                    // Cache default first page to eliminate any reload delay
-                    if (page === 1 && !this.searchFrom && !this.searchTo && !this.searchTime && !this.sameDirectionOnly) {
-                        try {
-                            localStorage.setItem('meshwar_active_vehicles_cache', JSON.stringify(data));
-                        } catch (e) {}
-                    }
                 }
-            } catch (err) {
-                console.warn('Network offline', err);
-            } finally {
-                this.loading = false;
+
+                return;
+            }
+
+            this.vehicles = data.vehicles;
+            this.demoCars = data.demo_vehicles;
+            this.savedAt = Date.now();
+            this.shownSearch = search;
+            this.renderVehicleMarkers();
+            this.pagination = {
+                current_page: data.current_page || page,
+                last_page: data.last_page || 1,
+                total: data.total ?? data.count,
+                from: data.from || 1,
+                to: data.to || data.count
+            };
+
+            // Cache today's first page to eliminate any reload delay. The page always opens on today.
+            if (page === 1 && this.selectedDate === this.todayDate && !this.searchFrom && !this.searchTo && !this.searchTime && !this.sameDirectionOnly) {
+                try {
+                    localStorage.setItem('meshwar_active_vehicles_cache', JSON.stringify({ ...data, saved_at: this.savedAt }));
+                } catch (e) {}
             }
         },
 
@@ -876,55 +890,37 @@ function riderHome() {
         },
 
         async confirmModalBooking() {
-            if (!this.modalVehicle) return;
+            if (!this.modalVehicle || this.isBookingSubmitting) return;
             this.isBookingSubmitting = true;
 
-            const mutationId = 'mut_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-            const bookingData = {
-                route_id: this.modalVehicle.route_id,
-                travel_date: this.modalTravelDate,
-                seats: this.modalSeats,
-                pickup_stop: this.modalPickup,
-                dropoff_stop: this.modalDropoff,
-                fare_ils: this.modalTotalFare,
-                client_mutation_id: mutationId,
-                status: 'waiting_to_send'
-            };
+            const { ok, isRefused, problem } = await outbox.add({
+                label: 'حجز مقعد',
+                details: `من ${this.modalPickup} إلى ${this.modalDropoff}، ${this.modalTravelDate}، المقاعد: ${this.modalSeats}`,
+                url: '{{ route('api.bookings.store') }}',
+                body: {
+                    route_id: this.modalVehicle.route_id,
+                    travel_date: this.modalTravelDate,
+                    seats: this.modalSeats,
+                    pickup_stop: this.modalPickup,
+                    dropoff_stop: this.modalDropoff,
+                    fare_ils: this.modalTotalFare
+                },
+                whenRefused: { text: 'اختر مركبة أخرى', url: '{{ route('home') }}' }
+            });
+            this.isBookingSubmitting = false;
 
-            if (!navigator.onLine) {
-                try {
-                    localStorage.setItem('mishwar_booking_outbox', JSON.stringify(bookingData));
-                } catch (e) {}
-                this.closeBookingModal();
-                window.location.href = '{{ route('rider.bookings') }}';
+            if (isRefused) {
+                alert(problem);
+                this.fetchVehicles(this.pagination.current_page);
                 return;
             }
 
-            try {
-                const res = await fetch('{{ route('api.bookings.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(bookingData)
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    this.closeBookingModal();
-                    window.location.href = '{{ route('rider.bookings') }}';
-                } else {
-                    alert(data.error || 'عذراً، لم تتوفر مقاعد كافية على هذه الرحلة');
-                }
-            } catch (e) {
-                try {
-                    localStorage.setItem('mishwar_booking_outbox', JSON.stringify(bookingData));
-                } catch (err) {}
-                this.closeBookingModal();
+            this.closeBookingModal();
+            if (ok) {
                 window.location.href = '{{ route('rider.bookings') }}';
-            } finally {
-                this.isBookingSubmitting = false;
+            } else {
+                // The waiting booking is shown at the top of the page
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             }
         }
     };

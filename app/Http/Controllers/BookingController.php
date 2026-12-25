@@ -46,6 +46,8 @@ class BookingController extends Controller
             'pickup_stop' => ['nullable', 'string', 'max:150'],
             'dropoff_stop' => ['nullable', 'string', 'max:150'],
             'client_mutation_id' => ['nullable', 'string', 'max:64'],
+        ], [
+            'travel_date.after_or_equal' => 'مضى موعد هذه الرحلة. اختر اليوم أو يوماً بعده.',
         ]);
 
         $seatsRequested = (int) ($validated['seats'] ?? 1);

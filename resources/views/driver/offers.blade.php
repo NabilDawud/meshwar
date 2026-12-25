@@ -3,7 +3,7 @@
 @section('title', 'فرص وطلبات المشاوير الخاصة - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="driverOffersState()" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="driverOffersState()">
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
@@ -40,16 +40,7 @@
         </div>
     </template>
 
-    <!-- Outbox Banner (Offline Offers Waiting to Sync) -->
-    <div x-show="outboxOffers.length > 0" x-cloak class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 flex flex-col gap-2">
-        <div class="flex items-center gap-2 text-amber-800 dark:text-amber-200 font-bold text-sm">
-            <span class="animate-pulse">⏳</span>
-            <span>عروض أسعار في انتظار الإرسال (<span x-text="outboxOffers.length"></span>)</span>
-        </div>
-        <p class="text-xs text-amber-700 dark:text-amber-300 leading-relaxed">
-            تم حفظ عروض أسعارك محلياً على الهاتف لعدم وجود اتصال. ستُرسل تلقائياً فور عودة الإنترنت.
-        </p>
-    </div>
+    @include('layouts.load-problem', ['reload' => 'fetchRequests(pagination.current_page)'])
 
     <!-- Notification Toast -->
     <div x-show="notification" x-cloak class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-between">
@@ -80,7 +71,7 @@
     </div>
 
     <!-- Empty State -->
-    <div x-show="!loading && requests.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
+    <div x-show="!loading && !loadProblem && requests.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
         <span class="text-4xl">📭</span>
         <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200" x-text="activeTab === 'accepted' ? 'لا توجد مشاوير مقبولة حالياً' : 'لا توجد طلبات مشاوير خاصة مفتوحة حالياً'"></h3>
         <p class="text-xs text-slate-400 max-w-xs">ستظهر هنا أي طلبات ينشرها الركاب للتنقل بين مدن ومناطق قطاع غزة فور نشرها.</p>
@@ -180,6 +171,10 @@
                     <div class="p-3 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold text-center">
                         ✓ اكتمل هذا المشوار بنجاح
                     </div>
+                </template>
+
+                <template x-if="waitingOffer(r)">
+                    <p class="text-sm font-bold text-amber-800 dark:text-amber-200">عرضك (<span x-text="waitingOffer(r).price_ils + ' ₪'"></span>) ينتظر الإرسال، ولم يصل للراكب بعد.</p>
                 </template>
 
                 <!-- Actions Bar -->
@@ -304,10 +299,11 @@ function driverOffersState() {
         loading: true,
         submitting: false,
         notification: null,
-        outboxOffers: [],
+        loadProblem: null,
+        savedAt: null,
+        waiting: [],
         showOfferModal: false,
         activeRequest: null,
-        pollInterval: null,
         offerForm: {
             price_ils: 70,
             notes: ''
@@ -321,24 +317,34 @@ function driverOffersState() {
         },
 
         init() {
-            this.loadOutbox();
             this.fetchRequests(1);
 
             // Poll every 8 seconds to catch accepted offers and notifications
-            this.pollInterval = setInterval(() => {
-                if (navigator.onLine && !this.submitting && !this.showOfferModal) {
-                    this.fetchRequests(this.pagination.current_page);
+            repeatEvery(8000, async () => {
+                if (!this.submitting && !this.showOfferModal) {
+                    await this.fetchRequests(this.pagination.current_page);
                 }
-            }, 8000);
-
-            window.addEventListener('online', () => {
-                this.syncOutbox();
-                this.fetchRequests(1);
             });
+
+            this.refreshWaiting();
+            outbox.addEventListener('change', () => this.refreshWaiting());
+            outbox.addEventListener('sent', () => this.fetchRequests(this.pagination.current_page));
+            window.addEventListener('online', () => this.fetchRequests(this.pagination.current_page));
+        },
+
+        refreshWaiting() {
+            this.waiting = outbox.items.filter(item => !item.isRefused);
+        },
+
+        // The offer for this request that has not reached the server yet
+        waitingOffer(request) {
+            return this.waiting.find(item => item.id === `offer-${request.id}`)?.body;
         },
 
         setTab(tab) {
             this.activeTab = tab;
+            this.requests = [];
+            this.loading = true;
             this.fetchRequests(1);
         },
 
@@ -349,190 +355,78 @@ function driverOffersState() {
             }
         },
 
-        loadOutbox() {
-            const raw = localStorage.getItem('meshwar_driver_offers_outbox');
-            this.outboxOffers = raw ? JSON.parse(raw) : [];
-        },
-
-        saveOutbox() {
-            localStorage.setItem('meshwar_driver_offers_outbox', JSON.stringify(this.outboxOffers));
-        },
-
         async fetchRequests(page = 1) {
-            try {
-                const params = new URLSearchParams();
-                params.append('page', page);
-                params.append('tab', this.activeTab);
+            const tab = this.activeTab;
+            const params = new URLSearchParams({ page, tab });
+            const { ok, data, problem } = await server.get(`{{ route('api.requests.index') }}?${params.toString()}`);
 
-                const res = await fetch(`{{ route('api.requests.index') }}?${params.toString()}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    const prevCount = this.acceptedJobsCount;
-                    this.requests = data.requests;
-                    this.acceptedJobsCount = data.accepted_jobs_count || 0;
-                    this.openOpportunitiesCount = data.open_opportunities_count || 0;
-                    this.pagination = {
-                        current_page: data.current_page || page,
-                        last_page: data.last_page || 1,
-                        total: data.total ?? data.count,
-                        from: data.from || 1,
-                        to: data.to || data.count
-                    };
+            // The driver has opened another tab meanwhile
+            if (tab !== this.activeTab) return;
 
-                    // If a new offer was accepted while driver was browsing
-                    if (this.acceptedJobsCount > prevCount && prevCount >= 0) {
-                        this.notification = '🎉 تنبيه جديد: وافق الراكب على عرض السعر المقدم من طرفك!';
-                    }
-                }
-            } catch (err) {
-                console.warn('Driver viewing cached opportunities', err);
-            } finally {
-                this.loading = false;
+            this.loading = false;
+            this.loadProblem = problem;
+            if (!ok) return;
+
+            const prevCount = this.acceptedJobsCount;
+            this.requests = data.requests;
+            this.savedAt = Date.now();
+            this.acceptedJobsCount = data.accepted_jobs_count || 0;
+            this.openOpportunitiesCount = data.open_opportunities_count || 0;
+            this.pagination = {
+                current_page: data.current_page || page,
+                last_page: data.last_page || 1,
+                total: data.total ?? data.count,
+                from: data.from || 1,
+                to: data.to || data.count
+            };
+
+            // If a new offer was accepted while driver was browsing
+            if (this.acceptedJobsCount > prevCount && prevCount >= 0) {
+                this.notification = '🎉 تنبيه جديد: وافق الراكب على عرض السعر المقدم من طرفك!';
             }
         },
 
         openOfferModal(request) {
             this.activeRequest = request;
-            this.offerForm.price_ils = request.my_offer ? request.my_offer.price_ils : 70;
-            this.offerForm.notes = request.my_offer ? (request.my_offer.notes || '') : '';
+            const offer = this.waitingOffer(request) ?? request.my_offer;
+            this.offerForm.price_ils = offer ? offer.price_ils : 70;
+            this.offerForm.notes = offer?.notes || '';
             this.showOfferModal = true;
         },
 
         async submitOffer() {
-            if (!this.activeRequest) return;
+            if (!this.activeRequest || this.submitting) return;
             this.submitting = true;
 
-            const mutationId = 'mut_off_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-            const payload = {
-                price_ils: this.offerForm.price_ils,
-                notes: this.offerForm.notes,
-                client_mutation_id: mutationId,
-            };
+            const { ok, isRefused, problem } = await outbox.add({
+                id: `offer-${this.activeRequest.id}`,
+                label: 'عرض سعر',
+                details: `${this.offerForm.price_ils} ₪، من ${this.activeRequest.origin_name} إلى ${this.activeRequest.destination_name}`,
+                url: `/api/requests/${this.activeRequest.id}/offers`,
+                body: { ...this.offerForm }
+            });
+            this.submitting = false;
 
-            const requestId = this.activeRequest.id;
-
-            // If offline, store in outbox immediately
-            if (!navigator.onLine) {
-                this.outboxOffers.push({
-                    requestId: requestId,
-                    payload: payload,
-                    createdAt: new Date().toISOString()
-                });
-                this.saveOutbox();
-
-                // Optimistically update UI
-                const req = this.requests.find(r => r.id === requestId);
-                if (req) {
-                    req.my_offer = {
-                        id: 0,
-                        price_ils: payload.price_ils,
-                        notes: payload.notes,
-                        status: 'pending',
-                        status_arabic: 'في انتظار الإرسال (محلي)',
-                    };
-                }
-
-                this.showOfferModal = false;
-                this.submitting = false;
-                this.notification = 'تم حفظ عرض السعر محلياً. سيتم إرساله للراكب فور الاتصال بالإنترنت.';
+            if (isRefused) {
+                alert(problem);
                 return;
             }
 
-            try {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch(`/api/requests/${requestId}/offers`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken || '',
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                const data = await res.json();
-                if (res.ok && data.ok) {
-                    this.showOfferModal = false;
-                    this.notification = '🎉 تم إرسال عرض السعر للراكب بنجاح!';
-                    this.fetchRequests();
-                } else {
-                    alert(data.error || 'فشل إرسال عرض السعر');
-                }
-            } catch (err) {
-                this.outboxOffers.push({
-                    requestId: requestId,
-                    payload: payload,
-                    createdAt: new Date().toISOString()
-                });
-                this.saveOutbox();
-                this.showOfferModal = false;
-                this.notification = 'تم حفظ العرض في صندوق الانتظار وسيتم إرساله عند استقرار الاتصال.';
-            } finally {
-                this.submitting = false;
-            }
+            this.showOfferModal = false;
+            this.notification = ok
+                ? '🎉 تم إرسال عرض السعر للراكب بنجاح!'
+                : 'لم يصل عرضك للراكب بعد. حفظناه على هاتفك وسنرسله عند عودة الإنترنت.';
         },
 
         async completeTrip(requestId) {
             if (!confirm('هل أنت متأكد من إنهاء هذا المشوار الخاص وتأكيد وصول الركاب؟')) return;
 
-            try {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch(`/api/requests/${requestId}/complete`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken || '',
-                    }
-                });
-
-                const data = await res.json();
-                if (res.ok && data.ok) {
-                    this.notification = '🏁 تم إنهاء المشوار وتأكيد الوصول بنجاح! يمكنك مراجعة الأرباح في سجل الرحلات.';
-                    this.fetchRequests();
-                } else {
-                    alert(data.error || 'فشل إنهاء المشوار');
-                }
-            } catch (err) {
-                alert('حدث خطأ في الاتصال');
-            }
-        },
-
-        async syncOutbox() {
-            if (this.outboxOffers.length === 0) return;
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-
-            const remaining = [];
-            let refused = 0;
-            for (const item of this.outboxOffers) {
-                try {
-                    const res = await fetch(`/api/requests/${item.requestId}/offers`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken || '',
-                        },
-                        body: JSON.stringify(item.payload)
-                    });
-                    if (res.status === 422) {
-                        refused++;
-                    } else if (!res.ok) {
-                        remaining.push(item);
-                    }
-                } catch(e) {
-                    remaining.push(item);
-                }
-            }
-
-            this.outboxOffers = remaining;
-            this.saveOutbox();
-            if (refused > 0) {
-                this.notification = '⚠️ لم يُرسل عرض كان في الانتظار، لأن الطلب أُغلق أو مضى موعده.';
-                this.fetchRequests();
-            } else if (remaining.length === 0) {
-                this.notification = '✓ تم إرسال جميع عروض الأسعار المعلقة بنجاح!';
-                this.fetchRequests();
+            const { ok, problem } = await server.post(`/api/requests/${requestId}/complete`);
+            if (ok) {
+                this.notification = '🏁 تم إنهاء المشوار وتأكيد الوصول بنجاح! يمكنك مراجعة الأرباح في سجل الرحلات.';
+                this.fetchRequests(this.pagination.current_page);
+            } else {
+                alert('لم يتم إنهاء المشوار. ' + problem);
             }
         }
     };

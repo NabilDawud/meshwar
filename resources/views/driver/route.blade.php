@@ -12,6 +12,8 @@
     existingRoute: @js($route),
     existingStops: @js($route->stops ?? [])
 })">
+    @include('layouts.unsaved-draft')
+
     <!-- Header -->
     <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
         <a href="{{ route('driver.dashboard') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
@@ -108,7 +110,7 @@
         <div class="flex gap-2">
             <select 
                 x-model="selectedLandmarkId" 
-                class="flex-1 h-12 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
+                class="flex-1 min-w-0 h-12 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
             >
                 <option value="">-- اختر معلماً لإضافته للمسار --</option>
                 <optgroup label="محور طريق صلاح الدين">
@@ -328,24 +330,40 @@ function routeBuilder(init) {
         firstTripTime: existing?.first_trip_time || '07:00',
         isTwoWay: existing ? Boolean(existing.is_two_way ?? true) : true,
         isSubmitting: false,
+        draftAt: null,
         map: null,
         markers: [],
 
         async init() {
+            const draft = savedCopies.find(this.draftName());
+            if (draft) {
+                this.draftAt = draft.at;
+                this.routeName = draft.value.name;
+                this.firstTripTime = draft.value.first_trip_time;
+                this.isTwoWay = draft.value.is_two_way;
+                this.stops = draft.value.stops;
+            }
+
             // 1. Fetch Verified Gaza OSM Gazetteer
-            try {
-                await phoneStorage.olderStopsGone;
-                const res = await fetch('{{ route('api.gazetteer') }}');
-                const data = await res.json();
-                if (data.ok) {
-                    this.landmarks = data.landmarks;
-                }
-            } catch (e) {
-                console.warn('Using offline cached gazetteer', e);
+            await phoneStorage.olderStopsGone;
+            const { ok, data, problem } = await server.get('{{ route('api.gazetteer') }}');
+            if (ok) {
+                this.landmarks = data.landmarks;
+            } else {
+                alert('لم نتمكن من تحميل قائمة المحطات. ' + problem);
             }
 
             // 2. Initialize MapLibre GL map restricted to Gaza Strip
             this.initMap();
+        },
+
+        draftName() {
+            return 'route_draft_' + (this.routeId ?? 'new');
+        },
+
+        dropDraft() {
+            savedCopies.drop(this.draftName());
+            location.reload();
         },
 
         initMap() {
@@ -470,36 +488,15 @@ function routeBuilder(init) {
                 stops: this.stops
             };
 
-            // Save to IndexedDB / localStorage for immediate offline persistence
-            try {
-                localStorage.setItem('cached_driver_route', JSON.stringify(payload));
-            } catch (e) {
-                console.warn(e);
-            }
+            const { ok, problem } = await server.post('{{ route('api.driver.route.store') }}', payload);
+            this.isSubmitting = false;
 
-            try {
-                const res = await fetch('{{ route('api.driver.route.store') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify(payload)
-                });
-
-                const data = await res.json();
-                if (data.ok) {
-                    window.location.href = '{{ route('driver.dashboard') }}';
-                } else {
-                    alert(data.message || 'حدث خطأ أثناء حفظ المسار');
-                }
-            } catch (err) {
-                console.error(err);
-                alert('تم حفظ خط السير محلياً على الهاتف. ستتم المزامنة تلقائياً عند توفر الإنترنت.');
+            if (ok) {
+                savedCopies.drop(this.draftName());
                 window.location.href = '{{ route('driver.dashboard') }}';
-            } finally {
-                this.isSubmitting = false;
+            } else {
+                savedCopies.keep(this.draftName(), payload);
+                alert('لم يُحفظ خط السير، ولا يراه الركاب بعد. ' + problem + ' تجد تغييراتك هنا عندما تعود.');
             }
         },
 
@@ -508,50 +505,30 @@ function routeBuilder(init) {
             if (!confirm('هل أنت متأكد من رغبتك في حذف هذا المسار؟')) return;
 
             this.isSubmitting = true;
-            try {
-                const res = await fetch(`/api/driver/routes/${this.routeId}`, {
-                    method: 'DELETE',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    }
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    alert('تم حذف المسار بنجاح.');
-                    window.location.href = '{{ route('driver.route') }}';
-                } else {
-                    alert(data.error || 'تعذر حذف المسار');
-                }
-            } catch (err) {
-                alert('فشل الاتصال بالخادم لحذف المسار');
-            } finally {
-                this.isSubmitting = false;
+            const { ok, problem } = await server.delete(`/api/driver/routes/${this.routeId}`);
+            this.isSubmitting = false;
+
+            if (ok) {
+                savedCopies.drop(this.draftName());
+                alert('تم حذف المسار بنجاح.');
+                window.location.href = '{{ route('driver.route') }}';
+            } else {
+                alert('لم يُحذف المسار. ' + problem);
             }
         },
 
         async makePrimary() {
             if (!this.routeId) return;
+
             this.isSubmitting = true;
-            try {
-                const res = await fetch(`/api/driver/routes/${this.routeId}/primary`, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    }
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    alert('تم تعيين هذا المسار كمسار رئيسي بنجاح.');
-                    window.location.reload();
-                } else {
-                    alert(data.error || 'تعذر تعيين المسار كمسار رئيسي');
-                }
-            } catch (err) {
-                alert('فشل الاتصال بالخادم');
-            } finally {
-                this.isSubmitting = false;
+            const { ok, problem } = await server.post(`/api/driver/routes/${this.routeId}/primary`);
+            this.isSubmitting = false;
+
+            if (ok) {
+                alert('تم تعيين هذا المسار كمسار رئيسي بنجاح.');
+                window.location.reload();
+            } else {
+                alert('لم يتغير المسار الرئيسي. ' + problem);
             }
         }
     };

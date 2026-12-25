@@ -3,7 +3,7 @@
 @section('title', 'المحادثة المباشرة - مشوار')
 
 @section('content')
-<div class="p-3 sm:p-4 flex flex-col h-[calc(100dvh-7.5rem)] max-w-lg mx-auto w-full" x-data="chatThreadState(@js((int) $offer_id))" x-init="init()">
+<div class="p-3 sm:p-4 flex flex-col h-[calc(100dvh-7.5rem)] max-w-lg mx-auto w-full" x-data="chatThreadState(@js((int) $offer_id))">
     <!-- Top Header Card -->
     <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2.5">
@@ -12,7 +12,7 @@
             </button>
             <div>
                 <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-sm text-slate-800 dark:text-slate-100" x-text="chatData ? chatData.other_party.name : 'جاري التحميل...'"></span>
+                    <span class="font-bold text-sm text-slate-800 dark:text-slate-100" x-text="chatData ? chatData.other_party.name : (loading ? 'جاري التحميل...' : 'المحادثة')"></span>
                     <template x-if="chatData">
                         <span class="text-[10px] px-2 py-0.5 rounded-full font-bold"
                             :class="{
@@ -51,6 +51,10 @@
         </span>
     </div>
 
+    <div x-show="!isOffline" class="mt-2 shrink-0">
+        @include('layouts.load-problem', ['reload' => 'fetchMessages()'])
+    </div>
+
     <!-- Messages Container -->
     <div class="flex-1 overflow-y-auto my-3 flex flex-col gap-2.5 p-1" id="chat-messages-container">
         <!-- Empty / Loading State -->
@@ -61,7 +65,7 @@
             </div>
         </template>
 
-        <template x-if="!loading && messages.length === 0">
+        <template x-if="!loading && !loadProblem && messages.length === 0">
             <div class="p-8 text-center bg-white/60 dark:bg-slate-800/60 rounded-3xl border border-slate-200 dark:border-slate-700 text-slate-400 text-xs my-auto flex flex-col items-center gap-2">
                 <span class="text-3xl">👋</span>
                 <p class="font-bold text-slate-700 dark:text-slate-300">لا توجد رسائل سابقة في هذا العرض</p>
@@ -118,38 +122,35 @@ function chatThreadState(offerId) {
     return {
         offerId: offerId,
         chatData: null,
-        messages: [],
+        serverMessages: [],
+        waitingMessages: [],
+        loadProblem: null,
+        savedAt: null,
         newMessage: '',
         loading: true,
         sending: false,
         isOffline: !navigator.onLine,
-        pollInterval: null,
 
         init() {
-            // Load cached messages first
-            const cached = localStorage.getItem('meshwar_chat_cache_' + this.offerId);
-            if (cached) {
-                try {
-                    const data = JSON.parse(cached);
-                    this.chatData = data;
-                    this.messages = data.messages || [];
-                    this.loading = false;
-                } catch(e) {}
+            const saved = savedCopies.find('chat_' + this.offerId);
+            if (saved) {
+                this.show(saved.value, saved.at);
+                this.loading = false;
             }
 
-            this.loadOutboxMessages();
-            this.fetchMessages();
+            this.refreshWaiting();
+            outbox.addEventListener('change', () => this.refreshWaiting());
+            outbox.addEventListener('sent', () => this.fetchMessages());
 
-            // Set up polling every 4 seconds
-            this.pollInterval = setInterval(() => {
+            this.fetchMessages();
+            repeatEvery(4000, async () => {
                 if (navigator.onLine && !this.sending) {
-                    this.fetchMessages();
+                    await this.fetchMessages();
                 }
-            }, 4000);
+            });
 
             window.addEventListener('online', () => {
                 this.isOffline = false;
-                this.syncOutbox();
                 this.fetchMessages();
             });
 
@@ -158,146 +159,60 @@ function chatThreadState(offerId) {
             });
         },
 
-        loadOutboxMessages() {
-            const raw = localStorage.getItem('meshwar_chat_outbox_' + this.offerId);
-            if (raw) {
-                try {
-                    const outbox = JSON.parse(raw);
-                    // Append pending outbox items to message list if not already present
-                    for (const item of outbox) {
-                        if (!this.messages.some(m => m.client_mutation_id === item.client_mutation_id)) {
-                            this.messages.push(item);
-                        }
-                    }
-                } catch(e) {}
-            }
+        // What the server has, then what is still on this phone. A message can be in both when its answer was lost.
+        get messages() {
+            const arrived = this.serverMessages.map(message => message.client_mutation_id);
+
+            return [...this.serverMessages, ...this.waitingMessages.filter(message => !arrived.includes(message.client_mutation_id))];
+        },
+
+        refreshWaiting() {
+            this.waitingMessages = outbox.items
+                .filter(item => item.url === `/api/chat/${this.offerId}` && !item.isRefused)
+                .map(item => ({
+                    client_mutation_id: item.body.client_mutation_id,
+                    message: item.body.message,
+                    is_me: true,
+                    pending: true,
+                    time_arabic: new Date(item.savedAt).toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
+                }));
+        },
+
+        show(data, savedAt) {
+            this.chatData = data;
+            this.serverMessages = data.messages || [];
+            this.savedAt = savedAt;
         },
 
         async fetchMessages() {
-            try {
-                const res = await fetch(`/api/chat/${this.offerId}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    this.chatData = data;
+            const { ok, data, problem } = await server.get(`/api/chat/${this.offerId}`);
+            this.loading = false;
+            this.loadProblem = problem;
+            if (!ok) return;
 
-                    // A message still waiting in a closed chat can never be sent
-                    if (data.can_send === false) {
-                        localStorage.removeItem('meshwar_chat_outbox_' + this.offerId);
-                    }
-
-                    // Merge server messages with pending outbox
-                    const serverMessages = data.messages || [];
-                    const rawOutbox = localStorage.getItem('meshwar_chat_outbox_' + this.offerId);
-                    const outbox = rawOutbox ? JSON.parse(rawOutbox) : [];
-
-                    // Filter outbox items already acknowledged on server
-                    const pendingOutbox = outbox.filter(o => 
-                        !serverMessages.some(s => s.message === o.message && s.is_me)
-                    );
-                    localStorage.setItem('meshwar_chat_outbox_' + this.offerId, JSON.stringify(pendingOutbox));
-
-                    this.messages = [...serverMessages, ...pendingOutbox];
-                    localStorage.setItem('meshwar_chat_cache_' + this.offerId, JSON.stringify(data));
-                    this.scrollToBottom();
-                }
-            } catch (err) {
-                console.warn('Chat running offline mode', err);
-            } finally {
-                this.loading = false;
+            const isNew = data.messages.length !== this.serverMessages.length;
+            this.show(data, Date.now());
+            savedCopies.keep('chat_' + this.offerId, data);
+            if (isNew) {
+                this.scrollToBottom();
             }
         },
 
         async sendMessage() {
             const text = this.newMessage.trim();
-            if (!text) return;
+            if (!text || this.sending) return;
 
             this.newMessage = '';
-            const mutationId = 'mut_msg_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
-
-            const pendingMsg = {
-                client_mutation_id: mutationId,
-                message: text,
-                is_me: true,
-                pending: true,
-                time_arabic: new Date().toLocaleTimeString('ar-EG', {hour: '2-digit', minute:'2-digit'}),
-            };
-
-            this.messages.push(pendingMsg);
-            this.scrollToBottom();
-
-            // Store in outbox
-            const raw = localStorage.getItem('meshwar_chat_outbox_' + this.offerId);
-            const outbox = raw ? JSON.parse(raw) : [];
-            outbox.push(pendingMsg);
-            localStorage.setItem('meshwar_chat_outbox_' + this.offerId, JSON.stringify(outbox));
-
-            if (!navigator.onLine) {
-                return;
-            }
-
             this.sending = true;
-            try {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-                const res = await fetch(`/api/chat/${this.offerId}`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken || '',
-                    },
-                    body: JSON.stringify({
-                        message: text,
-                        client_mutation_id: mutationId
-                    })
-                });
+            const isSent = outbox.add({ label: 'رسالة', details: text, url: `/api/chat/${this.offerId}`, body: { message: text } });
+            this.scrollToBottom();
+            const { isRefused, problem } = await isSent;
+            this.sending = false;
 
-                if (res.ok) {
-                    // Remove from outbox
-                    const curOutbox = JSON.parse(localStorage.getItem('meshwar_chat_outbox_' + this.offerId) || '[]');
-                    const filtered = curOutbox.filter(o => o.client_mutation_id !== mutationId);
-                    localStorage.setItem('meshwar_chat_outbox_' + this.offerId, JSON.stringify(filtered));
-
-                    pendingMsg.pending = false;
-                    this.fetchMessages();
-                }
-            } catch(e) {
-                console.warn('Message queued in outbox for retry', e);
-            } finally {
-                this.sending = false;
+            if (isRefused) {
+                this.newMessage = text;
+                alert('لم تُرسل رسالتك. ' + problem);
             }
-        },
-
-        async syncOutbox() {
-            const raw = localStorage.getItem('meshwar_chat_outbox_' + this.offerId);
-            if (!raw) return;
-            const outbox = JSON.parse(raw);
-            if (outbox.length === 0) return;
-
-            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
-            const remaining = [];
-
-            for (const item of outbox) {
-                try {
-                    const res = await fetch(`/api/chat/${this.offerId}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken || '',
-                        },
-                        body: JSON.stringify({
-                            message: item.message,
-                            client_mutation_id: item.client_mutation_id
-                        })
-                    });
-                    if (!res.ok) remaining.push(item);
-                } catch(e) {
-                    remaining.push(item);
-                }
-            }
-
-            localStorage.setItem('meshwar_chat_outbox_' + this.offerId, JSON.stringify(remaining));
-            this.fetchMessages();
         },
 
         scrollToBottom() {

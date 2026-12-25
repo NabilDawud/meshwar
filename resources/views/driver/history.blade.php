@@ -3,7 +3,7 @@
 @section('title', 'سجل رحلات السائق والدخل - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="driverHistoryState()" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="driverHistoryState()">
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
@@ -18,18 +18,14 @@
         </button>
     </div>
 
-    <!-- Offline Alert -->
-    <div x-show="isOffline" x-cloak class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-2">
-        <span>⚠️</span>
-        <span>أنت غير متصل بالإنترنت. يتم عرض سجل الأرباح والرحلات المحفوظ محلياً.</span>
-    </div>
+    @include('layouts.load-problem', ['reload' => 'fetchHistory(pagination.current_page)'])
 
     <!-- Metrics Cards (Trips, Income & Ratings) -->
     <div class="grid grid-cols-3 gap-2 text-center">
         <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
             <span class="text-[10px] text-slate-400 font-bold">الرحلات المنجزة</span>
             <div class="flex items-baseline justify-center gap-0.5">
-                <span class="text-xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="stats.total_completed_trips || 0"></span>
+                <span class="text-xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="stats.total_completed_trips ?? '—'"></span>
                 <span class="text-[10px] text-slate-500">رحلة</span>
             </div>
         </div>
@@ -37,7 +33,7 @@
         <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
             <span class="text-[10px] text-slate-400 font-bold">إجمالي الدخل</span>
             <div class="flex items-baseline justify-center gap-0.5">
-                <span class="text-xl font-black text-teal-600 dark:text-teal-400 font-mono" x-text="stats.total_earned_ils || 0"></span>
+                <span class="text-xl font-black text-teal-600 dark:text-teal-400 font-mono" x-text="stats.total_earned_ils ?? '—'"></span>
                 <span class="text-[10px] font-bold text-teal-700 dark:text-teal-300">₪</span>
             </div>
         </div>
@@ -59,7 +55,7 @@
     </div>
 
     <!-- Empty State -->
-    <div x-show="!loading && trips.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
+    <div x-show="!loading && !loadProblem && trips.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
         <span class="text-4xl">📭</span>
         <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200">لا توجد رحلات مكتملة بعد</h3>
         <p class="text-xs text-slate-400 max-w-xs">ستظهر هنا تفاصيل أي رحلة تقوم بإتمامها وإيصال ركابها على خط السير أو في المشاوير الخاصة مع تقييمات الركاب.</p>
@@ -158,13 +154,14 @@ function driverHistoryState() {
     return {
         trips: [],
         stats: {
-            total_completed_trips: 0,
-            total_earned_ils: 0,
+            total_completed_trips: null,
+            total_earned_ils: null,
             average_rating: '—',
             ratings_count: 0,
         },
         loading: true,
-        isOffline: !navigator.onLine,
+        loadProblem: null,
+        savedAt: null,
         pagination: {
             current_page: 1,
             last_page: 1,
@@ -181,49 +178,40 @@ function driverHistoryState() {
         },
 
         init() {
-            // Load cached version first
-            const cached = localStorage.getItem('meshwar_driver_history_cache');
-            if (cached) {
-                try {
-                    const data = JSON.parse(cached);
-                    this.trips = data.trips || [];
-                    this.stats = data.stats || this.stats;
-                    this.loading = false;
-                } catch(e) {}
+            const saved = savedCopies.find('driver_history');
+            if (saved) {
+                this.show(saved.value, saved.at);
+                this.loading = false;
             }
 
             this.fetchHistory(1);
 
-            window.addEventListener('online', () => {
-                this.isOffline = false;
-                this.fetchHistory(1);
-            });
+            window.addEventListener('online', () => this.fetchHistory(this.pagination.current_page));
+            window.addEventListener('offline', () => this.fetchHistory(this.pagination.current_page));
+        },
 
-            window.addEventListener('offline', () => {
-                this.isOffline = true;
-            });
+        show(data, savedAt) {
+            this.trips = data.trips || [];
+            this.stats = data.stats || this.stats;
+            this.savedAt = savedAt;
+            this.pagination = {
+                current_page: data.current_page || 1,
+                last_page: data.last_page || 1,
+                total: data.total ?? data.stats?.total_completed_trips,
+                from: data.from || 1,
+                to: data.to || (data.trips || []).length
+            };
         },
 
         async fetchHistory(page = 1) {
-            try {
-                const res = await fetch(`{{ route('api.driver.history') }}?page=${page}`);
-                if (res.ok) {
-                    const data = await res.json();
-                    this.trips = data.trips || [];
-                    this.stats = data.stats || this.stats;
-                    this.pagination = {
-                        current_page: data.current_page || page,
-                        last_page: data.last_page || 1,
-                        total: data.total ?? data.stats?.total_completed_trips,
-                        from: data.from || 1,
-                        to: data.to || (data.trips || []).length
-                    };
-                    localStorage.setItem('meshwar_driver_history_cache', JSON.stringify(data));
-                }
-            } catch (err) {
-                console.warn('Driver viewing trip history offline', err);
-            } finally {
-                this.loading = false;
+            const { ok, data, problem } = await server.get(`{{ route('api.driver.history') }}?page=${page}`);
+            this.loading = false;
+            this.loadProblem = problem;
+            if (!ok) return;
+
+            this.show(data, Date.now());
+            if (page === 1) {
+                savedCopies.keep('driver_history', data);
             }
         }
     };

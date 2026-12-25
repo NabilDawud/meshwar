@@ -32,6 +32,7 @@ class ChatController extends Controller
             ->get()
             ->map(fn (ChatMessage $m) => [
                 'id' => $m->id,
+                'client_mutation_id' => $m->client_mutation_id,
                 'sender_id' => $m->sender_id,
                 'sender_name' => $m->sender->name,
                 'sender_role' => $m->sender->role,
@@ -89,10 +90,6 @@ class ChatController extends Controller
             return response()->json(['error' => 'غير مصرح لك بالإرسال في هذه المحادثة'], 403);
         }
 
-        if (! $offer->isChatOpen()) {
-            return response()->json(['error' => 'أُغلقت هذه المحادثة لأن هذا العرض لم يعد قائماً.'], 422);
-        }
-
         $validated = $request->validate([
             'message' => ['required', 'string', 'max:1000'],
             'client_mutation_id' => ['nullable', 'string', 'max:64'],
@@ -122,6 +119,10 @@ class ChatController extends Controller
                     ],
                 ]);
             }
+        }
+
+        if (! $offer->isChatOpen()) {
+            return response()->json(['error' => 'أُغلقت هذه المحادثة لأن هذا العرض لم يعد قائماً.'], 422);
         }
 
         $chatMessage = ChatMessage::create([

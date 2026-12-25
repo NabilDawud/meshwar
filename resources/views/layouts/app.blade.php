@@ -157,7 +157,7 @@
         <div class="flex items-center gap-2">
             @auth
                 <!-- Notification Bell Center -->
-                <div class="relative" x-data="notificationCenter()" x-init="init()" @click.away="open = false">
+                <div class="relative" x-data="notificationCenter()" @click.away="open = false">
                     <button 
                         @click="toggle()" 
                         class="relative p-2 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
@@ -271,6 +271,7 @@
 
     <!-- Main Content Area -->
     <main class="flex-1 flex flex-col w-full max-w-lg mx-auto">
+        @include('layouts.waiting-panel')
         {{ $slot ?? '' }}
         @yield('content')
     </main>
@@ -338,69 +339,6 @@
         }
     </script>
 
-    @if(Auth::user()?->role === 'driver')
-    <!-- A trip that ended without internet is ended on the server once the phone is online again, whatever page is open -->
-    <script>
-        const tripEnd = {
-            key: 'meshwar_trip_end_outbox',
-            isWaiting: false,
-            isDone: false, // ended while this page was open, so the page itself may still say that the trip is live
-
-            // Ends the trip on the server, now or when the internet is back. Tells whether it is done.
-            start() {
-                this.isWaiting = true;
-                try {
-                    localStorage.setItem(this.key, '1');
-                } catch (e) {
-                    // Storage is blocked, so this lasts as long as the page is open
-                }
-
-                return this.send();
-            },
-
-            // The driver started a new trip before the last one was ended
-            cancel() {
-                this.isWaiting = false;
-                try {
-                    localStorage.removeItem(this.key);
-                } catch (e) {}
-            },
-
-            async send() {
-                if (!this.isWaiting || !navigator.onLine) return !this.isWaiting;
-
-                try {
-                    const res = await fetch('{{ route('api.driver.position') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                            'Accept': 'application/json'
-                        },
-                        body: JSON.stringify({ is_trip_active: false })
-                    });
-                    if (!res.ok) return false;
-
-                    this.cancel();
-                    this.isDone = true;
-                    window.dispatchEvent(new Event('trip-ended'));
-
-                    return true;
-                } catch (e) {
-                    return false;
-                }
-            }
-        };
-
-        try {
-            tripEnd.isWaiting = localStorage.getItem(tripEnd.key) !== null;
-        } catch (e) {}
-        tripEnd.send();
-        setInterval(() => tripEnd.send(), 15000);
-        window.addEventListener('online', () => tripEnd.send());
-    </script>
-    @endif
-
     <!-- Notification Center State -->
     @auth
     <script>
@@ -429,38 +367,26 @@
             },
 
             async fetchNotifications() {
-                try {
-                    const res = await fetch('{{ route('api.notifications.index') }}');
-                    const data = await res.json();
-                    if (data.ok) {
-                        const previousCount = this.unreadCount;
-                        this.unreadCount = data.unread_count;
-                        this.notifications = data.notifications;
+                const { ok, data } = await server.get('{{ route('api.notifications.index') }}');
+                if (!ok) return;
 
-                        // New notification alert (audio / haptic / web notification)
-                        if (data.unread_count > previousCount && previousCount > 0) {
-                            this.notifyArrival(data.notifications[0]);
-                        }
-                    }
-                } catch (e) {
-                    // Graceful offline fallback
+                const previousCount = this.unreadCount;
+                this.unreadCount = data.unread_count;
+                this.notifications = data.notifications;
+
+                // New notification alert (audio / haptic / web notification)
+                if (data.unread_count > previousCount && previousCount > 0) {
+                    this.notifyArrival(data.notifications[0]);
                 }
             },
 
             async handleClick(item) {
                 if (!item.read) {
-                    try {
-                        await fetch(`/api/notifications/${item.id}/read`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                                'Accept': 'application/json'
-                            }
-                        });
+                    const { ok } = await server.post(`/api/notifications/${item.id}/read`);
+                    if (ok) {
                         item.read = true;
                         this.unreadCount = Math.max(0, this.unreadCount - 1);
-                    } catch (e) {}
+                    }
                 }
                 if (item.action_url) {
                     window.location.href = item.action_url;
@@ -468,21 +394,11 @@
             },
 
             async markAllAsRead() {
-                try {
-                    const res = await fetch('{{ route('api.notifications.read_all') }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                            'Accept': 'application/json'
-                        }
-                    });
-                    const data = await res.json();
-                    if (data.ok) {
-                        this.unreadCount = 0;
-                        this.notifications.forEach(n => n.read = true);
-                    }
-                } catch (e) {}
+                const { ok } = await server.post('{{ route('api.notifications.read_all') }}');
+                if (ok) {
+                    this.unreadCount = 0;
+                    this.notifications.forEach(n => n.read = true);
+                }
             },
 
             notifyArrival(item) {

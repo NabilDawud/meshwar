@@ -3,7 +3,7 @@
 @section('title', 'بيان ركاب الرحلة - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="driverManifestState()" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="driverManifestState()">
     <!-- Header -->
     <div class="flex items-center justify-between">
         <div>
@@ -24,7 +24,7 @@
             :class="activeTab === 'today' ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
         >
             <span>🚐 ركاب اليوم</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono" :class="activeTab === 'today' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'" x-text="todayCount"></span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono" :class="activeTab === 'today' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'" x-text="todayCount ?? '—'"></span>
         </button>
 
         <button 
@@ -34,7 +34,7 @@
             :class="activeTab === 'tomorrow' ? 'bg-teal-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'"
         >
             <span>📅 حجوزات الغد المسبقة</span>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono" :class="activeTab === 'tomorrow' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'" x-text="tomorrowCount"></span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono" :class="activeTab === 'tomorrow' ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'" x-text="tomorrowCount ?? '—'"></span>
         </button>
     </div>
 
@@ -50,19 +50,22 @@
         <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs">
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">
                 <span class="text-slate-400 block text-[11px]">المقاعد المحجوزة:</span>
-                <span class="font-bold text-slate-800 dark:text-slate-200 text-sm" x-text="bookedSeats + ' ركاب'"></span>
+                <span class="font-bold text-slate-800 dark:text-slate-200 text-sm" x-text="bookedSeats === null ? '—' : bookedSeats + ' ركاب'"></span>
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">
                 <span class="text-slate-400 block text-[11px]">المقاعد الشاغرة:</span>
-                <span class="font-bold text-teal-600 dark:text-teal-400 text-sm" x-text="freeSeats + ' مقاعد'"></span>
+                <span class="font-bold text-teal-600 dark:text-teal-400 text-sm" x-text="freeSeats === null ? '—' : freeSeats + ' مقاعد'"></span>
             </div>
         </div>
     </div>
 
-    <!-- Alert / Toast Messages -->
-    <div x-show="toastMessage" x-cloak class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-between">
+    @include('layouts.load-problem', ['reload' => 'fetchManifest()'])
+
+    <!-- Alert / Toast Messages. Stays in view, because the buttons are further down the page. -->
+    <div x-show="toastMessage" x-cloak role="status" class="sticky top-16 z-30 p-4 rounded-2xl border text-sm font-bold leading-relaxed flex items-center justify-between gap-3 shadow-sm"
+        :class="toastIsProblem ? 'bg-rose-50 dark:bg-rose-950 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200' : 'bg-teal-50 dark:bg-teal-950 border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200'">
         <span x-text="toastMessage"></span>
-        <button @click="toastMessage = null" class="text-xs px-2">✕</button>
+        <button type="button" @click="toastMessage = null" class="min-w-11 min-h-11" aria-label="إخفاء">✕</button>
     </div>
 
     <!-- Loading State -->
@@ -72,7 +75,7 @@
     </div>
 
     <!-- Empty State -->
-    <div x-show="!loading && riders.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-2">
+    <div x-show="!loading && !loadProblem && riders.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-2">
         <span class="text-3xl">👥</span>
         <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200" x-text="activeTab === 'tomorrow' ? 'لا توجد حجوزات مسبقة ليوم غد حتى الآن' : 'لا يوجد ركاب مسجلين على رحلة اليوم بعد'"></h3>
         <p class="text-xs text-slate-400" x-text="activeTab === 'tomorrow' ? 'ستظهر حجوزات ركاب الغد هنا فور قيامهم بالحجز المسبق' : 'ستظهر حجوزات الركاب هنا فور حجزهم للمقاعد على خط السير'"></p>
@@ -207,82 +210,93 @@ function driverManifestState() {
     return {
         routeName: '',
         isTripActive: false,
-        bookedSeats: 0,
-        freeSeats: 0,
+        bookedSeats: null,
+        freeSeats: null,
         riders: [],
         loading: false,
+        loadProblem: null,
+        savedAt: null,
         toastMessage: null,
-        pollInterval: null,
+        toastIsProblem: false,
+        isActing: false,
         todayDate: '{{ today()->toDateString() }}',
         tomorrowDate: '{{ today()->addDay()->toDateString() }}',
         activeTab: '{{ request()->query('date') === today()->addDay()->toDateString() ? 'tomorrow' : 'today' }}',
         selectedDate: @js(request()->query('date', today()->toDateString())),
-        todayCount: 0,
-        tomorrowCount: 0,
+        todayCount: null,
+        tomorrowCount: null,
 
         init() {
             this.fetchManifest();
 
             // Poll every 5 seconds so rider responses and location updates reflect live
-            this.pollInterval = setInterval(() => {
-                if (navigator.onLine && !this.loading) {
-                    this.fetchManifest(false);
+            repeatEvery(5000, async () => {
+                if (!this.loading) {
+                    await this.fetchManifest(false);
                 }
-            }, 5000);
+            });
         },
 
         selectTab(tab) {
             this.activeTab = tab;
             this.selectedDate = (tab === 'tomorrow') ? this.tomorrowDate : this.todayDate;
+            this.show(null, null);
             this.fetchManifest(true);
         },
 
+        show(data, savedAt) {
+            this.riders = data?.manifest ?? [];
+            this.bookedSeats = data?.booked_seats ?? null;
+            this.freeSeats = data?.free_seats ?? null;
+            this.savedAt = savedAt;
+            if (data) {
+                this.routeName = data.route_name;
+                this.isTripActive = data.is_trip_active;
+                this.todayCount = data.today_count;
+                this.tomorrowCount = data.tomorrow_count;
+            }
+        },
+
         async fetchManifest(showLoader = true) {
+            const date = this.selectedDate;
+            const copy = 'manifest_' + this.activeTab;
             if (showLoader) this.loading = true;
-            try {
-                const res = await fetch(`{{ route('api.driver.manifest') }}?date=${this.selectedDate}`);
-                const data = await res.json();
-                if (data.ok) {
-                    this.routeName = data.route_name;
-                    this.isTripActive = data.is_trip_active;
-                    this.bookedSeats = data.booked_seats;
-                    this.freeSeats = data.free_seats;
-                    this.riders = data.manifest;
-                    this.todayCount = data.today_count ?? 0;
-                    this.tomorrowCount = data.tomorrow_count ?? 0;
+
+            const { ok, data, problem } = await server.get(`{{ route('api.driver.manifest') }}?date=${date}`);
+
+            // The driver has opened the other day meanwhile
+            if (date !== this.selectedDate) return;
+
+            this.loading = false;
+            this.loadProblem = problem;
+
+            if (ok) {
+                this.show(data, Date.now());
+                // Where riders are is never saved on the phone
+                savedCopies.keep(copy, { ...data, manifest: data.manifest.map(rider => ({ ...rider, location_share: null })) });
+            } else if (this.savedAt === null) {
+                const saved = savedCopies.find(copy);
+                if (saved?.value.target_date === date) {
+                    this.show(saved.value, saved.at);
                 }
-            } catch (err) {
-                console.error('Failed to load driver manifest', err);
-            } finally {
-                this.loading = false;
             }
         },
 
-        showRefusal(data) {
-            this.toastMessage = '⚠️ ' + (data.error || data.message || 'تعذر تنفيذ الطلب، حاول مرة أخرى.');
-            this.fetchManifest();
+        async act(url, body, doneMessage) {
+            if (this.isActing) return;
+            this.isActing = true;
+            const { ok, isRefused, data, problem } = await server.post(url, body);
+            this.isActing = false;
+
+            this.toastIsProblem = !ok;
+            this.toastMessage = ok ? (doneMessage ?? data.message) : (isRefused ? '⚠️ ' : '⚠️ لم يتأكد حفظ ذلك. ') + problem;
+            if (ok || isRefused) {
+                this.fetchManifest(false);
+            }
         },
 
-        async confirmRider(bookingId) {
-            try {
-                const res = await fetch(`/api/driver/bookings/${bookingId}/confirm`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    }
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    this.toastMessage = '✓ تم تأكيد صعود الراكب للمركبة بنجاح!';
-                    this.fetchManifest();
-                } else {
-                    this.showRefusal(data);
-                }
-            } catch (err) {
-                console.error('Failed to confirm rider', err);
-            }
+        confirmRider(bookingId) {
+            return this.act(`/api/driver/bookings/${bookingId}/confirm`, {}, '✓ تم تأكيد صعود الراكب للمركبة بنجاح!');
         },
 
         async completeBooking(riderItem) {
@@ -296,78 +310,19 @@ function driverManifestState() {
 
             const fareVal = parseFloat(inputAmount) || (parseFloat(currentFare) || 0);
 
-            try {
-                const res = await fetch(`/api/bookings/${riderItem.id}/complete`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        fare_ils: fareVal
-                    })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    this.toastMessage = `🏁 تم تأكيد الوصول وتسجيل الأجرة (${fareVal} ₪) بنجاح!`;
-                    this.fetchManifest();
-                } else {
-                    this.showRefusal(data);
-                }
-            } catch (err) {
-                console.error('Failed to complete booking', err);
-            }
+            await this.act(`/api/bookings/${riderItem.id}/complete`, { fare_ils: fareVal }, `🏁 تم تأكيد الوصول وتسجيل الأجرة (${fareVal} ₪) بنجاح!`);
         },
 
         async cancelRider(bookingId) {
             if (!confirm('هل أنت متأكد من إلغاء حجز هذا الراكب لعدم الجاهزية؟')) return;
 
-            try {
-                const res = await fetch(`/api/driver/bookings/${bookingId}/cancel`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        reason: 'تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة'
-                    })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    this.toastMessage = data.message;
-                    this.fetchManifest();
-                } else {
-                    this.showRefusal(data);
-                }
-            } catch (err) {
-                console.error('Failed to cancel rider', err);
-            }
+            await this.act(`/api/driver/bookings/${bookingId}/cancel`, {
+                reason: 'تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة'
+            });
         },
 
-        async requestLocation(bookingId) {
-            try {
-                const res = await fetch('{{ route('api.location.request') }}', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                        'Accept': 'application/json'
-                    },
-                    body: JSON.stringify({ booking_id: bookingId })
-                });
-                const data = await res.json();
-                if (data.ok) {
-                    this.toastMessage = '📍 تم إرسال طلب مشاركة الموقع للراكب بنجاح';
-                    this.fetchManifest();
-                } else {
-                    this.showRefusal(data);
-                }
-            } catch (err) {
-                console.error('Failed to request location share', err);
-            }
+        requestLocation(bookingId) {
+            return this.act('{{ route('api.location.request') }}', { booking_id: bookingId }, '📍 تم إرسال طلب مشاركة الموقع للراكب بنجاح');
         }
     };
 }

@@ -65,6 +65,9 @@ jobs:
       - name: Compile Frontend Assets
         run: npm run build
 
+      - name: Run Phone Script Tests (Node)
+        run: npm test
+
       - name: Setup Environment
         run: |
           cp .env.example .env
