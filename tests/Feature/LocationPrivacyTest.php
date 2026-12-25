@@ -177,6 +177,8 @@ class LocationPrivacyTest extends TestCase
 
     public function test_riders_page_holds_no_position_that_could_be_sent_in_place_of_the_real_one(): void
     {
+        // At second 31 or 34, a time like 12:29:31.000000Z on the page would look like a position
+        $this->travelTo(now()->startOfMinute());
         $share = $this->createShare(['status' => 'requested']);
 
         $page = $this->actingAs($share->rider)->get(route('rider.bookings'))->assertOk();
