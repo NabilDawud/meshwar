@@ -1,12 +1,5 @@
 @extends('layouts.app')
 
-@push('styles')
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-<style>
-    .mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right { display: none; }
-</style>
-@endpush
-
 @section('content')
 <div class="p-4 flex flex-col gap-4" x-data="routeBuilder({
     existingRoute: @js($route),
@@ -98,7 +91,10 @@
             <span class="text-[11px] font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="stops.length + ' محطات محددة'"></span>
         </div>
         
-        <div id="gaza-map" class="w-full h-64 sm:h-80 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-inner bg-slate-100 dark:bg-slate-800"></div>
+        <div class="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-inner bg-slate-100 dark:bg-slate-800">
+            <div id="gaza-map" class="w-full h-full"></div>
+            <p x-show="mapFailed" x-cloak role="status" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-bold text-slate-600 dark:text-slate-300">لم نتمكن من تحميل الخريطة. باقي الصفحة يعمل بدونها.</p>
+        </div>
     </div>
 
     <!-- Gazetteer Quick Selector -->
@@ -313,9 +309,13 @@
 </div>
 
 @push('scripts')
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 function routeBuilder(init) {
+    // Kept out of the data that Alpine watches, because the map changes itself all the time
+    let mapTools = null;
+    let map = null;
+    let markers = [];
+
     const isNew = new URLSearchParams(window.location.search).get('new') === '1';
     const existing = isNew ? null : init.existingRoute;
     const initialStops = isNew ? [] : (init.existingStops && init.existingStops.length > 0 ? init.existingStops : []);
@@ -331,8 +331,7 @@ function routeBuilder(init) {
         isTwoWay: existing ? Boolean(existing.is_two_way ?? true) : true,
         isSubmitting: false,
         draftAt: null,
-        map: null,
-        markers: [],
+        mapFailed: false,
 
         async init() {
             const draft = savedCopies.find(this.draftName());
@@ -366,58 +365,24 @@ function routeBuilder(init) {
             location.reload();
         },
 
-        initMap() {
-            // Enable RTL for Arabic place names
-            if (maplibregl.getRTLTextPluginStatus() === 'unavailable') {
-                maplibregl.setRTLTextPlugin(
-                    'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.min.js',
-                    null,
-                    true
-                );
+        async initMap() {
+            try {
+                mapTools = await loadGazaMap();
+            } catch (e) {
+                this.mapFailed = true;
+                return;
             }
 
-            // Gaza Strip Bounding Box
-            const gazaBounds = [
-                [34.15, 31.18], // Southwest (Rafah border)
-                [34.60, 31.62]  // Northeast (Beit Hanoun)
-            ];
-
-            this.map = new maplibregl.Map({
-                container: 'gaza-map',
-                style: {
-                    version: 8,
-                    sources: {
-                        'osm': {
-                            type: 'raster',
-                            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-                            tileSize: 256,
-                            attribution: '&copy; OpenStreetMap Contributors'
-                        }
-                    },
-                    layers: [{
-                        id: 'osm-tiles',
-                        type: 'raster',
-                        source: 'osm',
-                        minzoom: 0,
-                        maxzoom: 19
-                    }]
-                },
-                center: [34.38, 31.42], // Central Gaza
-                zoom: 10.5,
-                maxBounds: gazaBounds
-            });
-
-            this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
-
-            this.map.on('load', () => {
-                this.renderMarkers();
-            });
+            map = mapTools.gazaMap('gaza-map', [34.38, 31.42]);
+            this.renderMarkers();
         },
 
         renderMarkers() {
+            if (!map) return;
+
             // Clear existing markers
-            this.markers.forEach(m => m.remove());
-            this.markers = [];
+            markers.forEach(m => m.remove());
+            markers = [];
 
             // Add marker for each selected stop
             this.stops.forEach((stop, idx) => {
@@ -425,12 +390,12 @@ function routeBuilder(init) {
                 el.className = 'w-7 h-7 rounded-full bg-teal-600 text-white font-bold text-xs flex items-center justify-center border-2 border-white shadow-md';
                 el.innerText = idx + 1;
 
-                const marker = new maplibregl.Marker({ element: el })
+                const marker = new mapTools.Marker({ element: el })
                     .setLngLat([stop.lng, stop.lat])
-                    .setPopup(new maplibregl.Popup().setText(stop.name))
-                    .addTo(this.map);
+                    .setPopup(new mapTools.Popup().setText(stop.name))
+                    .addTo(map);
 
-                this.markers.push(marker);
+                markers.push(marker);
             });
         },
 
@@ -453,7 +418,7 @@ function routeBuilder(init) {
             this.renderMarkers();
 
             // Zoom map to newly added stop
-            this.map.flyTo({ center: [landmark.lng, landmark.lat], zoom: 12 });
+            map?.flyTo({ center: [landmark.lng, landmark.lat], zoom: 12 });
         },
 
         moveStop(index, direction) {

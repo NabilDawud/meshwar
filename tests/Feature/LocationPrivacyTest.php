@@ -50,7 +50,8 @@ class LocationPrivacyTest extends TestCase
             ->assertJsonPath('vehicles.0.last_position_at', null);
         $this->actingAs($rider)->getJson('/api/rider/bookings')->assertOk()
             ->assertJsonPath('bookings.0.route.is_trip_active', false)
-            ->assertJsonPath('bookings.0.route.last_landmark', null);
+            ->assertJsonPath('bookings.0.route.last_landmark', null)
+            ->assertJsonPath('bookings.0.route.last_position_at', null);
     }
 
     #[TestWith([['is_trip_active' => false]])]

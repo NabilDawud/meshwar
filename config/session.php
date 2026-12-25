@@ -30,9 +30,13 @@ return [
     | to expire immediately when the browser is closed then you may
     | indicate that via the expire_on_close configuration option.
     |
+    | 14 days: sign-in goes through Google, which is hard on weak internet,
+    | but phones are shared, so an unused account doesn't stay open forever.
+    | Set here and not in the environment, so every server keeps to it.
+    |
     */
 
-    'lifetime' => (int) env('SESSION_LIFETIME', 120),
+    'lifetime' => 14 * 24 * 60,
 
     'expire_on_close' => env('SESSION_EXPIRE_ON_CLOSE', false),
 

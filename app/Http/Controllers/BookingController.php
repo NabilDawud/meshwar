@@ -587,6 +587,7 @@ class BookingController extends Controller
                 'name' => $route->name,
                 'is_trip_active' => $isLive,
                 'last_landmark' => $isLive ? $route->last_landmark : null,
+                'last_position_at' => $isLive ? $route->last_position_at->toISOString() : null,
                 'position_age_arabic' => $isLive ? $route->position_age_arabic : null,
                 'drifting' => $driftInfo['drifting'],
                 'drift_alert' => $driftInfo['alert'] ?? null,
@@ -599,7 +600,6 @@ class BookingController extends Controller
             'vehicle' => $vehicle ? [
                 'type' => $vehicle->type,
                 'type_arabic' => $vehicle->type_arabic,
-                'photos' => $vehicle->photos,
             ] : null,
             'location_share' => $locationShare ? [
                 'id' => $locationShare->id,

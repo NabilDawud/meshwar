@@ -29,6 +29,7 @@ test('everything from the older lists waits in the shared one, with the marks th
         meshwar_chat_outbox_12: [{ message: 'M', client_mutation_id: 'c1' }, { message: 'N', client_mutation_id: 'c2' }],
         meshwar_chat_outbox_13: [],
         cached_vehicle_photos: ['a large photo that no page reads'],
+        mishwar_cached_bookings: [{ id: 1 }],
     };
     Object.entries(older).forEach(([key, value]) => storage.setItem(key, JSON.stringify(value)));
     const outbox = new Outbox(storage, async () => assert.fail('moving sends nothing'));

@@ -1,12 +1,5 @@
 @extends('layouts.app')
 
-@push('styles')
-<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
-<style>
-    .mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right { display: none; }
-</style>
-@endpush
-
 @section('content')
 <div class="flex-1 flex flex-col gap-3 p-3 sm:p-4" x-data="riderHome()">
     @auth
@@ -86,7 +79,7 @@
                 <label class="text-[10px] font-bold text-slate-500">نقطة الانطلاق (من):</label>
                 <select 
                     x-model="searchFrom" 
-                    @change="fetchVehicles"
+                    @change="fetchVehicles(1)"
                     class="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <option value="">جميع نقاط الانطلاق</option>
@@ -101,7 +94,7 @@
                 <label class="text-[10px] font-bold text-slate-500">نقطة الوصول (إلى):</label>
                 <select 
                     x-model="searchTo" 
-                    @change="fetchVehicles"
+                    @change="fetchVehicles(1)"
                     class="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <option value="">جميع نقاط الوصول</option>
@@ -118,7 +111,7 @@
                     <input 
                         type="time" 
                         x-model="searchTime" 
-                        @change="fetchVehicles"
+                        @change="fetchVehicles(1)"
                         class="flex-1 h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                     >
                     <button 
@@ -154,6 +147,7 @@
     <!-- Live Interactive Map of Gaza Strip -->
     <div class="relative w-full h-72 sm:h-96 rounded-3xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-sm bg-slate-100 dark:bg-slate-800">
         <div id="rider-map" class="w-full h-full"></div>
+        <p x-show="mapFailed" x-cloak role="status" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-bold text-slate-600 dark:text-slate-300">لم نتمكن من تحميل الخريطة. باقي الصفحة يعمل بدونها.</p>
         
         <!-- Live GPS & Cache Badge (demo cars never move) -->
         <div x-show="demoCars.length === 0 && !loadProblem" class="absolute top-3 start-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shadow-sm pointer-events-none">
@@ -277,7 +271,7 @@
                             </div>
                             <div class="flex items-center gap-1 text-[11px] text-slate-500 font-bold bg-white dark:bg-slate-800 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
                                 <span>⏱️</span>
-                                <span x-text="vehicle.position_age_arabic"></span>
+                                <span x-text="positionAge(vehicle, countAgesAt)"></span>
                             </div>
                         </div>
                     </template>
@@ -319,6 +313,8 @@
                                 >
                                 </button>
                             @endif
+                        @elseif($isSavedCopy)
+                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">الحجز بعد عودة الإنترنت</span>
                         @else
                             <a href="{{ route('login') }}" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-sm transition">
                                 سجل لحجز مقعد ➔
@@ -532,19 +528,27 @@
 </div>
 
 @push('scripts')
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 function riderHome() {
+    // Kept out of the data that Alpine watches, because the map changes itself all the time
+    let mapTools = null;
+    let map = null;
+    let markers = [];
+
+    // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
+    const [today, tomorrow, dayAfter] = @js($isSavedCopy ? null : [today()->toDateString(), today()->addDay()->toDateString(), today()->addDays(2)->toDateString()])
+        ?? [0, 1, 2].map(days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10));
+
     return {
         landmarks: [],
         vehicles: [],
         demoCars: [],
         mapPins: [],
-        todayDate: '{{ today()->toDateString() }}',
-        tomorrowDate: '{{ today()->addDay()->toDateString() }}',
-        dayAfterDate: '{{ today()->addDays(2)->toDateString() }}',
-        selectedDate: '{{ today()->toDateString() }}',
-        modalTravelDate: '{{ today()->toDateString() }}',
+        todayDate: today,
+        tomorrowDate: tomorrow,
+        dayAfterDate: dayAfter,
+        selectedDate: today,
+        modalTravelDate: today,
         searchFrom: '',
         searchTo: '',
         searchTime: '',
@@ -553,7 +557,9 @@ function riderHome() {
         loading: true,
         loadProblem: null,
         savedAt: null,
+        countAgesAt: Date.now(),
         shownSearch: null,
+        listVersion: null,
         showBookingModal: false,
         modalVehicle: null,
         modalPickup: '',
@@ -562,8 +568,7 @@ function riderHome() {
         modalUnitFare: 0,
         modalTotalFare: 0,
         isBookingSubmitting: false,
-        map: null,
-        markers: [],
+        mapFailed: false,
         pagination: {
             current_page: 1,
             last_page: 1,
@@ -579,6 +584,7 @@ function riderHome() {
                 if (cached) {
                     const data = JSON.parse(cached);
                     this.demoCars = data.demo_vehicles ?? [];
+                    this.listVersion = data.version ?? null;
                     this.savedAt = data.saved_at ?? null;
                     this.shownSearch = this.searchParams(1);
                     if (data.vehicles && data.vehicles.length > 0) {
@@ -596,7 +602,7 @@ function riderHome() {
             } catch (e) {}
 
             // 2. Fetch fresh vehicles in parallel immediately (no blocking)
-            this.fetchVehicles(1);
+            this.refreshVehicles();
 
             // 3. Fetch Map Pins and Gazetteer in parallel
             this.fetchMapPins();
@@ -613,7 +619,7 @@ function riderHome() {
                 this.fetchGazetteer();
             }
 
-            return Promise.all([this.fetchMapPins(), this.fetchVehicles(this.pagination.current_page)]);
+            return Promise.all([this.fetchMapPins(), this.refreshVehicles()]);
         },
 
         async fetchGazetteer() {
@@ -624,50 +630,16 @@ function riderHome() {
             }
         },
 
-        initMap() {
-            if (maplibregl.getRTLTextPluginStatus() === 'unavailable') {
-                maplibregl.setRTLTextPlugin(
-                    'https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.min.js',
-                    null,
-                    true
-                );
+        async initMap() {
+            try {
+                mapTools = await loadGazaMap();
+            } catch (e) {
+                this.mapFailed = true;
+                return;
             }
 
-            const gazaBounds = [
-                [34.15, 31.18],
-                [34.60, 31.62]
-            ];
-
-            this.map = new maplibregl.Map({
-                container: 'rider-map',
-                style: {
-                    version: 8,
-                    sources: {
-                        'osm': {
-                            type: 'raster',
-                            tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-                            tileSize: 256,
-                            attribution: '&copy; OpenStreetMap Contributors'
-                        }
-                    },
-                    layers: [{
-                        id: 'osm-tiles',
-                        type: 'raster',
-                        source: 'osm',
-                        minzoom: 0,
-                        maxzoom: 19
-                    }]
-                },
-                center: [34.36, 31.39],
-                zoom: 10.5,
-                maxBounds: gazaBounds
-            });
-
-            this.map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
-
-            this.map.on('load', () => {
-                this.renderVehicleMarkers();
-            });
+            map = mapTools.gazaMap('rider-map', [34.36, 31.39]);
+            this.renderVehicleMarkers();
         },
 
         async fetchMapPins() {
@@ -707,12 +679,38 @@ function riderHome() {
             return params.toString();
         },
 
+        // Asks only for positions, status and free seats. The answer names another version when anything else changed.
+        async refreshVehicles() {
+            const page = this.pagination.current_page;
+            const search = this.searchParams(page);
+            if (!this.listVersion || search !== this.shownSearch) {
+                return this.fetchVehicles(page);
+            }
+
+            const { ok, data, problem } = await server.get(`{{ route('api.rides.active') }}?${search}&live_only=1`);
+            if (search !== this.shownSearch) return;
+
+            if (ok && data.version !== this.listVersion) {
+                return this.fetchVehicles(page);
+            }
+
+            this.loading = false;
+            this.loadProblem = problem;
+            this.countAgesAt = ok ? null : Date.now();
+            if (ok) {
+                data.vehicles.forEach((live, index) => Object.assign(this.vehicles[index], live));
+                this.savedAt = Date.now();
+                this.saveForNextTime();
+            }
+        },
+
         async fetchVehicles(page = 1) {
             const search = this.searchParams(page);
             this.loading = true;
             const { ok, data, problem } = await server.get(`{{ route('api.rides.active') }}?${search}`);
             this.loading = false;
             this.loadProblem = problem;
+            this.countAgesAt = ok ? null : Date.now();
 
             if (!ok) {
                 // Vehicles of another day or search must not look like the answer to this one
@@ -729,6 +727,7 @@ function riderHome() {
 
             this.vehicles = data.vehicles;
             this.demoCars = data.demo_vehicles;
+            this.listVersion = data.version;
             this.savedAt = Date.now();
             this.shownSearch = search;
             this.renderVehicleMarkers();
@@ -740,12 +739,23 @@ function riderHome() {
                 to: data.to || data.count
             };
 
-            // Cache today's first page to eliminate any reload delay. The page always opens on today.
-            if (page === 1 && this.selectedDate === this.todayDate && !this.searchFrom && !this.searchTo && !this.searchTime && !this.sameDirectionOnly) {
-                try {
-                    localStorage.setItem('meshwar_active_vehicles_cache', JSON.stringify({ ...data, saved_at: this.savedAt }));
-                } catch (e) {}
-            }
+            this.saveForNextTime();
+        },
+
+        // Today's first page, because the page always opens on it: at once, and also without internet
+        saveForNextTime() {
+            const isFirstPage = this.pagination.current_page === 1 && this.selectedDate === this.todayDate;
+            if (!isFirstPage || this.searchFrom || this.searchTo || this.searchTime || this.sameDirectionOnly) return;
+
+            try {
+                localStorage.setItem('meshwar_active_vehicles_cache', JSON.stringify({
+                    ...this.pagination,
+                    vehicles: this.vehicles,
+                    demo_vehicles: this.demoCars,
+                    version: this.listVersion,
+                    saved_at: this.savedAt
+                }));
+            } catch (e) {}
         },
 
         changePage(newPage) {
@@ -759,11 +769,11 @@ function riderHome() {
         },
 
         renderVehicleMarkers() {
-            if (!this.map) return;
+            if (!map) return;
 
             // Clear existing markers
-            this.markers.forEach(m => m.remove());
-            this.markers = [];
+            markers.forEach(m => m.remove());
+            markers = [];
 
             // Draw pins for all active vehicles using the lightweight mapPins endpoint
             this.mapPins.forEach(pin => {
@@ -775,7 +785,7 @@ function riderHome() {
 
                 // Drivers type these names, so each line is added as text and never as HTML
                 const popup = document.createElement('div');
-                popup.style.cssText = "direction: rtl; text-align: right; font-family: 'Cairo', sans-serif; padding: 4px;";
+                popup.style.cssText = "direction: rtl; text-align: right; padding: 4px;";
                 [
                     ['font-size: 13px; font-weight: bold;', `${pin.vehicle_type_arabic} - ${pin.free_seats} مقاعد`],
                     ['font-size: 11px; color: #475569;', pin.route_name],
@@ -788,16 +798,16 @@ function riderHome() {
                     popup.appendChild(line);
                 });
 
-                const marker = new maplibregl.Marker({ element: el })
+                const marker = new mapTools.Marker({ element: el })
                     .setLngLat([pin.lng, pin.lat])
-                    .setPopup(new maplibregl.Popup({ offset: 15 }).setDOMContent(popup))
-                    .addTo(this.map);
+                    .setPopup(new mapTools.Popup({ offset: 15 }).setDOMContent(popup))
+                    .addTo(map);
 
                 el.addEventListener('click', () => {
                     this.selectedVehicleId = pin.vehicle_id;
                 });
 
-                this.markers.push(marker);
+                markers.push(marker);
             });
 
             // A demo car stands at its first stop, and only on a map without real cars
@@ -807,24 +817,24 @@ function riderHome() {
                 el.innerText = car.label;
 
                 const popup = document.createElement('div');
-                popup.style.cssText = "direction: rtl; text-align: right; font-family: 'Cairo', sans-serif; padding: 4px; font-size: 13px; color: #334155;";
+                popup.style.cssText = "direction: rtl; text-align: right; padding: 4px; font-size: 13px; color: #334155;";
                 [`${car.vehicle_type_arabic} للتجربة فقط`, car.route_name, 'لا توجد سيارة هنا، ولن تأتي.'].forEach(text => {
                     const line = document.createElement('div');
                     line.textContent = text;
                     popup.appendChild(line);
                 });
 
-                this.markers.push(new maplibregl.Marker({ element: el })
+                markers.push(new mapTools.Marker({ element: el })
                     .setLngLat([car.stops[0].lng, car.stops[0].lat])
-                    .setPopup(new maplibregl.Popup({ offset: 22 }).setDOMContent(popup))
-                    .addTo(this.map));
+                    .setPopup(new mapTools.Popup({ offset: 22 }).setDOMContent(popup))
+                    .addTo(map));
             });
         },
 
         zoomToVehicle(vehicle) {
             this.selectedVehicleId = vehicle.vehicle_id;
-            if (this.map && vehicle.is_trip_active) {
-                this.map.flyTo({
+            if (map && vehicle.is_trip_active) {
+                map.flyTo({
                     center: [vehicle.last_longitude, vehicle.last_latitude],
                     zoom: 13,
                     essential: true

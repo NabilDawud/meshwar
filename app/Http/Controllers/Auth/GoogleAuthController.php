@@ -17,11 +17,12 @@ use Throwable;
 class GoogleAuthController extends Controller
 {
     /**
-     * Redirect user to Google OAuth consent screen.
+     * Send the visitor to Google, which always asks which account to use. Without that, a phone that
+     * holds one Google account signs in with it at once, and nobody can choose another.
      */
     public function redirect(): RedirectResponse
     {
-        return Socialite::driver('google')->redirect();
+        return Socialite::driver('google')->with(['prompt' => 'select_account'])->redirect();
     }
 
     /**

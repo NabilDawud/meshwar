@@ -48,3 +48,11 @@ export function ageText(time, now) {
 
     return relativeTime.format(-Math.floor(minutes / 1440), 'day');
 }
+
+/**
+ * How old the position of a vehicle is. The server's words are only right while they are new, so for an older list the
+ * phone counts again. `now` is null while the list is new.
+ */
+export function positionAge({ last_position_at, position_age_arabic }, now) {
+    return now === null ? position_age_arabic : ageText(Date.parse(last_position_at), now);
+}

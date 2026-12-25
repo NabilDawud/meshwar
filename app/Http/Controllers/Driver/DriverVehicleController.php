@@ -4,21 +4,15 @@ namespace App\Http\Controllers\Driver;
 
 use App\Http\Controllers\Controller;
 use App\Models\Vehicle;
+use App\Models\VehiclePhoto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DriverVehicleController extends Controller
 {
-    /**
-     * The vehicle page shrinks a photo to 1200 pixels, which is usually under 400 KB.
-     */
-    private const int MAX_PHOTO_BYTES = 1024 * 1024;
-
-    private const int MAX_PHOTO_PIXELS = 2000;
-
     /**
      * Get the authenticated driver's vehicle.
      */
@@ -66,61 +60,44 @@ class DriverVehicleController extends Controller
             'photos.max' => 'الحد الأقصى للصور هو 4 صور.',
         ]);
 
-        $photos = [];
+        $mayStay = [...Vehicle::SAMPLE_PHOTOS, ...$user->vehicle?->photoFiles()->get(['hash'])->map->address() ?? []];
+        $addresses = [];
+        $newPhotos = [];
         foreach (array_values($validated['photos'] ?? []) as $index => $photo) {
-            $photos[] = $this->realPhoto($photo) ?? throw ValidationException::withMessages([
-                'photos' => 'الصورة رقم '.($index + 1).' غير مقبولة. احذفها واختر صورة JPEG أو PNG أو WebP لا تزيد عن 1 ميجابايت.',
-            ]);
+            if (! in_array($photo, $mayStay, true)) {
+                $newPhotos[] = $newPhoto = VehiclePhoto::fromForm($photo) ?? throw ValidationException::withMessages([
+                    'photos' => 'الصورة رقم '.($index + 1).' غير مقبولة. احذفها واختر صورة JPEG أو PNG أو WebP لا تزيد عن 1 ميجابايت.',
+                ]);
+                $photo = $newPhoto->address();
+            }
+
+            $addresses[] = $photo;
         }
 
-        $vehicle = Vehicle::updateOrCreate(
-            ['driver_id' => $user->id],
-            [
-                'type' => $validated['type'],
-                'seat_count' => $validated['seat_count'],
-                'license_plate' => $validated['license_plate'] ?? null,
-                'status' => $validated['status'] ?? 'active',
-                'photos' => $photos,
-            ]
-        );
+        $vehicle = DB::transaction(function () use ($user, $validated, $addresses, $newPhotos): Vehicle {
+            $vehicle = Vehicle::updateOrCreate(
+                ['driver_id' => $user->id],
+                [
+                    'type' => $validated['type'],
+                    'seat_count' => $validated['seat_count'],
+                    'license_plate' => $validated['license_plate'] ?? null,
+                    'status' => $validated['status'] ?? 'active',
+                    'photos' => $addresses,
+                ]
+            );
+
+            foreach ($newPhotos as $photo) {
+                $vehicle->photoFiles()->firstOrCreate(['hash' => $photo->hash], $photo->only('type', 'content'));
+            }
+            $vehicle->photoFiles()->whereNotIn('hash', array_map(basename(...), $addresses))->delete();
+
+            return $vehicle;
+        });
 
         return response()->json([
             'ok' => true,
             'message' => 'تم حفظ بيانات المركبة بنجاح',
             'vehicle' => $vehicle,
         ]);
-    }
-
-    /**
-     * Return the photo as it can be saved and shown to riders, or null when it isn't a real photo.
-     * Its type is read from the picture itself and the text is rebuilt here, so nothing else can come with it.
-     */
-    private function realPhoto(mixed $photo): ?string
-    {
-        if (in_array($photo, Vehicle::SAMPLE_PHOTOS, true)) {
-            return $photo;
-        }
-
-        if (! is_string($photo) || ! str_starts_with($photo, 'data:image/')) {
-            return null;
-        }
-
-        $picture = base64_decode(Str::after($photo, ';base64,'), true);
-
-        if ($picture === false || strlen($picture) > self::MAX_PHOTO_BYTES) {
-            return null;
-        }
-
-        $details = @getimagesizefromstring($picture);
-
-        if (
-            $details === false
-            || ! in_array($details['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)
-            || max($details[0], $details[1]) > self::MAX_PHOTO_PIXELS
-        ) {
-            return null;
-        }
-
-        return "data:{$details['mime']};base64,".base64_encode($picture);
     }
 }

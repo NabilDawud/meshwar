@@ -14,11 +14,13 @@
             <p class="font-bold" x-text="car.route_name"></p>
             <p class="text-xs" x-text="'المحطات: ' + car.stops.map(stop => stop.name).join('، ')"></p>
 
-            @guest
+            @if($isSavedCopy)
+                <p class="font-bold">التجربة بعد عودة الإنترنت</p>
+            @elseif(Auth::guest())
                 <a href="{{ route('login') }}" class="min-h-[44px] px-4 flex items-center justify-center rounded-xl border-2 border-slate-500 dark:border-slate-400 font-bold">سجّل الدخول لتجربة الحجز</a>
             @elseif(Auth::user()->role === 'rider')
                 <button type="button" @click="open(car)" class="min-h-[44px] px-4 rounded-xl border-2 border-slate-500 dark:border-slate-400 font-bold active:scale-[0.98] transition">جرّب الحجز</button>
-            @endguest
+            @endif
         </article>
     </template>
 

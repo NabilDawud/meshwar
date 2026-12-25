@@ -125,21 +125,13 @@
     <meta name="theme-color" content="#0d9488">
     <link rel="manifest" href="/manifest.json">
 
-    <!-- Fonts: Cairo for Arabic UI -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    <!-- Tailwind & App Styles -->
+    <!-- Styles, scripts and the Cairo font. All of them come from Mishwar itself. -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <!-- Alpine.js Cloak Pre-render Shield -->
     <style>
         [x-cloak] { display: none !important; }
     </style>
-
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 
     @stack('styles')
 </head>
@@ -261,7 +253,7 @@
                         <button type="submit" class="text-xs text-rose-600 dark:text-rose-400 font-medium px-2 py-1 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">خروج</button>
                     </form>
                 </div>
-            @else
+            @elseif(! $isSavedCopy)
                 <a href="{{ route('login') }}" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-teal-600 text-white hover:bg-teal-700 transition">
                     تسجيل الدخول
                 </a>
@@ -271,6 +263,7 @@
 
     <!-- Main Content Area -->
     <main class="flex-1 flex flex-col w-full max-w-lg mx-auto">
+        @includeWhen($isSavedCopy, 'layouts.saved-copy-note')
         @include('layouts.waiting-panel')
         {{ $slot ?? '' }}
         @yield('content')
@@ -278,12 +271,12 @@
 
     <!-- Bottom Navigation Bar (Fixed for Mobile) -->
     <nav class="sticky bottom-0 z-40 bg-white/95 dark:bg-slate-800/95 backdrop-blur border-t border-slate-200 dark:border-slate-700 px-4 h-16 flex items-center justify-around">
-        <a href="{{ route('home') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('home') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
+        <a href="{{ route('home') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->is('/', 'offline/home') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
             <span class="text-lg">🗺️</span>
             <span>الرئيسية</span>
         </a>
 
-        <a href="{{ route('rides.plan') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('rides.plan') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
+        <a href="{{ route('rides.plan') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->is('plan', 'offline/plan') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
             <span class="text-lg">🧭</span>
             <span>المخطط</span>
         </a>
@@ -320,6 +313,11 @@
                     <span>رحلاتي</span>
                 </a>
             @endif
+        @elseif($isSavedCopy)
+            <a href="{{ route('rider.bookings') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->is('offline/bookings') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
+                <span class="text-lg">🎟️</span>
+                <span>حجوزاتي</span>
+            </a>
         @else
             <a href="{{ route('login') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('login') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
                 <span class="text-lg">👤</span>
@@ -328,11 +326,11 @@
         @endauth
     </nav>
 
-    <!-- PWA Service Worker Registration for Offline Tiles -->
+    <!-- Offline pages. The version makes every phone save them again after a deployment. -->
     <script>
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('/sw.js').catch(err => {
+                navigator.serviceWorker.register('/sw.js?v={{ config('app.commit') }}').catch(err => {
                     console.warn('Service worker registration note:', err);
                 });
             });

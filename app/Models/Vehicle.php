@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Vehicle extends Model
 {
@@ -62,6 +63,14 @@ class Vehicle extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'driver_id');
+    }
+
+    /**
+     * The driver's own pictures. `photos` holds the address of each, in the order the driver chose.
+     */
+    public function photoFiles(): HasMany
+    {
+        return $this->hasMany(VehiclePhoto::class);
     }
 
     /**
