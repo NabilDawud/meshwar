@@ -21,7 +21,7 @@ class ActiveVehicleController extends Controller
     {
         $pins = Vehicle::query()
             ->select(['id', 'driver_id', 'type', 'seat_count', 'status'])
-            ->where('status', 'active')
+            ->openToRiders()
             ->with(['driver.driverRoute.confirmedBookings'])
             ->orderBy('id', 'desc')
             ->get()
@@ -85,7 +85,7 @@ class ActiveVehicleController extends Controller
 
         // Load active vehicles
         $vehiclesQuery = Vehicle::query()
-            ->where('status', 'active');
+            ->openToRiders();
 
         if ($isToday) {
             $vehiclesQuery->whereHas('driver.driverRoutes', function ($q) {

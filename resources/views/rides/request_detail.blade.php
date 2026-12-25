@@ -182,9 +182,8 @@
                 </template>
 
                 <template x-if="offer.status === 'rejected'">
-                    <div class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-medium text-center">
-                        تم اختيار عرض سائق آخر لهذا الطلب
-                    </div>
+                    <div class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-medium text-center"
+                        x-text="requestData.accepted_offer_id ? 'تم اختيار عرض سائق آخر لهذا الطلب' : 'هذا العرض لم يعد متاحاً'"></div>
                 </template>
 
                 <!-- Action Buttons: Call, Chat & Accept -->

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\StopStatus;
 use App\Services\GazetteerService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -19,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(GazetteerService::class, fn (): GazetteerService => new GazetteerService(
             File::json(base_path('data/gaza-gazetteer.json')),
+            StopStatus::all(),
         ));
     }
 

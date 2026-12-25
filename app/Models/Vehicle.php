@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -42,6 +43,17 @@ class Vehicle extends Model
             'seat_count' => 'integer',
             'photos' => 'array',
         ];
+    }
+
+    /**
+     * Cars riders can see: in use, and with a driver whose account is not suspended.
+     *
+     * @param  Builder<Vehicle>  $query
+     */
+    public function scopeOpenToRiders(Builder $query): void
+    {
+        $query->where('status', 'active')
+            ->whereHas('driver', fn (Builder $driver) => $driver->whereNull('suspended_at'));
     }
 
     /**

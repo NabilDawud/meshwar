@@ -91,7 +91,7 @@
                     <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 flex flex-col gap-1 text-xs">
                         <div class="font-bold flex items-center gap-1.5">
                             <span>⚠️</span>
-                            <span>إشعار إلغاء من السائق:</span>
+                            <span>سبب إلغاء الحجز:</span>
                         </div>
                         <p x-text="b.cancellation_reason || 'تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة'"></p>
                     </div>

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,11 @@ class Booking extends Model
      * How many upcoming bookings one rider can hold: two trips a day for a five-day week.
      */
     public const int MAX_UPCOMING_PER_RIDER = 10;
+
+    /**
+     * The reason a rider reads when the driver's account was suspended.
+     */
+    public const string DRIVER_GONE = 'السائق لم يعد متاحاً على مشوار. احجز مع سائق آخر.';
 
     /**
      * @var list<string>
@@ -40,6 +46,17 @@ class Booking extends Model
         'travel_date' => 'date',
         'fare_ils' => 'decimal:2',
     ];
+
+    /**
+     * Confirmed trips that are still ahead. Older bookings were saved without a day and count as today.
+     *
+     * @param  Builder<Booking>  $query
+     */
+    public function scopeUpcoming(Builder $query): void
+    {
+        $query->where('status', 'confirmed')
+            ->where(fn (Builder $day) => $day->whereDate('travel_date', '>=', today())->orWhereNull('travel_date'));
+    }
 
     /**
      * The rider who made the reservation.
@@ -81,7 +98,7 @@ class Booking extends Model
         return match ($this->status) {
             'confirmed' => 'مؤكد (بانتظار الصعود)',
             'boarded' => 'تم الصعود للمركبة',
-            'cancelled_by_driver' => 'ملغي من السائق لعدم الجاهزية',
+            'cancelled_by_driver' => $this->cancellation_reason === self::DRIVER_GONE ? 'ملغي' : 'ملغي من السائق لعدم الجاهزية',
             'cancelled_by_rider' => 'ملغي من الراكب',
             'completed' => 'مكتمل (تم الوصول)',
             default => 'غير محدد',

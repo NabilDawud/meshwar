@@ -2,14 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\StopStatus;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 /**
- * The stops the app knows, from data/gaza-gazetteer.json.
+ * The stops the app knows, from data/gaza-gazetteer.json, with the changes the admin made on top.
  *
  * A stop with the status "closed" lies inside the Yellow Line, a military danger area on OpenStreetMap
- * (way 1313327399). A stop with the status "warning" lies less than one kilometre from it. To close a stop,
- * change its status in that file and write the day of the check next to it.
+ * (way 1313327399). A stop with the status "warning" lies less than one kilometre from it. Stops are closed and
+ * opened on the admin page. The file only changes after a new check of the map, with the day of that check.
  */
 class GazetteerService
 {
@@ -21,14 +23,46 @@ class GazetteerService
     private array $known = [];
 
     /**
-     * @param  list<array<string, mixed>>  $stops
+     * @var list<array<string, mixed>>
      */
-    public function __construct(private readonly array $stops)
+    private array $stops = [];
+
+    /**
+     * Stops that the map itself puts inside the danger area, by their id.
+     *
+     * @var array<string, true>
+     */
+    private array $insideDanger = [];
+
+    /**
+     * @param  list<array<string, mixed>>  $stops
+     * @param  iterable<StopStatus>  $changes  what the admin changed
+     */
+    public function __construct(array $stops, iterable $changes = [])
     {
+        $changes = collect($changes)->keyBy('stop_id');
+
         foreach ($stops as $stop) {
+            if (($stop['status'] ?? null) === 'closed') {
+                $this->insideDanger[$stop['id']] = true;
+            }
+
+            $stop = $this->withChange($stop, $changes->get($stop['id']));
+
+            $this->stops[] = $stop;
             $this->known[$stop['id']] = $stop;
             $this->known[$stop['name_ar']] = $stop;
         }
+    }
+
+    /**
+     * Every stop, closed ones too.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function all(): Collection
+    {
+        return collect($this->stops);
     }
 
     /**
@@ -83,7 +117,9 @@ class GazetteerService
             $stop = $this->find(null, $name);
 
             if (($stop['status'] ?? null) === 'closed') {
-                return "أوقفنا محطة «{$stop['name_ar']}» لأن الخريطة تضعها داخل منطقة عسكرية خطرة.";
+                return $this->isInsideDanger($stop['id'])
+                    ? "أوقفنا محطة «{$stop['name_ar']}» لأن الخريطة تضعها داخل منطقة عسكرية خطرة."
+                    : "محطة «{$stop['name_ar']}» مغلقة الآن. آخر فحص: {$stop['status_checked_on']}.";
             }
         }
 
@@ -91,11 +127,20 @@ class GazetteerService
     }
 
     /**
-     * The newest check in the list, or null when no stop is marked. Phones drop what they saved before that day.
+     * Whether the map puts this stop inside the military danger area, even if the admin opened it.
+     */
+    public function isInsideDanger(string $id): bool
+    {
+        return isset($this->insideDanger[$id]);
+    }
+
+    /**
+     * When the list last changed, or null when no stop is marked. Phones drop what they saved before that. A change
+     * by the admin counts to the second, so that a second change on the same day reaches phones too.
      */
     public function lastCheckedOn(): ?string
     {
-        return collect($this->stops)->max('status_checked_on');
+        return $this->all()->max(fn (array $stop): ?string => $stop['status_changed_at'] ?? $stop['status_checked_on'] ?? null);
     }
 
     /**
@@ -104,5 +149,25 @@ class GazetteerService
     public function warningsCheckedOn(): ?string
     {
         return $this->stops()->where('status', 'warning')->min('status_checked_on');
+    }
+
+    /**
+     * Put the admin's change on a stop, unless the map was checked after it.
+     *
+     * @param  array<string, mixed>  $stop
+     * @return array<string, mixed>
+     */
+    private function withChange(array $stop, ?StopStatus $change): array
+    {
+        if ($change === null || $change->checked_on->toDateString() < ($stop['status_checked_on'] ?? '')) {
+            return $stop;
+        }
+
+        return [
+            ...Arr::except($stop, 'status'),
+            ...($change->status === 'open' ? [] : ['status' => $change->status]),
+            'status_checked_on' => $change->checked_on->toDateString(),
+            'status_changed_at' => $change->updated_at->toDateTimeString(),
+        ];
     }
 }

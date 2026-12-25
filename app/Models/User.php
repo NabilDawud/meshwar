@@ -13,11 +13,16 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'phone', 'role', 'google_id', 'avatar', 'password'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes', 'is_admin', 'suspended_at'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    /**
+     * What a suspended person reads instead of the app.
+     */
+    public const string SUSPENDED = 'أوقفنا هذا الحساب على مشوار، ولا يمكن استخدامه الآن.';
 
     /**
      * Get the single vehicle registered by this driver.
@@ -103,6 +108,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_admin' => 'boolean',
+            'suspended_at' => 'datetime',
         ];
     }
 }

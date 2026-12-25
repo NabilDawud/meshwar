@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\LogController;
+use App\Http\Controllers\Admin\StopController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\RoleChoiceController;
 use App\Http\Controllers\BookingController;
@@ -17,6 +20,7 @@ use App\Http\Controllers\SpecialOfferController;
 use App\Http\Controllers\SpecialRequestController;
 use App\Http\Controllers\TripHistoryController;
 use App\Http\Controllers\TripRatingController;
+use App\Http\Middleware\RequireAdmin;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -249,6 +253,21 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
     Route::post('/api/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('api.notifications.read');
     Route::post('/api/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('api.notifications.read_all');
     Route::post('/api/requests/{id}/complete', [SpecialRequestController::class, 'complete'])->name('api.requests.complete');
+});
+
+// Admin page: a 404 for everyone else, on every address and method under /admin
+Route::prefix('admin')->name('admin.')->middleware([RequireAdmin::class, 'throttle:actions'])->group(function () {
+    Route::get('/', [StopController::class, 'index'])->name('stops');
+    Route::get('/stops/{stop}/{status}', [StopController::class, 'confirm'])->whereIn('status', ['open', 'warning', 'closed'])->name('stops.confirm');
+    Route::post('/stops/{stop}/{status}', [StopController::class, 'update'])->whereIn('status', ['open', 'warning', 'closed'])->name('stops.update');
+
+    Route::get('/accounts', [AccountController::class, 'index'])->name('accounts');
+    Route::get('/accounts/{account}/{change}', [AccountController::class, 'confirm'])->whereIn('change', ['suspend', 'restore'])->name('accounts.confirm');
+    Route::post('/accounts/{account}/{change}', [AccountController::class, 'update'])->whereIn('change', ['suspend', 'restore'])->name('accounts.update');
+
+    Route::get('/log', LogController::class)->name('log');
+
+    Route::any('/{any?}', fn () => abort(404))->where('any', '.*')->name('missing');
 });
 
 // Verified OpenStreetMap Gaza Gazetteer
