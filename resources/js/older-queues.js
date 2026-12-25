@@ -5,6 +5,7 @@ const NEVER_USED_AGAIN = [
     'meshwar_driver_history_cache',
     'meshwar_driver_status',
     'meshwar_rider_history_cache',
+    'mishwar_cached_bookings',
 ];
 
 /**

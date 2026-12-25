@@ -1,6 +1,7 @@
+import Alpine from 'alpinejs';
 import { moveOlderQueues } from './older-queues.js';
 import { Outbox } from './outbox.js';
-import { ageText, SavedCopies } from './saved-copy.js';
+import { ageText, positionAge, SavedCopies } from './saved-copy.js';
 import { ask } from './server.js';
 import { waitingPanel } from './waiting-panel.js';
 
@@ -36,7 +37,11 @@ const storage = {
 window.outbox = new Outbox(storage, (url, body) => window.server.post(url, body));
 window.savedCopies = new SavedCopies(storage);
 window.ageText = ageText;
+window.positionAge = positionAge;
 window.waitingPanel = waitingPanel;
+
+// The map script is larger than the rest of the app together, so only the pages with a map ask for it
+window.loadGazaMap = () => import('./gaza-map.js');
 
 try {
     moveOlderQueues(localStorage, window.outbox);
@@ -61,6 +66,9 @@ window.repeatEvery = (milliseconds, task) => {
         }
     }, milliseconds);
 };
+
+window.Alpine = Alpine;
+Alpine.start();
 
 // Not before the page is ready, or it would miss that something was sent and still show it as waiting
 document.addEventListener('DOMContentLoaded', () => {

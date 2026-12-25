@@ -476,7 +476,6 @@ class SpecialRequestController extends Controller
                     'type_arabic' => $vehicle->type_arabic,
                     'seat_count' => $vehicle->seat_count,
                     'license_plate' => $vehicle->license_plate,
-                    'photos' => $vehicle->photos ?? [],
                     'photo' => $vehicle->photos[0] ?? '/images/sample-ajala.svg',
                 ] : null,
             ];

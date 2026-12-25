@@ -165,7 +165,7 @@
                         <span class="text-2xl">🚗</span>
                         <div>
                             <span class="text-xs font-bold text-slate-800 dark:text-slate-100 block" x-text="b.driver ? b.driver.name : 'السائق'"></span>
-                            <span class="text-[11px] text-slate-400" x-text="b.route && b.route.last_landmark ? 'أقرب محطة: ' + b.route.last_landmark + '، ' + b.route.position_age_arabic : ''"></span>
+                            <span class="text-[11px] text-slate-400" x-text="b.route && b.route.last_landmark ? 'أقرب محطة: ' + b.route.last_landmark + '، ' + positionAge(b.route, countAgesAt) : ''"></span>
                         </div>
                     </div>
 
@@ -236,20 +236,21 @@
 <script>
 function riderBookingsState(config) {
     const serverBookings = (config && config.initialBookings) || [];
-    let cachedBookings = [];
-    try {
-        const raw = localStorage.getItem('mishwar_cached_bookings');
-        if (raw) cachedBookings = JSON.parse(raw);
-    } catch (e) {}
-
-    const startingBookings = serverBookings.length > 0 ? serverBookings : cachedBookings;
+@if($isSavedCopy)
+    // Shown without asking who opens the page, so never longer than the person would still be signed in
+    const isSignedIn = (savedCopies.find('bookings')?.at ?? 0) > Date.now() - {{ config('session.lifetime') }} * 60000;
+    if (!isSignedIn) savedCopies.drop('bookings');
+@endif
+    const saved = savedCopies.find('bookings');
+    const startingBookings = serverBookings.length > 0 ? serverBookings : saved?.value ?? [];
 
     return {
         bookings: startingBookings,
-        todayDate: '{{ today()->toDateString() }}',
+        todayDate: @js($isSavedCopy ? null : today()->toDateString()) ?? new Date().toISOString().slice(0, 10),
         loading: startingBookings.length === 0,
         loadProblem: null,
-        savedAt: null,
+        countAgesAt: serverBookings.length > 0 ? null : Date.now(),
+        savedAt: serverBookings.length > 0 ? Date.now() : saved?.at ?? null,
         syncNotification: null,
         locationInterval: null,
         locationProblem: false,
@@ -275,13 +276,12 @@ function riderBookingsState(config) {
             const { ok, data, problem } = await server.get('{{ route('api.rider.bookings') }}');
             this.loading = false;
             this.loadProblem = problem;
+            this.countAgesAt = ok ? null : Date.now();
             if (!ok) return;
 
             this.bookings = data.bookings;
             this.savedAt = Date.now();
-            try {
-                localStorage.setItem('mishwar_cached_bookings', JSON.stringify(data.bookings));
-            } catch (e) {}
+            savedCopies.keep('bookings', data.bookings);
             this.manageLocationSharingLoop();
         },
 

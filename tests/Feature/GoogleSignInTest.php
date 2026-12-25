@@ -17,6 +17,16 @@ class GoogleSignInTest extends TestCase
     use CreatesTransitData;
     use RefreshDatabase;
 
+    public function test_google_always_asks_which_account_to_use(): void
+    {
+        config(['services.google.client_id' => 'client', 'services.google.client_secret' => 'secret', 'services.google.redirect' => '/auth/google/callback']);
+
+        $response = $this->get('/auth/google');
+
+        $response->assertRedirectContains('https://accounts.google.com/')
+            ->assertRedirectContains('prompt=select_account');
+    }
+
     #[TestWith(['/register'])]
     #[TestWith(['/forgot-password'])]
     #[TestWith(['/reset-password'])]

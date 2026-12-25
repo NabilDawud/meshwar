@@ -37,11 +37,11 @@ class SharedPhoneTest extends TestCase
         $response->assertOk()->assertSee("account: ''", escape: false);
     }
 
-    public function test_home_page_saved_for_offline_use_is_fetched_without_signing_in(): void
+    public function test_pages_saved_for_offline_use_are_fetched_without_signing_in(): void
     {
         $worker = (string) file_get_contents(public_path('sw.js'));
 
-        $this->assertStringContainsString("new Request('/', { credentials: 'omit' })", $worker);
+        $this->assertStringContainsString("new Request(address, { credentials: 'omit' })", $worker);
         $this->assertDoesNotMatchRegularExpression("#^\s*'/',#m", $worker);
     }
 

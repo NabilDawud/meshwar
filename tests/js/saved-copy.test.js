@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ageText, SavedCopies } from '../../resources/js/saved-copy.js';
+import { ageText, positionAge, SavedCopies } from '../../resources/js/saved-copy.js';
 
 function fakeStorage() {
     const stored = new Map();
@@ -52,3 +52,10 @@ for (const [minutes, text] of [[0, 'الآن'], [5, 'قبل 5 دقائق'], [59,
         assert.equal(ageText(now - minutes * 60000, now), text);
     });
 }
+
+test('the age of a position comes from the server while the list is new, and from the phone after that', () => {
+    const vehicle = { last_position_at: '2027-01-02T09:00:00.000000Z', position_age_arabic: 'منذ 3 دقائق' };
+
+    assert.equal(positionAge(vehicle, null), 'منذ 3 دقائق');
+    assert.equal(positionAge(vehicle, Date.UTC(2027, 0, 2, 9, 20)), 'قبل 20 دقيقة');
+});

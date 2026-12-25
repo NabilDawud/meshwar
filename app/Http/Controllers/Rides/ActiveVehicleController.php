@@ -13,10 +13,31 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 
 class ActiveVehicleController extends Controller
 {
+    /**
+     * What changes while people look at the list. The rest of a vehicle only changes when its driver edits it.
+     */
+    private const array LIVE_FIELDS = [
+        'free_seats',
+        'status',
+        'status_arabic',
+        'is_trip_active',
+        'active_direction',
+        'active_direction_arabic',
+        'direction_match',
+        'direction_match_arabic',
+        'last_latitude',
+        'last_longitude',
+        'last_landmark',
+        'last_position_at',
+        'position_age_minutes',
+        'position_age_arabic',
+    ];
+
     /**
      * Ultra-lightweight endpoint for MapLibre map pins.
      * Returns only essential coordinates, type, and age for every vehicle on a live trip (< 5 KB gzipped).
@@ -296,7 +317,7 @@ class ActiveVehicleController extends Controller
                 ['path' => $request->url(), 'query' => $request->query()]
             );
 
-            return response()->json([
+            return $this->answer($request, [
                 'ok' => true,
                 'count' => $paginated->count(),
                 'current_page' => $paginated->currentPage(),
@@ -312,18 +333,34 @@ class ActiveVehicleController extends Controller
 
         $allVehicles = $filtered->map(fn (Vehicle $v) => $this->formatVehicle($v));
 
-        $payload = [
+        return $this->answer($request, [
             'ok' => true,
             'count' => $allVehicles->count(),
             'vehicles' => $allVehicles,
             'demo_vehicles' => $demoVehicles,
-        ];
+        ]);
+    }
 
-        $jsonString = json_encode($payload);
-        $payloadSizeBytes = strlen($jsonString);
+    /**
+     * The whole list, or only its live fields for a phone that already has the rest. `version` changes with everything
+     * that isn't live, so that phone knows when it has to ask for the whole list again.
+     *
+     * @param  array<string, mixed>  $list
+     */
+    private function answer(Request $request, array $list): JsonResponse
+    {
+        $vehicles = collect($list['vehicles']);
+        $unchanging = [...$list, 'vehicles' => $vehicles->map(fn (array $vehicle): array => Arr::except($vehicle, self::LIVE_FIELDS))];
+        $version = hash('xxh32', (string) json_encode($unchanging));
 
-        return response()->json($payload)
-            ->header('X-Payload-Bytes', (string) $payloadSizeBytes);
+        $payload = $request->boolean('live_only')
+            ? ['ok' => true, 'version' => $version, 'vehicles' => $vehicles->map(fn (array $vehicle): array => Arr::only($vehicle, ['vehicle_id', ...self::LIVE_FIELDS]))]
+            : [...$list, 'version' => $version];
+
+        // Arabic as plain text takes a third of the space of its codes
+        $response = response()->json($payload, options: JSON_UNESCAPED_UNICODE);
+
+        return $response->header('X-Payload-Bytes', (string) strlen((string) $response->getContent()));
     }
 
     /**
@@ -363,7 +400,6 @@ class ActiveVehicleController extends Controller
                 'end_time' => '16:00',
             ],
             'photo' => $vehicle->photos[0] ?? '/images/sample-ajala.svg',
-            'photos' => $vehicle->photos ?? [],
             'license_plate' => $vehicle->license_plate,
             'route_name' => $route->name,
             'start_point' => $route->start_point,

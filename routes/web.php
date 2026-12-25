@@ -15,6 +15,7 @@ use App\Http\Controllers\Driver\DriverVehicleController;
 use App\Http\Controllers\GazetteerController;
 use App\Http\Controllers\LocationShareController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OfflinePageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Rides\ActiveVehicleController;
 use App\Http\Controllers\Rides\TripPlannerController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\SpecialOfferController;
 use App\Http\Controllers\SpecialRequestController;
 use App\Http\Controllers\TripHistoryController;
 use App\Http\Controllers\TripRatingController;
+use App\Http\Controllers\VehiclePhotoController;
 use App\Http\Middleware\RequireAdmin;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -42,6 +44,12 @@ Route::get('/', function () {
 Route::get('/rides', function () {
     return view('rider.home');
 })->name('rider.home');
+
+// The pages a phone saves and opens while it has no connection
+Route::get('/offline/{page}', OfflinePageController::class)->withoutMiddleware('web')->name('offline.page');
+
+// Photos of vehicles, which every rider can see. They need no session, and phones keep them.
+Route::get('/photos/{hash}', VehiclePhotoController::class)->where('hash', '[0-9a-f]{64}')->withoutMiddleware('web')->name('photos.show');
 
 // Sign-in is through Google only: there are no password, registration or passkey pages
 Route::view('/login', 'auth.login')->middleware('guest')->name('login');
@@ -297,7 +305,7 @@ Route::get('/api/routes/graph', [TripPlannerController::class, 'graph'])->name('
 Route::get('/api/health', function () {
     return response()->json([
         'ok' => true,
-        'commit' => env('GIT_REV', 'm1-dev'),
+        'commit' => config('app.commit'),
     ]);
 })->name('api.health');
 
