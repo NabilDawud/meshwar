@@ -1,12 +1,14 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountController;
+use App\Http\Controllers\Admin\DemoController;
 use App\Http\Controllers\Admin\LogController;
 use App\Http\Controllers\Admin\StopController;
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\RoleChoiceController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\DemoBookingController;
 use App\Http\Controllers\Driver\DriverRouteController;
 use App\Http\Controllers\Driver\DriverScheduleController;
 use App\Http\Controllers\Driver\DriverVehicleController;
@@ -164,6 +166,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
     })->name('rider.bookings');
     Route::get('/api/rider/bookings', [BookingController::class, 'riderBookings'])->name('api.rider.bookings');
     Route::post('/api/bookings', [BookingController::class, 'store'])->name('api.bookings.store');
+    Route::post('/api/demo-bookings', [DemoBookingController::class, 'store'])->name('api.demo_bookings.store');
 
     // Live Location Sharing APIs
     Route::post('/api/location-shares/request', [LocationShareController::class, 'requestShare'])->name('api.location.request');
@@ -264,6 +267,10 @@ Route::prefix('admin')->name('admin.')->middleware([RequireAdmin::class, 'thrott
     Route::get('/accounts', [AccountController::class, 'index'])->name('accounts');
     Route::get('/accounts/{account}/{change}', [AccountController::class, 'confirm'])->whereIn('change', ['suspend', 'restore'])->name('accounts.confirm');
     Route::post('/accounts/{account}/{change}', [AccountController::class, 'update'])->whereIn('change', ['suspend', 'restore'])->name('accounts.update');
+
+    Route::get('/demo', [DemoController::class, 'index'])->name('demo');
+    Route::get('/demo/{state}', [DemoController::class, 'confirm'])->whereIn('state', ['on', 'off'])->name('demo.confirm');
+    Route::post('/demo/{state}', [DemoController::class, 'update'])->whereIn('state', ['on', 'off'])->name('demo.update');
 
     Route::get('/log', LogController::class)->name('log');
 

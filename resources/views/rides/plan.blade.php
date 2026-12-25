@@ -169,6 +169,24 @@
             <span class="font-bold text-rose-800 dark:text-rose-300">لا يوجد مسار متاح حالياً</span>
             <p class="text-rose-600 dark:text-rose-400 text-[11px] leading-relaxed max-w-xs" x-text="planResult?.message"></p>
         </div>
+
+        <!-- Demo cars, apart from the answer above -->
+        <section x-show="planResult?.demo_trips?.length > 0" aria-labelledby="demo-trips-title" class="mt-4 flex flex-col gap-3 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+            <div class="p-4 rounded-2xl bg-slate-600 text-white flex flex-col gap-1">
+                <h2 id="demo-trips-title" class="font-black">سيارات تجريبية على هذا الخط</h2>
+                <p>هذه السيارات للتجربة فقط. ليس لها سائق، ولن تأتي أي سيارة منها.</p>
+            </div>
+            <template x-for="trip in planResult?.demo_trips ?? []" :key="trip.id">
+                <article class="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-400 dark:border-slate-500 flex flex-col gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full bg-slate-600 text-white text-xs font-bold" x-text="trip.label"></span>
+                        <span class="font-black" x-text="trip.vehicle_type_arabic"></span>
+                    </div>
+                    <p class="font-bold" x-text="'من ' + trip.from_stop + ' إلى ' + trip.to_stop"></p>
+                    <p>أجرة للتجربة: <span class="font-bold" x-text="trip.fare_ils + ' ₪'"></span></p>
+                </article>
+            </template>
+        </section>
     </div>
 </div>
 

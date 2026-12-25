@@ -18,6 +18,7 @@ class AdminAction extends Model
         'stop_status' => 'تغيير حالة محطة',
         'account_suspended' => 'إيقاف حساب',
         'account_restored' => 'إعادة حساب',
+        'demo_switch' => 'تشغيل السيارات التجريبية أو إيقافها',
         'admin_granted' => 'منح صلاحية الإدارة من الخادم',
         'admin_removed' => 'سحب صلاحية الإدارة من الخادم',
     ];

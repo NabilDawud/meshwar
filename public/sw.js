@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mishwar-v2';
+const CACHE_NAME = 'mishwar-v3';
 const TILE_CACHE_NAME = 'mishwar-map-tiles-v1';
 
 const STATIC_ASSETS = [
