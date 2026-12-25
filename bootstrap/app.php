@@ -4,6 +4,8 @@ use App\Http\Middleware\EnsureRoleSelected;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -13,7 +15,12 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->trustProxies(at: '*');
+        // Only the server's own proxy may say who the visitor is and whether the link is secure.
+        // X-Forwarded-Host is never trusted, so nobody can put another website's name in our links.
+        $middleware->trustProxies(
+            at: ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '::1', 'fc00::/7'],
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
+        );
 
         $middleware->web(append: [
             EnsureRoleSelected::class,
@@ -23,4 +30,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (ThrottleRequestsException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $reason = 'محاولات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.';
+
+            return response()->json(['ok' => false, 'error' => $reason, 'message' => $reason], 429, $exception->getHeaders());
+        });
     })->create();

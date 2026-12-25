@@ -5,9 +5,11 @@
     "name_en": "Rafah Border Crossing",
     "corridor": "salah_al_din",
     "municipality": "رفح",
-    "lat": 31.2464,
-    "lng": 34.2541,
-    "type": "terminal"
+    "lat": 31.2500,
+    "lng": 34.2605,
+    "type": "terminal",
+    "status": "closed",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "rafah_al_awda",
@@ -17,7 +19,9 @@
     "municipality": "رفح",
     "lat": 31.2828,
     "lng": 34.2536,
-    "type": "roundabout"
+    "type": "roundabout",
+    "status": "closed",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "rafah_khirbat_al_adas",
@@ -27,7 +31,9 @@
     "municipality": "رفح",
     "lat": 31.3052,
     "lng": 34.2690,
-    "type": "junction"
+    "type": "junction",
+    "status": "closed",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "khan_younis_morag",
@@ -35,9 +41,11 @@
     "name_en": "Morag Junction",
     "corridor": "salah_al_din",
     "municipality": "خان يونس",
-    "lat": 31.3190,
-    "lng": 34.2810,
-    "type": "junction"
+    "lat": 31.2952,
+    "lng": 34.3154,
+    "type": "junction",
+    "status": "closed",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "khan_younis_bani_suheila",
@@ -45,9 +53,11 @@
     "name_en": "Bani Suheila Roundabout",
     "corridor": "salah_al_din",
     "municipality": "خان يونس",
-    "lat": 31.3456,
-    "lng": 34.3182,
-    "type": "roundabout"
+    "lat": 31.3427,
+    "lng": 34.3252,
+    "type": "roundabout",
+    "status": "closed",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "khan_younis_center_jalal",
@@ -137,7 +147,9 @@
     "municipality": "غزة",
     "lat": 31.4650,
     "lng": 34.4250,
-    "type": "junction"
+    "type": "junction",
+    "status": "warning",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "gaza_kuwait_roundabout",
@@ -147,7 +159,9 @@
     "municipality": "غزة",
     "lat": 31.4920,
     "lng": 34.4550,
-    "type": "roundabout"
+    "type": "roundabout",
+    "status": "warning",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "gaza_al_shujaia",
@@ -155,9 +169,11 @@
     "name_en": "Shuja'iyya Junction",
     "corridor": "salah_al_din",
     "municipality": "غزة",
-    "lat": 31.5030,
-    "lng": 34.4730,
-    "type": "junction"
+    "lat": 31.5025,
+    "lng": 34.4679,
+    "type": "junction",
+    "status": "warning",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "gaza_palestine_square",
@@ -247,7 +263,9 @@
     "municipality": "رفح",
     "lat": 31.2950,
     "lng": 34.2250,
-    "type": "coastal_station"
+    "type": "coastal_station",
+    "status": "closed",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "north_jabalia_camp",
@@ -257,7 +275,9 @@
     "municipality": "شمال غزة",
     "lat": 31.5280,
     "lng": 34.4950,
-    "type": "roundabout"
+    "type": "roundabout",
+    "status": "warning",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "north_al_falouja",
@@ -267,7 +287,9 @@
     "municipality": "شمال غزة",
     "lat": 31.5380,
     "lng": 34.4980,
-    "type": "junction"
+    "type": "junction",
+    "status": "warning",
+    "status_checked_on": "2026-12-25"
   },
   {
     "id": "north_beit_lahia",
@@ -287,6 +309,8 @@
     "municipality": "شمال غزة",
     "lat": 31.5420,
     "lng": 34.5360,
-    "type": "junction"
+    "type": "junction",
+    "status": "closed",
+    "status_checked_on": "2026-12-25"
   }
 ]

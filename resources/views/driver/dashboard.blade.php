@@ -15,8 +15,8 @@
     $currentDayName = $currentDayName ?? ($todaySchedule['day_name_arabic'] ?? ($dayNames[$currentDayOfWeek] ?? 'اليوم'));
 @endphp
 <div class="p-4 flex flex-col gap-4" x-data="driverDashboard({
-    status: '{{ $route->status ?? 'on_route' }}',
-    statusArabic: '{{ $route->status_arabic ?? 'عامل على الخط المعتاد' }}'
+    status: @js($route->status ?? 'on_route'),
+    statusArabic: @js($route->status_arabic ?? 'عامل على الخط المعتاد')
 })" x-init="init()">
     <!-- Header Banner -->
     <div class="bg-gradient-to-l from-amber-600 to-amber-700 text-white p-5 rounded-3xl shadow-sm flex items-center justify-between">
@@ -34,6 +34,8 @@
             🚗
         </div>
     </div>
+
+    @include('driver.closed-stops-notice')
 
     <!-- Quick Driver Portal Navigation -->
     <div class="grid grid-cols-4 gap-2">
@@ -402,16 +404,17 @@
                             <div class="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
                                 <div class="flex items-center gap-2">
                                     <span class="w-5 h-5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-[10px]">
-                                        {{ $stop['order'] ?? $loop->iteration }}
+                                        {{ $loop->iteration }}
                                     </span>
-                                    <span class="font-bold text-slate-800 dark:text-slate-100">{{ $stop['name'] }}</span>
+                                    <span class="font-bold text-slate-800 dark:text-slate-100">{{ ($stop['status'] ?? null) === 'warning' ? '⚠️ ' : '' }}{{ $stop['name'] }}</span>
                                 </div>
                                 <span class="font-mono font-bold text-teal-600 dark:text-teal-400">
-                                    {{ isset($stop['fare_ils']) && $stop['fare_ils'] > 0 ? $stop['fare_ils'] . ' ₪' : 'نقطة بداية' }}
+                                    {{ ! $loop->first && ($stop['fare_ils'] ?? 0) > 0 ? $stop['fare_ils'] . ' ₪' : 'نقطة بداية' }}
                                 </span>
                             </div>
                         @endforeach
                     </div>
+                    @includeWhen(in_array('warning', array_column($route->stops, 'status')), 'rides.near-danger-note')
                 </div>
 
                 <a href="{{ route('driver.route', ['route_id' => $route->id]) }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center justify-center py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition shadow-xs">
@@ -533,7 +536,7 @@ function driverDashboard(initialData) {
         activeDirectionArabic: '{{ $route->active_direction_arabic ?? 'رحلة الذهاب' }}',
         isTwoWay: {{ ($route->is_two_way ?? true) ? 'true' : 'false' }},
         isTripActive: {{ ($route->is_trip_active ?? false) ? 'true' : 'false' }},
-        lastLandmark: '{{ $route->last_landmark ?? '' }}',
+        lastLandmark: @js($route->last_landmark ?? ''),
         lastPositionAge: '{{ $route->position_age_arabic ?? 'غير محدد' }}',
         isBroadcasting: false,
         gpsWarning: null,
@@ -709,28 +712,36 @@ function driverDashboard(initialData) {
                     clearInterval(this.tripTimer);
                     this.tripTimer = null;
                 }
-                if (this.lastSentPoint) {
-                    try {
-                        await fetch('{{ route('api.driver.position') }}', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                                'Accept': 'application/json'
-                            },
-                            body: JSON.stringify({
-                                lat: this.lastSentPoint.lat,
-                                lng: this.lastSentPoint.lng,
-                                is_trip_active: false
-                            })
-                        });
-                    } catch (e) {}
+                try {
+                    const res = await fetch('{{ route('api.driver.position') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ is_trip_active: false })
+                    });
+                    if (!res.ok) throw new Error('Trip not ended: ' + res.status);
+                    this.lastSentPoint = null;
+                    this.lastLandmark = '';
+                    this.lastPositionAge = '';
+                } catch (e) {
+                    // Riders can still see the vehicle, so the page must not say that the trip is over
+                    this.isTripActive = true;
+                    this.showToast('⚠️ لم يتم إنهاء الرحلة، وما زال آخر موقع لك ظاهراً للركاب. تحقق من الاتصال وحاول مرة أخرى.');
                 }
             }
         },
 
         async broadcastCurrentPosition() {
             const sendPos = async (rawLat, rawLng, landmarkName) => {
+                // The phone can answer after the driver has already ended the trip
+                if (!this.isTripActive) {
+                    this.isBroadcasting = false;
+                    return;
+                }
+
                 const lat = window.GazaGeoSync ? window.GazaGeoSync.quantize(rawLat) : Math.round(rawLat * 1e5) / 1e5;
                 const lng = window.GazaGeoSync ? window.GazaGeoSync.quantize(rawLng) : Math.round(rawLng * 1e5) / 1e5;
 

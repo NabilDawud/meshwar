@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\GazetteerService;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +12,26 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class DriverRoute extends Model
 {
     use HasFactory;
+
+    public const int MAX_PER_DRIVER = 10;
+
+    /**
+     * After this long without a word from the driver's phone, the trip counts as over.
+     */
+    public const int SILENT_TRIP_HOURS = 2;
+
+    /**
+     * How a route looks with no live trip. The last position may be the driver's home, so it is never kept.
+     *
+     * @var array<string, mixed>
+     */
+    public const array NO_LIVE_TRIP = [
+        'is_trip_active' => false,
+        'last_latitude' => null,
+        'last_longitude' => null,
+        'last_landmark' => null,
+        'last_position_at' => null,
+    ];
 
     /**
      * The attributes that are mass assignable.
@@ -63,6 +85,48 @@ class DriverRoute extends Model
     }
 
     /**
+     * The stops people can use now. A closed stop stays saved, so it comes back when it opens again.
+     *
+     * @return Attribute<list<mixed>, never>
+     */
+    protected function stops(): Attribute
+    {
+        return Attribute::get(fn (?string $saved): array => app(GazetteerService::class)->usable($this->fromJson($saved) ?? []));
+    }
+
+    /**
+     * Where the route starts now: the first open stop when the saved start is closed.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function startPoint(): Attribute
+    {
+        return Attribute::get(fn (?string $saved): ?string => app(GazetteerService::class)->closedReason($saved) === null
+            ? $saved
+            : ($this->stops[0]['name'] ?? $saved));
+    }
+
+    /**
+     * Saved stops that nobody can use now because they are closed.
+     *
+     * @return list<string>
+     */
+    public function closedStopNames(): array
+    {
+        $saved = $this->fromJson($this->attributes['stops'] ?? null) ?? [];
+
+        return array_values(array_diff(array_column($saved, 'name'), array_column($this->stops, 'name')));
+    }
+
+    /**
+     * Whether riders can travel on this route. A trip needs at least two open stops.
+     */
+    public function hasTrip(): bool
+    {
+        return count($this->stops) >= 2;
+    }
+
+    /**
      * Get the driver user who operates this route.
      */
     public function driver(): BelongsTo
@@ -111,6 +175,17 @@ class DriverRoute extends Model
         $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;
 
         return max(0, $totalCapacity - $this->bookedSeatsCount());
+    }
+
+    /**
+     * Whether the vehicle is on a live trip, so that its position may be shown to riders.
+     */
+    public function hasLivePosition(): bool
+    {
+        return $this->is_trip_active
+            && $this->last_latitude !== null
+            && $this->last_position_at !== null
+            && $this->last_position_at->isAfter(now()->subHours(self::SILENT_TRIP_HOURS));
     }
 
     /**

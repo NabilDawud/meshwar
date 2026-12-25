@@ -3,7 +3,7 @@
 @section('title', 'مقارنة عروض السائقين - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="requestDetailState({{ $id }})" x-init="init()">
+<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="requestDetailState(@js((int) $id))" x-init="init()">
     <!-- Navigation Back -->
     <div class="flex items-center justify-between">
         <a href="{{ route('rides.requests') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1 hover:underline">

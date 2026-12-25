@@ -226,7 +226,7 @@ class Milestone7Test extends TestCase
             'pickup_stop' => 'رفح',
             'dropoff_stop' => 'غزة',
             'fare_ils' => 20.00,
-            'status' => 'confirmed',
+            'status' => 'boarded',
         ]);
 
         $response = $this->actingAs($driver)->postJson(route('api.bookings.complete', $booking->id));

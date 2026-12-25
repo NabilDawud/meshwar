@@ -2,11 +2,11 @@
 
 @section('content')
 <div class="p-4 flex flex-col gap-4" x-data="vehicleForm({
-    type: '{{ old('type', $vehicle->type ?? 'ajala') }}',
-    seatCount: {{ old('seat_count', $vehicle->seat_count ?? 10) }},
-    licensePlate: '{{ old('license_plate', $vehicle->license_plate ?? '') }}',
-    status: '{{ old('status', $vehicle->status ?? 'active') }}',
-    existingPhotos: {{ json_encode($vehicle->photos ?? []) }}
+    type: @js(old('type', $vehicle->type ?? 'ajala')),
+    seatCount: @js((int) old('seat_count', $vehicle->seat_count ?? 10)),
+    licensePlate: @js(old('license_plate', $vehicle->license_plate ?? '')),
+    status: @js(old('status', $vehicle->status ?? 'active')),
+    existingPhotos: @js($vehicle->photos ?? [])
 })">
     <!-- Header -->
     <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">

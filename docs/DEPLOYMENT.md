@@ -65,4 +65,3 @@ Ensure these key variables are set on the Dokku container (`dokku config:set mes
 - `GOOGLE_CLIENT_SECRET=<your-google-oauth-client-secret>`
 - `PORT=80`
 - `QA_MODE=0`
-- `DEMO_MODE=0`

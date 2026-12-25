@@ -121,6 +121,14 @@
                     </div>
                 </template>
 
+                <!-- A stop that closed after it was booked -->
+                <template x-if="b.closed_stop_reason">
+                    <p class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs leading-relaxed text-rose-900 dark:text-rose-100">
+                        <span class="font-bold" x-text="b.closed_stop_reason"></span>
+                        لا تذهب إليها، واتفق مع السائق على محطة أخرى.
+                    </p>
+                </template>
+
                 <!-- Ride Stops & Details -->
                 <div class="grid grid-cols-2 gap-2 text-xs p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
                     <div class="col-span-2 flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-700/60">
@@ -165,7 +173,7 @@
                         <span class="text-2xl">🚗</span>
                         <div>
                             <span class="text-xs font-bold text-slate-800 dark:text-slate-100 block" x-text="b.driver ? b.driver.name : 'السائق'"></span>
-                            <span class="text-[11px] text-slate-400" x-text="b.route ? b.route.last_landmark + ' (' + b.route.position_age_arabic + ')' : ''"></span>
+                            <span class="text-[11px] text-slate-400" x-text="b.route && b.route.last_landmark ? b.route.last_landmark + ' (' + b.route.position_age_arabic + ')' : ''"></span>
                         </div>
                     </div>
 
@@ -212,14 +220,17 @@
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2 text-teal-800 dark:text-teal-200 text-xs font-black">
                                 <span class="w-2.5 h-2.5 rounded-full bg-teal-500 animate-ping"></span>
-                                <span>أنت تشارك موقعك المباشر الآن مع السائق</span>
+                                <span x-text="locationProblem ? 'موقعك لا يصل إلى السائق الآن' : 'أنت تشارك موقعك المباشر الآن مع السائق'"></span>
                             </div>
                             <button @click="endLocationShare(b.location_share.id)" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px] rounded-lg transition">
                                 إنهاء المشاركة
                             </button>
                         </div>
-                        <p class="text-[11px] text-teal-700 dark:text-teal-300">
+                        <p x-show="!locationProblem" class="text-[11px] text-teal-700 dark:text-teal-300">
                             يتم إرسال موقعك مباشرة لمساعدة السائق في الوصول إليك. تنتهي المشاركة تلقائياً بعد 15 دقيقة أو فور صعودك للمركبة.
+                        </p>
+                        <p x-show="locationProblem" class="text-[11px] text-teal-700 dark:text-teal-300">
+                            لم نتمكن من قراءة موقعك من الهاتف. فعّل إذن الموقع في هاتفك، أو اتصل بالسائق.
                         </p>
                     </div>
                 </template>
@@ -248,6 +259,7 @@ function riderBookingsState(config) {
         outboxBooking: null,
         syncNotification: null,
         locationInterval: null,
+        locationProblem: false,
 
         init() {
             this.checkOutbox();
@@ -365,23 +377,10 @@ function riderBookingsState(config) {
                 });
 
                 const data = await res.json();
-                if (data.ok) {
-                    if (action === 'accept') {
-                        // Transmit immediate initial coordinates so driver sees location right away
-                        const lat = 31.3456;
-                        const lng = 34.3182;
-                        fetch(`/api/location-shares/${shareId}/update`, {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                                'Accept': 'application/json'
-                            },
-                            body: JSON.stringify({ lat: lat, lng: lng })
-                        }).catch(() => {});
-                    }
-                    this.fetchBookings();
+                if (!data.ok) {
+                    this.syncNotification = { ok: false, message: data.error };
                 }
+                this.fetchBookings();
             } catch (err) {
                 console.error('Failed to respond to location share', err);
             }
@@ -412,7 +411,7 @@ function riderBookingsState(config) {
 
             if (activeShare && !this.locationInterval) {
                 let lastSent = null;
-                this.locationInterval = setInterval(() => {
+                const sendPosition = () => {
                     if (!navigator.onLine) return;
 
                     const sendUpdate = (lat, lng) => {
@@ -438,14 +437,24 @@ function riderBookingsState(config) {
 
                     if (navigator.geolocation) {
                         navigator.geolocation.getCurrentPosition(
-                            pos => sendUpdate(pos.coords.latitude, pos.coords.longitude),
+                            pos => {
+                                this.locationProblem = false;
+                                sendUpdate(pos.coords.latitude, pos.coords.longitude);
+                            },
                             err => {
+                                this.locationProblem = true;
                                 console.warn('GPS location unavailable, sharing paused:', err.message);
                             },
                             { timeout: 10000, enableHighAccuracy: true, maximumAge: 10000 }
                         );
+                    } else {
+                        this.locationProblem = true;
                     }
-                }, 10000);
+                };
+
+                // Only a real position from the phone is ever sent, starting now
+                sendPosition();
+                this.locationInterval = setInterval(sendPosition, 10000);
             } else if (!activeShare && this.locationInterval) {
                 clearInterval(this.locationInterval);
                 this.locationInterval = null;

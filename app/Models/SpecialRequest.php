@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,6 +12,11 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class SpecialRequest extends Model
 {
     use HasFactory;
+
+    /**
+     * How many requests one rider can have open at the same time.
+     */
+    public const int MAX_OPEN_PER_RIDER = 5;
 
     /**
      * @var list<string>
@@ -54,6 +60,21 @@ class SpecialRequest extends Model
     public function rating(): HasOne
     {
         return $this->hasOne(TripRating::class, 'special_request_id');
+    }
+
+    /**
+     * Requests that drivers can still answer. One whose day has passed is over, even if nobody closed it.
+     *
+     * @param  Builder<SpecialRequest>  $query
+     */
+    public function scopeAwaitingOffers(Builder $query): void
+    {
+        $query->where('status', 'open')->whereDate('departure_date', '>=', today());
+    }
+
+    public function isAwaitingOffers(): bool
+    {
+        return $this->status === 'open' && ! $this->departure_date->isBefore(today());
     }
 
     public function getStatusArabicAttribute(): string

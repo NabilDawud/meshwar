@@ -37,13 +37,17 @@ Route::get('/rides', function () {
     return view('rider.home');
 })->name('rider.home');
 
+// Sign-in is through Google only: there are no password, registration or passkey pages
+Route::view('/login', 'auth.login')->middleware('guest')->name('login');
+Route::post('/logout', [GoogleAuthController::class, 'logout'])->middleware('auth')->name('logout');
+
 // Google Socialite Authentication
 Route::get('/auth/google', [GoogleAuthController::class, 'redirect'])->name('auth.google');
 Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 Route::get('/auth/google/mock', [GoogleAuthController::class, 'mockLogin'])->name('auth.google.mock');
 
 // First-Time Role Choice & Profile
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'throttle:actions'])->group(function () {
     Route::get('/auth/role-choice', [RoleChoiceController::class, 'show'])->name('role.choice');
     Route::post('/auth/role-choice', [RoleChoiceController::class, 'store'])->name('role.choice.store');
 
@@ -184,7 +188,7 @@ Route::middleware('auth')->group(function () {
         }
 
         return view('rides.request_detail', compact('id'));
-    })->name('rides.request_detail');
+    })->whereNumber('id')->name('rides.request_detail');
 
     Route::get('/driver/offers', function () {
         /** @var User $user */
@@ -199,7 +203,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/chat/{offer_id}', function ($offer_id) {
         return view('chat.thread', compact('offer_id'));
-    })->name('chat.thread');
+    })->whereNumber('offer_id')->name('chat.thread');
 
     // Special Requests & Offers APIs
     Route::get('/api/requests', [SpecialRequestController::class, 'index'])->name('api.requests.index');
@@ -258,7 +262,7 @@ Route::get('/api/rides/map-pins', [ActiveVehicleController::class, 'mapPins'])->
 Route::get('/plan', function () {
     return view('rides.plan');
 })->name('rides.plan');
-Route::get('/api/rides/plan', [TripPlannerController::class, 'plan'])->name('api.rides.plan');
+Route::get('/api/rides/plan', [TripPlannerController::class, 'plan'])->middleware('throttle:planner')->name('api.rides.plan');
 Route::get('/api/routes/graph', [TripPlannerController::class, 'graph'])->name('api.routes.graph');
 
 /*
@@ -275,9 +279,9 @@ Route::get('/api/health', function () {
     ]);
 })->name('api.health');
 
-// QA Login Endpoint (Zero-credential sign in for testing)
+// QA Login Endpoint (Zero-credential sign in for testing, never in production)
 Route::get('/api/qa-login', function (Request $request) {
-    if (config('app.qa_mode', env('QA_MODE')) !== '1') {
+    if (app()->environment('production') || config('app.qa_mode', env('QA_MODE')) !== '1') {
         abort(404);
     }
 
@@ -291,16 +295,15 @@ Route::get('/api/qa-login', function (Request $request) {
         ['email' => $email],
         [
             'name' => $role === 'driver' ? 'سائق تجريبي (QA)' : 'راكب تجريبي (QA)',
+            'phone' => '0599000000',
             'role' => $role,
             'google_id' => 'qa-google-'.md5($email),
             'avatar' => 'https://ui-avatars.com/api/?name=QA&background=0D9488&color=fff',
         ]
     );
 
-    // Ensure role matches requested role
-    if ($user->role !== $role) {
-        $user->update(['role' => $role]);
-    }
+    // Ensure role matches requested role, and that the account is complete
+    $user->update(['role' => $role, 'phone' => $user->phone ?? '0599000000']);
 
     Auth::login($user);
 

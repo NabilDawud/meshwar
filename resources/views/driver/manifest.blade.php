@@ -106,6 +106,14 @@
                     </span>
                 </div>
 
+                <!-- A stop that closed after it was booked -->
+                <template x-if="r.closed_stop_reason">
+                    <p class="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs leading-relaxed text-rose-900 dark:text-rose-100">
+                        <span class="font-bold" x-text="r.closed_stop_reason"></span>
+                        اتصل بالراكب للاتفاق على محطة أخرى.
+                    </p>
+                </template>
+
                 <!-- Privacy Gated Direct Tap-to-Call Link -->
                 <div class="flex items-center gap-2 pt-1">
                     <template x-if="r.can_call && r.rider_phone">
@@ -124,7 +132,7 @@
                 <!-- Pre-Trip Confirmation Controls (Confirm Boarding / Cancel Unready) -->
                 <template x-if="r.status === 'confirmed'">
                     <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
-                        <button @click="confirmRider(r.id)" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5">
+                        <button x-show="selectedDate === todayDate" @click="confirmRider(r.id)" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5">
                             <span>✓</span>
                             <span>تأكيد الصعود للمركبة</span>
                         </button>
@@ -208,7 +216,7 @@ function driverManifestState() {
         todayDate: '{{ today()->toDateString() }}',
         tomorrowDate: '{{ today()->addDay()->toDateString() }}',
         activeTab: '{{ request()->query('date') === today()->addDay()->toDateString() ? 'tomorrow' : 'today' }}',
-        selectedDate: '{{ request()->query('date', today()->toDateString()) }}',
+        selectedDate: @js(request()->query('date', today()->toDateString())),
         todayCount: 0,
         tomorrowCount: 0,
 
@@ -250,6 +258,11 @@ function driverManifestState() {
             }
         },
 
+        showRefusal(data) {
+            this.toastMessage = '⚠️ ' + (data.error || data.message || 'تعذر تنفيذ الطلب، حاول مرة أخرى.');
+            this.fetchManifest();
+        },
+
         async confirmRider(bookingId) {
             try {
                 const res = await fetch(`/api/driver/bookings/${bookingId}/confirm`, {
@@ -264,6 +277,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = '✓ تم تأكيد صعود الراكب للمركبة بنجاح!';
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to confirm rider', err);
@@ -297,6 +312,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = `🏁 تم تأكيد الوصول وتسجيل الأجرة (${fareVal} ₪) بنجاح!`;
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to complete booking', err);
@@ -322,6 +339,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = data.message;
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to cancel rider', err);
@@ -343,6 +362,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = '📍 تم إرسال طلب مشاركة الموقع للراكب بنجاح';
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to request location share', err);

@@ -50,9 +50,24 @@ class MishwarNotification extends Notification
             'message' => $this->message,
             'type' => $this->type,
             'icon' => $this->icon,
-            'action_url' => $this->actionUrl,
+            'action_url' => self::pathOnly($this->actionUrl),
             'extra' => $this->extra,
             'created_at' => now()->toISOString(),
         ];
+    }
+
+    /**
+     * Keep only the path of a link, so a notification can never lead to another website.
+     */
+    public static function pathOnly(?string $url): ?string
+    {
+        if ($url === null) {
+            return null;
+        }
+
+        $parts = parse_url($url) ?: [];
+        $path = '/'.ltrim($parts['path'] ?? '', '/\\');
+
+        return isset($parts['query']) ? "{$path}?{$parts['query']}" : $path;
     }
 }

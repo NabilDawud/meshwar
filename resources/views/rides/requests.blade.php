@@ -149,7 +149,7 @@
             <form @submit.prevent="submitRequest" class="flex flex-col gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نقطة الانطلاق (من)</label>
-                    <input type="text" x-model="form.origin_name" required placeholder="مثال: دوار العودة - وسط رفح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                    <input type="text" x-model="form.origin_name" required placeholder="مثال: دوار البركة - دير البلح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                 </div>
 
                 <div>
@@ -201,6 +201,7 @@ function specialRequestsState() {
         showCreateModal: false,
         submitting: false,
         outboxRequest: null,
+        syncing: false,
         syncNotification: null,
         pagination: {
             current_page: 1,
@@ -247,7 +248,9 @@ function specialRequestsState() {
         },
 
         async syncOutbox() {
-            if (!this.outboxRequest || !navigator.onLine) return;
+            // The page can ask for this twice at once, for example while it loads
+            if (!this.outboxRequest || !navigator.onLine || this.syncing) return;
+            this.syncing = true;
 
             try {
                 const res = await fetch('{{ route('api.requests.store') }}', {
@@ -266,9 +269,18 @@ function specialRequestsState() {
                     this.outboxRequest = null;
                     this.syncNotification = 'تم نشر طلبك بنجاح بعد عودة الاتصال بالإنترنت';
                     this.fetchRequests();
+                } else if (res.status === 422) {
+                    // It can't be posted as it is, for example because its day has passed, so the rider gets it back to change
+                    this.form = this.outboxRequest;
+                    localStorage.removeItem('mishwar_request_outbox');
+                    this.outboxRequest = null;
+                    this.showCreateModal = true;
+                    alert(data.error || 'عذراً، حدث خطأ أثناء نشر الطلب');
                 }
             } catch (err) {
                 console.warn('Sync request outbox failed, will retry next time online', err);
+            } finally {
+                this.syncing = false;
             }
         },
 

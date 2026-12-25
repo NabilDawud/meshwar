@@ -23,7 +23,7 @@ class Milestone6Test extends TestCase
 
         $request = SpecialRequest::where('status', 'open')->first();
         $this->assertNotNull($request, 'Expected at least one open special request seeded');
-        $this->assertEquals('دوار العودة - وسط رفح', $request->origin_name);
+        $this->assertEquals('دوار البركة - دير البلح', $request->origin_name);
         $this->assertEquals('ميدان فلسطين (الساحة) - غزة', $request->destination_name);
         $this->assertEquals(3, $request->seats_needed);
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -18,33 +19,52 @@ class AiTransitAssistantService
      */
     public function generateAdvice(array $itinerary, string $from, string $to): ?array
     {
-        $geminiKey = config('services.gemini.key');
-        $anthropicKey = config('services.anthropic.key');
-
-        $prompt = $this->buildPrompt($itinerary, $from, $to);
-
-        // 1. Google Gemini (free tier default)
-        if (! empty($geminiKey)) {
-            $geminiAdvice = $this->queryGemini($geminiKey, $prompt);
-            if ($geminiAdvice) {
-                return $geminiAdvice;
-            }
-        }
-
-        // 2. Anthropic Claude (if configured)
-        if (! empty($anthropicKey)) {
-            $anthropicAdvice = $this->queryAnthropic($anthropicKey, $prompt);
-            if ($anthropicAdvice) {
-                return $anthropicAdvice;
-            }
-        }
-
-        // 3. Deterministic zero-cost fallback
-        return [
+        return $this->askSparingly($this->buildPrompt($itinerary, $from, $to)) ?? [
             'enabled' => false,
             'provider' => 'deterministic_fallback',
             'tip' => $this->getDeterministicTip($itinerary, $from, $to),
         ];
+    }
+
+    /**
+     * Ask the AI once a day about the same trip, however many people plan it. When it doesn't answer,
+     * leave it alone for five minutes, so that nobody waits for it on every search.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function askSparingly(string $prompt): ?array
+    {
+        $geminiKey = config('services.gemini.key');
+        $anthropicKey = config('services.anthropic.key');
+
+        if (empty($geminiKey) && empty($anthropicKey)) {
+            return null;
+        }
+
+        $key = 'ai-tip:'.md5($prompt);
+        $advice = Cache::get($key);
+
+        if ($advice !== null || Cache::has('ai-tips-paused')) {
+            return $advice;
+        }
+
+        // 1. Google Gemini (free tier default)
+        if (! empty($geminiKey)) {
+            $advice = $this->queryGemini($geminiKey, $prompt);
+        }
+
+        // 2. Anthropic Claude (if configured)
+        if ($advice === null && ! empty($anthropicKey)) {
+            $advice = $this->queryAnthropic($anthropicKey, $prompt);
+        }
+
+        if ($advice === null) {
+            Cache::put('ai-tips-paused', true, now()->addMinutes(5));
+        } else {
+            Cache::put($key, $advice, now()->addDay());
+        }
+
+        return $advice;
     }
 
     /**

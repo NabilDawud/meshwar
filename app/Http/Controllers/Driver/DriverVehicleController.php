@@ -7,11 +7,18 @@ use App\Models\Vehicle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class DriverVehicleController extends Controller
 {
+    /**
+     * The vehicle page shrinks a photo to 1200 pixels, which is usually under 400 KB.
+     */
+    private const int MAX_PHOTO_BYTES = 1024 * 1024;
+
+    private const int MAX_PHOTO_PIXELS = 2000;
+
     /**
      * Get the authenticated driver's vehicle.
      */
@@ -50,7 +57,6 @@ class DriverVehicleController extends Controller
             'license_plate' => ['nullable', 'string', 'max:50'],
             'status' => ['nullable', 'string', 'in:active,maintenance'],
             'photos' => ['nullable', 'array', 'max:4'],
-            'photos.*' => ['nullable', 'string'],
         ], [
             'type.required' => 'نوع المركبة مطلوب (عجلة أو سيارة أو باص).',
             'type.in' => 'نوع المركبة غير صالح.',
@@ -60,22 +66,12 @@ class DriverVehicleController extends Controller
             'photos.max' => 'الحد الأقصى للصور هو 4 صور.',
         ]);
 
-        $photos = $validated['photos'] ?? [];
-
-        // Handle uploaded image files if any
-        if ($request->hasFile('photo_files')) {
-            $uploadedFiles = $request->file('photo_files');
-            if (is_array($uploadedFiles)) {
-                foreach (array_slice($uploadedFiles, 0, 4) as $file) {
-                    $filename = 'vehicle_'.$user->id.'_'.Str::random(8).'.'.$file->getClientOriginalExtension();
-                    $path = $file->storeAs('public/vehicles', $filename);
-                    $photos[] = Storage::url($path);
-                }
-            }
+        $photos = [];
+        foreach (array_values($validated['photos'] ?? []) as $index => $photo) {
+            $photos[] = $this->realPhoto($photo) ?? throw ValidationException::withMessages([
+                'photos' => 'الصورة رقم '.($index + 1).' غير مقبولة. احذفها واختر صورة JPEG أو PNG أو WebP لا تزيد عن 1 ميجابايت.',
+            ]);
         }
-
-        // Limit to 4 photos maximum
-        $photos = array_slice($photos, 0, 4);
 
         $vehicle = Vehicle::updateOrCreate(
             ['driver_id' => $user->id],
@@ -93,5 +89,38 @@ class DriverVehicleController extends Controller
             'message' => 'تم حفظ بيانات المركبة بنجاح',
             'vehicle' => $vehicle,
         ]);
+    }
+
+    /**
+     * Return the photo as it can be saved and shown to riders, or null when it isn't a real photo.
+     * Its type is read from the picture itself and the text is rebuilt here, so nothing else can come with it.
+     */
+    private function realPhoto(mixed $photo): ?string
+    {
+        if (in_array($photo, Vehicle::SAMPLE_PHOTOS, true)) {
+            return $photo;
+        }
+
+        if (! is_string($photo) || ! str_starts_with($photo, 'data:image/')) {
+            return null;
+        }
+
+        $picture = base64_decode(Str::after($photo, ';base64,'), true);
+
+        if ($picture === false || strlen($picture) > self::MAX_PHOTO_BYTES) {
+            return null;
+        }
+
+        $details = @getimagesizefromstring($picture);
+
+        if (
+            $details === false
+            || ! in_array($details['mime'], ['image/jpeg', 'image/png', 'image/webp'], true)
+            || max($details[0], $details[1]) > self::MAX_PHOTO_PIXELS
+        ) {
+            return null;
+        }
+
+        return "data:{$details['mime']};base64,".base64_encode($picture);
     }
 }

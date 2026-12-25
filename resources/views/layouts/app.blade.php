@@ -7,6 +7,93 @@
 
     <title>{{ config('app.name', 'مشوار - غزة') }}</title>
 
+    <!-- Phones are shared, so what the app saves on one belongs to a single account. Runs before any other script. -->
+    <script>
+        const phoneStorage = {
+            account: @js((string) Auth::id()),
+            forEveryone: ['meshwar_active_vehicles_cache', 'mishwar_route_graph', 'mishwar_stops_checked_on'],
+            stopsCheckedOn: @js((string) app(\App\Services\GazetteerService::class)->lastCheckedOn()),
+
+            isMine() {
+                return !this.account || localStorage.getItem('mishwar_account') === this.account;
+            },
+
+            forget() {
+                Object.keys(localStorage)
+                    .filter(key => !this.forEveryone.includes(key))
+                    .forEach(key => localStorage.removeItem(key));
+            },
+
+            claim() {
+                const isOldCopy = performance.getEntriesByType('navigation')[0]?.type === 'back_forward';
+
+                if (!this.isMine() && isOldCopy) {
+                    this.reload();
+                } else if (!this.isMine()) {
+                    this.forget();
+                    localStorage.setItem('mishwar_account', this.account);
+                } else if (!localStorage.getItem('mishwar_account')) {
+                    this.forget();
+                }
+            },
+
+            // A stop can close, so no stops, routes or vehicles saved before the last check of the map are used again
+            dropOlderStops() {
+                if ((localStorage.getItem('mishwar_stops_checked_on') ?? '') >= this.stopsCheckedOn) {
+                    return;
+                }
+
+                localStorage.removeItem('meshwar_active_vehicles_cache');
+                localStorage.removeItem('mishwar_route_graph');
+
+                // Pages wait for this before they ask for the list, or a slow phone would still get the old one
+                this.olderStopsGone = window.caches?.keys()
+                    .then(names => Promise.all(names.map(async name => (await caches.open(name)).delete('/api/gazetteer'))))
+                    .then(() => localStorage.setItem('mishwar_stops_checked_on', this.stopsCheckedOn))
+                    .catch(() => {});
+            },
+
+            // The back button can show a page from before someone signed out
+            reload() {
+                document.documentElement.style.display = 'none';
+                location.reload();
+            },
+
+            signOut() {
+                if (!navigator.onLine) {
+                    alert('لا يمكن تسجيل الخروج بدون إنترنت. حاول مرة أخرى عند عودة الاتصال.');
+                    return false;
+                }
+
+                const isWaiting = Object.keys(localStorage)
+                    .some(key => key.includes('outbox') && !['[]', 'null'].includes(localStorage.getItem(key)));
+                if (isWaiting && !confirm('لديك حجز أو طلب أو رسالة لم تُرسل بعد، وستُحذف إذا خرجت الآن. هل تريد الخروج؟')) {
+                    return false;
+                }
+
+                this.forget();
+                return true;
+            }
+        };
+
+        try {
+            phoneStorage.claim();
+            phoneStorage.dropOlderStops();
+            window.addEventListener('pageshow', (event) => {
+                if (event.persisted && !phoneStorage.isMine()) {
+                    phoneStorage.reload();
+                }
+            });
+        } catch (e) {
+            // Storage is blocked, so nothing can be saved on this phone
+        }
+
+        // A stop's name as every list shows it
+        function stopLabel(stop) {
+            return (stop.status === 'warning' ? '⚠️ ' : '') + (stop.name_ar ?? stop.name);
+        }
+    </script>
+
     <!-- Open Graph / WhatsApp / Facebook Preview Tags -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="{{ url()->current() }}">
@@ -169,7 +256,7 @@
                         @endif
                         <span class="text-xs text-slate-700 dark:text-slate-300 font-bold group-hover:text-teal-600 hidden sm:inline truncate max-w-[120px]">{{ Auth::user()->name }}</span>
                     </a>
-                    <form method="POST" action="{{ route('logout') }}" class="inline">
+                    <form method="POST" action="{{ route('logout') }}" class="inline" onsubmit="return phoneStorage.signOut()">
                         @csrf
                         <button type="submit" class="text-xs text-rose-600 dark:text-rose-400 font-medium px-2 py-1 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">خروج</button>
                     </form>

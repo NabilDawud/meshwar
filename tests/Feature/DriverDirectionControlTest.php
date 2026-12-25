@@ -115,12 +115,12 @@ class DriverDirectionControlTest extends TestCase
     {
         $response = $this->actingAs($this->driver)->postJson('/api/driver/route', [
             'name' => 'خط اتجاه واحد تجريبي',
-            'start_point' => 'دوار العودة',
+            'start_point' => 'دوار البركة - دير البلح',
             'first_trip_time' => '06:30',
             'is_two_way' => false,
             'stops' => [
-                ['order' => 1, 'name' => 'دوار العودة', 'lat' => 31.2800, 'lng' => 34.2500, 'fare_ils' => 0.0],
-                ['order' => 2, 'name' => 'مستشفى الشفاء', 'lat' => 31.5200, 'lng' => 34.4400, 'fare_ils' => 8.0],
+                ['order' => 1, 'name' => 'دوار البركة - دير البلح', 'lat' => 31.4170, 'lng' => 34.3510, 'fare_ils' => 0.0],
+                ['order' => 2, 'name' => 'محيط مجمع الشفاء الطبي', 'lat' => 31.5230, 'lng' => 34.4430, 'fare_ils' => 8.0],
             ],
         ]);
 

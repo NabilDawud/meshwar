@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\DriverRoute;
 use App\Models\User;
 use App\Notifications\MishwarNotification;
+use App\Services\GazetteerService;
 use App\Services\RouteDriftService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -18,7 +19,8 @@ use Illuminate\Support\Facades\DB;
 class BookingController extends Controller
 {
     public function __construct(
-        protected RouteDriftService $driftService
+        protected RouteDriftService $driftService,
+        protected GazetteerService $gazetteer,
     ) {}
 
     /**
@@ -42,7 +44,6 @@ class BookingController extends Controller
             'seats' => ['nullable', 'integer', 'min:1', 'max:10'],
             'pickup_stop' => ['nullable', 'string', 'max:150'],
             'dropoff_stop' => ['nullable', 'string', 'max:150'],
-            'fare_ils' => ['nullable', 'numeric', 'min:0'],
             'client_mutation_id' => ['nullable', 'string', 'max:64'],
         ]);
 
@@ -70,9 +71,29 @@ class BookingController extends Controller
             }
         }
 
+        $upcomingBookings = Booking::where('rider_id', $user->id)
+            ->where('status', 'confirmed')
+            ->whereDate('travel_date', '>=', today())
+            ->count();
+
+        if ($upcomingBookings >= Booking::MAX_UPCOMING_PER_RIDER) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'لديك '.Booking::MAX_UPCOMING_PER_RIDER.' حجوزات قادمة، وهو الحد الأقصى. يمكنك الحجز من جديد بعد انتهاء إحدى رحلاتك.',
+            ], 422);
+        }
+
         return DB::transaction(function () use ($user, $validated, $seatsRequested, $mutationId, $travelDate, $isToday) {
             /** @var DriverRoute $route */
             $route = DriverRoute::with('driver.vehicle')->lockForUpdate()->findOrFail($validated['route_id']);
+            $pickup = $validated['pickup_stop'] ?? $route->start_point;
+            $dropoff = $validated['dropoff_stop'] ?? null;
+            $closed = $this->gazetteer->closedReason($pickup, $dropoff);
+
+            if ($closed !== null) {
+                return response()->json(['ok' => false, 'error' => "{$closed} اختر محطة أخرى."], 422);
+            }
+
             $vehicle = $route->driver?->vehicle;
 
             $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;
@@ -103,16 +124,8 @@ class BookingController extends Controller
                 ], 422);
             }
 
-            $fare = isset($validated['fare_ils']) && is_numeric($validated['fare_ils'])
-                ? (float) $validated['fare_ils']
-                : null;
-
-            if ($fare === null || $fare <= 0) {
-                // Auto-calculate fare from route stops based on pickup/dropoff stops and seats count
-                $pickup = $validated['pickup_stop'] ?? null;
-                $dropoff = $validated['dropoff_stop'] ?? null;
-                $fare = $route->calculateSegmentFare($pickup, $dropoff, $seatsRequested);
-            }
+            // The fare always comes from the driver's own stops, never from the rider's phone
+            $fare = $route->calculateSegmentFare($validated['pickup_stop'] ?? null, $dropoff, $seatsRequested);
 
             /** @var Booking $booking */
             $booking = Booking::create([
@@ -120,8 +133,8 @@ class BookingController extends Controller
                 'route_id' => $route->id,
                 'travel_date' => $travelDate,
                 'seats' => $seatsRequested,
-                'pickup_stop' => $validated['pickup_stop'] ?? $route->start_point,
-                'dropoff_stop' => $validated['dropoff_stop'] ?? null,
+                'pickup_stop' => $pickup,
+                'dropoff_stop' => $dropoff,
                 'fare_ils' => $fare,
                 'status' => 'confirmed',
                 'client_mutation_id' => $mutationId,
@@ -264,6 +277,7 @@ class BookingController extends Controller
                     'travel_date' => $b->travel_date ? Carbon::parse($b->travel_date)->toDateString() : $b->created_at->toDateString(),
                     'pickup_stop' => $b->pickup_stop,
                     'dropoff_stop' => $b->dropoff_stop,
+                    'closed_stop_reason' => $this->closedStopReason($b),
                     'fare_ils' => $b->fare_ils,
                     'status' => $b->status,
                     'status_arabic' => $b->status_arabic,
@@ -342,6 +356,10 @@ class BookingController extends Controller
             return response()->json(['error' => 'غير مصرح لك بإلغاء هذا الحجز'], 403);
         }
 
+        if ($booking->status !== 'confirmed') {
+            return $this->refuseStep($booking, 'لا يمكن إلغاء هذا الحجز.');
+        }
+
         $reason = $request->input('reason', 'تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة');
 
         $booking->update([
@@ -393,6 +411,15 @@ class BookingController extends Controller
             return response()->json(['error' => 'غير مصرح لك بتأكيد هذا الحجز'], 403);
         }
 
+        if ($booking->status !== 'confirmed') {
+            return $this->refuseStep($booking, 'لا يمكن تأكيد الصعود.');
+        }
+
+        // Bookings saved before travel dates existed have none and count as today's
+        if ($booking->travel_date && ! $booking->travel_date->isToday()) {
+            return response()->json(['ok' => false, 'error' => 'يمكنك تأكيد الصعود في يوم الرحلة فقط.'], 422);
+        }
+
         // Transition booking to boarded status
         $booking->update([
             'status' => 'boarded',
@@ -430,7 +457,8 @@ class BookingController extends Controller
     }
 
     /**
-     * Mark a booking as completed after reaching destination.
+     * Driver marks a boarded rider's trip as completed after reaching the destination,
+     * and may record the amount that was really collected.
      */
     public function completeBooking(Request $request, int $id): JsonResponse
     {
@@ -439,12 +467,16 @@ class BookingController extends Controller
         /** @var Booking $booking */
         $booking = Booking::with('route')->findOrFail($id);
 
-        if ($booking->route->driver_id !== $user->id && $booking->rider_id !== $user->id) {
+        if ($booking->route->driver_id !== $user->id) {
             return response()->json(['error' => 'غير مصرح لك بإنهاء هذا الحجز'], 403);
         }
 
+        if ($booking->status !== 'boarded') {
+            return $this->refuseStep($booking, 'لا يمكن إنهاء هذه الرحلة قبل تأكيد صعود الراكب.');
+        }
+
         $validated = $request->validate([
-            'fare_ils' => ['nullable', 'numeric', 'min:0'],
+            'fare_ils' => ['nullable', 'numeric', 'min:0', 'max:9999'],
         ]);
 
         $updates = ['status' => 'completed'];
@@ -471,7 +503,7 @@ class BookingController extends Controller
 
         // Notify rider to rate the trip
         $rider = $booking->rider;
-        if ($rider && $user->id !== $rider->id) {
+        if ($rider) {
             $rider->notify(new MishwarNotification(
                 title: 'اكتملت رحلتك بنجاح! ⭐',
                 message: "وصلت بالسلامة مع السائق {$booking->route?->driver?->name}. شاركنا تقييمك للرحلة لمساعدتنا في تحسين الخدمة.",
@@ -489,6 +521,28 @@ class BookingController extends Controller
             'status' => 'completed',
             'status_arabic' => 'مكتمل',
         ]);
+    }
+
+    /**
+     * Refuse a step this booking cannot take. A booking only moves from confirmed to boarded
+     * to completed, or from confirmed to cancelled.
+     */
+    private function refuseStep(Booking $booking, string $reason): JsonResponse
+    {
+        return response()->json([
+            'ok' => false,
+            'error' => "{$reason} حالة الحجز الآن: {$booking->status_arabic}.",
+        ], 422);
+    }
+
+    /**
+     * Why a stop of this booking closed after it was booked. Only matters while the trip is still ahead or under way.
+     */
+    private function closedStopReason(Booking $booking): ?string
+    {
+        return in_array($booking->status, ['confirmed', 'boarded'])
+            ? $this->gazetteer->closedReason($booking->pickup_stop, $booking->dropoff_stop)
+            : null;
     }
 
     /**
@@ -510,6 +564,7 @@ class BookingController extends Controller
         $driverPhone = in_array($booking->status, ['confirmed', 'boarded', 'completed']) ? $driver?->phone : null;
 
         $locationShare = $booking->locationShare;
+        $isLive = $isRideActive && $route?->hasLivePosition();
 
         return [
             'id' => $booking->id,
@@ -520,14 +575,15 @@ class BookingController extends Controller
             'seats' => $booking->seats,
             'pickup_stop' => $booking->pickup_stop,
             'dropoff_stop' => $booking->dropoff_stop,
+            'closed_stop_reason' => $this->closedStopReason($booking),
             'fare_ils' => $booking->fare_ils,
             'created_at' => $booking->created_at->toISOString(),
             'route' => $route ? [
                 'id' => $route->id,
                 'name' => $route->name,
-                'is_trip_active' => (bool) $route->is_trip_active,
-                'last_landmark' => $route->last_landmark,
-                'position_age_arabic' => $route->position_age_arabic,
+                'is_trip_active' => $isLive,
+                'last_landmark' => $isLive ? $route->last_landmark : null,
+                'position_age_arabic' => $isLive ? $route->position_age_arabic : null,
                 'drifting' => $driftInfo['drifting'],
                 'drift_alert' => $driftInfo['alert'] ?? null,
             ] : null,

@@ -108,16 +108,6 @@ class Milestone1Test extends TestCase
         $response->assertRedirect(route('driver.dashboard'));
         $this->assertEquals('driver', $user->fresh()->role);
         $this->assertEquals('0599123456', $user->fresh()->phone);
-
-        // Switch to rider role
-        $response = $this->actingAs($user)->post('/auth/role-choice', [
-            'role' => 'rider',
-            'phone' => '0569876543',
-        ]);
-
-        $response->assertRedirect(route('rider.home'));
-        $this->assertEquals('rider', $user->fresh()->role);
-        $this->assertEquals('0569876543', $user->fresh()->phone);
     }
 
     /**

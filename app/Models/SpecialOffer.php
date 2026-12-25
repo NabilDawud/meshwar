@@ -45,6 +45,14 @@ class SpecialOffer extends Model
         return $this->hasMany(ChatMessage::class, 'offer_id');
     }
 
+    /**
+     * Once the rider chooses an offer, only the rider and that driver can write to each other.
+     */
+    public function isChatOpen(): bool
+    {
+        return $this->request->status === 'open' || $this->request->accepted_offer_id === $this->id;
+    }
+
     public function getStatusArabicAttribute(): string
     {
         return match ($this->status) {

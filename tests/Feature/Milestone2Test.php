@@ -64,7 +64,7 @@ class Milestone2Test extends TestCase
         $this->assertNotNull($route);
         $this->assertEquals('on_route', $route->status);
         $this->assertCount(5, $route->stops);
-        $this->assertEquals('دوار العودة - وسط رفح', $route->stops[0]['name']);
+        $this->assertEquals('مواصي خان يونس - شارع الرشيد', $route->stops[0]['name']);
         $this->assertEquals(0, $route->stops[0]['fare_ils']);
         $this->assertEquals(20, $route->stops[4]['fare_ils']);
     }
@@ -139,15 +139,15 @@ class Milestone2Test extends TestCase
         $driver = User::factory()->create(['role' => 'driver']);
 
         $payload = [
-            'name' => 'رفح <-> غزة (صلاح الدين)',
-            'start_point' => 'دوار العودة',
+            'name' => 'المطاحن <-> بني سهيلا (صلاح الدين)',
+            'start_point' => 'مفترق المطاحن - السطر الشرقي',
             'first_trip_time' => '06:30',
             'stops' => [
                 [
                     'order' => 1,
-                    'name' => 'دوار العودة',
-                    'lat' => 31.2828,
-                    'lng' => 34.2536,
+                    'name' => 'مفترق المطاحن - السطر الشرقي',
+                    'lat' => 31.3850,
+                    'lng' => 34.3312,
                     'fare_ils' => 0,
                 ],
                 [
@@ -167,7 +167,7 @@ class Milestone2Test extends TestCase
 
         $route = DriverRoute::where('driver_id', $driver->id)->first();
         $this->assertNotNull($route);
-        $this->assertEquals('رفح <-> غزة (صلاح الدين)', $route->name);
+        $this->assertEquals('المطاحن <-> بني سهيلا (صلاح الدين)', $route->name);
         $this->assertCount(2, $route->stops);
         $this->assertEquals(5, $route->stops[1]['fare_ils']);
     }
@@ -218,7 +218,7 @@ class Milestone2Test extends TestCase
         $response->assertStatus(200);
         $response->assertSee('عجلة');
         $response->assertSee('10 ركاب');
-        $response->assertSee('رفح <-> غزة (عبر طريق صلاح الدين)');
-        $response->assertSee('دوار العودة');
+        $response->assertSee('خان يونس <-> غزة (عبر شارع الرشيد)');
+        $response->assertSee('مواصي خان يونس - شارع الرشيد');
     }
 }

@@ -8,6 +8,7 @@ use App\Notifications\MishwarNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 
 class LocationShareController extends Controller
 {
@@ -33,12 +34,23 @@ class LocationShareController extends Controller
             return response()->json(['error' => 'لا يمكن طلب الموقع لحجز غير مؤكد'], 422);
         }
 
+        if (in_array($booking->locationShare?->status, ['requested', 'active'], true)) {
+            return response()->json(['error' => 'لديك طلب موقع قائم لهذا الراكب.'], 422);
+        }
+
+        if (! RateLimiter::attempt("location-request:{$booking->id}", 1, fn () => true, 5 * 60)) {
+            return response()->json(['error' => 'يمكنك طلب موقع الراكب مرة واحدة كل 5 دقائق. حاول بعد قليل.'], 429);
+        }
+
         $share = LocationShare::updateOrCreate(
             ['booking_id' => $booking->id],
             [
                 'rider_id' => $booking->rider_id,
                 'driver_id' => $user->id,
                 'status' => 'requested',
+                'last_latitude' => null,
+                'last_longitude' => null,
+                'last_shared_at' => null,
                 'expires_at' => now()->addMinutes(15),
             ]
         );
@@ -82,6 +94,11 @@ class LocationShareController extends Controller
         $validated = $request->validate([
             'action' => ['required', 'string', 'in:accept,reject'],
         ]);
+
+        // A "no" always counts, but a "yes" only answers a request that is still waiting
+        if ($validated['action'] === 'accept' && $share->status !== 'requested') {
+            return response()->json(['error' => 'انتهى هذا الطلب، ولم تتم مشاركة موقعك. يمكن للسائق إرسال طلب جديد.'], 422);
+        }
 
         if ($validated['action'] === 'accept') {
             $share->update([

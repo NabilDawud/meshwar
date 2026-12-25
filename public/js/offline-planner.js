@@ -133,7 +133,8 @@ class OfflineTripPlanner {
                                 from: s1[fromIdx].name,
                                 to: candidate.name,
                                 fare_ils: fare1,
-                                vehicle: r1.vehicle
+                                vehicle: r1.vehicle,
+                                stops: leg1Stops
                             },
                             leg_2: {
                                 route_name: r2.name,
@@ -141,7 +142,8 @@ class OfflineTripPlanner {
                                 from: candidate.name,
                                 to: s2[toIdx].name,
                                 fare_ils: fare2,
-                                vehicle: r2.vehicle
+                                vehicle: r2.vehicle,
+                                stops: leg2Stops
                             }
                         });
                         break;

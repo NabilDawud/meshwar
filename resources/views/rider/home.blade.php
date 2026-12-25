@@ -91,7 +91,7 @@
                 >
                     <option value="">جميع نقاط الانطلاق</option>
                     <template x-for="item in landmarks" :key="item.id">
-                        <option :value="item.name_ar" x-text="item.name_ar"></option>
+                        <option :value="item.name_ar" x-text="stopLabel(item)"></option>
                     </template>
                 </select>
             </div>
@@ -106,7 +106,7 @@
                 >
                     <option value="">جميع نقاط الوصول</option>
                     <template x-for="item in landmarks" :key="item.id">
-                        <option :value="item.name_ar" x-text="item.name_ar"></option>
+                        <option :value="item.name_ar" x-text="stopLabel(item)"></option>
                     </template>
                 </select>
             </div>
@@ -133,6 +133,8 @@
                 </div>
             </div>
         </div>
+
+        @include('rides.near-danger-note')
 
         <!-- Directional Filter Toggle (Option 2) -->
         <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60" x-show="searchFrom && searchTo">
@@ -257,7 +259,13 @@
                             </span>
                         </div>
                     </template>
-                    <template x-if="!vehicle.is_future_date">
+                    <template x-if="!vehicle.is_future_date && !vehicle.is_trip_active">
+                        <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300">
+                            <span>لا توجد رحلة جارية الآن. نقطة الانطلاق:</span>
+                            <span class="font-bold" x-text="vehicle.start_point"></span>
+                        </div>
+                    </template>
+                    <template x-if="!vehicle.is_future_date && vehicle.is_trip_active">
                         <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between text-xs">
                             <div class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
                                 <span class="text-base">📍</span>
@@ -276,7 +284,7 @@
                         <span class="font-bold shrink-0">المحطات:</span>
                         <template x-for="(stop, sIdx) in vehicle.stops" :key="sIdx">
                             <span class="shrink-0 flex items-center gap-1">
-                                <span x-text="stop.name" class="text-slate-600 dark:text-slate-300"></span>
+                                <span x-text="stopLabel(stop)" class="text-slate-600 dark:text-slate-300"></span>
                                 <span x-show="sIdx < vehicle.stops.length - 1">←</span>
                             </span>
                         </template>
@@ -436,7 +444,7 @@
                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <template x-for="(stop, sIdx) in (modalVehicle?.stops || [])" :key="'p_' + sIdx">
-                        <option :value="stop.name" x-text="stop.name + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
+                        <option :value="stop.name" x-text="stopLabel(stop) + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
                     </template>
                 </select>
             </div>
@@ -450,9 +458,13 @@
                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <template x-for="(stop, sIdx) in (modalVehicle?.stops || [])" :key="'d_' + sIdx">
-                        <option :value="stop.name" x-text="stop.name + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
+                        <option :value="stop.name" x-text="stopLabel(stop) + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
                     </template>
                 </select>
+            </div>
+
+            <div x-show="modalVehicle?.stops?.some(stop => stop.status === 'warning')">
+                @include('rides.near-danger-note')
             </div>
 
             <!-- Seat Count Selector -->
@@ -590,6 +602,7 @@ function riderHome() {
 
         async fetchGazetteer() {
             try {
+                await phoneStorage.olderStopsGone;
                 const gRes = await fetch('{{ route('api.gazetteer') }}');
                 const gData = await gRes.json();
                 if (gData.ok) {
@@ -739,18 +752,24 @@ function riderHome() {
                     (isAjala ? 'bg-amber-500 border-2 border-white' : 'bg-teal-600 border-2 border-white');
                 el.innerText = isAjala ? '🛞' : '🚐';
 
-                const popupHtml = `
-                    <div style="direction: rtl; text-align: right; font-family: 'Cairo', sans-serif; padding: 4px;">
-                        <b style="font-size: 13px;">${pin.vehicle_type_arabic} - ${pin.free_seats} مقاعد</b><br>
-                        <span style="font-size: 11px; color: #475569;">${pin.route_name}</span><br>
-                        <span style="font-size: 11px; color: #0d9488; font-weight: bold;">آخر موقع: ${pin.last_landmark}</span><br>
-                        <span style="font-size: 10px; color: #64748b;">⏱️ ${pin.position_age_arabic}</span>
-                    </div>
-                `;
+                // Drivers type these names, so each line is added as text and never as HTML
+                const popup = document.createElement('div');
+                popup.style.cssText = "direction: rtl; text-align: right; font-family: 'Cairo', sans-serif; padding: 4px;";
+                [
+                    ['font-size: 13px; font-weight: bold;', `${pin.vehicle_type_arabic} - ${pin.free_seats} مقاعد`],
+                    ['font-size: 11px; color: #475569;', pin.route_name],
+                    ['font-size: 11px; color: #0d9488; font-weight: bold;', `آخر موقع: ${pin.last_landmark}`],
+                    ['font-size: 10px; color: #64748b;', `⏱️ ${pin.position_age_arabic}`]
+                ].forEach(([style, text]) => {
+                    const line = document.createElement('div');
+                    line.style.cssText = style;
+                    line.textContent = text;
+                    popup.appendChild(line);
+                });
 
                 const marker = new maplibregl.Marker({ element: el })
                     .setLngLat([pin.lng, pin.lat])
-                    .setPopup(new maplibregl.Popup({ offset: 15 }).setHTML(popupHtml))
+                    .setPopup(new maplibregl.Popup({ offset: 15 }).setDOMContent(popup))
                     .addTo(this.map);
 
                 el.addEventListener('click', () => {
@@ -763,7 +782,7 @@ function riderHome() {
 
         zoomToVehicle(vehicle) {
             this.selectedVehicleId = vehicle.vehicle_id;
-            if (this.map) {
+            if (this.map && vehicle.is_trip_active) {
                 this.map.flyTo({
                     center: [vehicle.last_longitude, vehicle.last_latitude],
                     zoom: 13,
@@ -819,16 +838,9 @@ function riderHome() {
             const pFare = (pickupStop && pickupStop.fare_ils !== undefined) ? Number(pickupStop.fare_ils) : 0;
             const dFare = (dropoffStop && dropoffStop.fare_ils !== undefined) ? Number(dropoffStop.fare_ils) : 0;
 
-            let diff = Math.abs(dFare - pFare);
-            if (diff <= 0) {
-                diff = dFare || 2;
-            }
-            if (diff < 2) {
-                diff = 2;
-            }
-
-            this.modalUnitFare = diff;
-            this.modalTotalFare = diff * this.modalSeats;
+            // Same sum as DriverRoute::calculateSegmentFare, which decides the fare that is saved
+            this.modalUnitFare = Math.abs(dFare - pFare) || 2;
+            this.modalTotalFare = this.modalUnitFare * this.modalSeats;
         },
 
         closeBookingModal() {
