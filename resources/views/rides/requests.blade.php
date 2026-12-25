@@ -201,6 +201,7 @@ function specialRequestsState() {
         showCreateModal: false,
         submitting: false,
         outboxRequest: null,
+        syncing: false,
         syncNotification: null,
         pagination: {
             current_page: 1,
@@ -247,7 +248,9 @@ function specialRequestsState() {
         },
 
         async syncOutbox() {
-            if (!this.outboxRequest || !navigator.onLine) return;
+            // The page can ask for this twice at once, for example while it loads
+            if (!this.outboxRequest || !navigator.onLine || this.syncing) return;
+            this.syncing = true;
 
             try {
                 const res = await fetch('{{ route('api.requests.store') }}', {
@@ -276,6 +279,8 @@ function specialRequestsState() {
                 }
             } catch (err) {
                 console.warn('Sync request outbox failed, will retry next time online', err);
+            } finally {
+                this.syncing = false;
             }
         },
 
