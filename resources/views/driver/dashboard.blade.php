@@ -709,28 +709,36 @@ function driverDashboard(initialData) {
                     clearInterval(this.tripTimer);
                     this.tripTimer = null;
                 }
-                if (this.lastSentPoint) {
-                    try {
-                        await fetch('{{ route('api.driver.position') }}', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json',
-                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
-                                'Accept': 'application/json'
-                            },
-                            body: JSON.stringify({
-                                lat: this.lastSentPoint.lat,
-                                lng: this.lastSentPoint.lng,
-                                is_trip_active: false
-                            })
-                        });
-                    } catch (e) {}
+                try {
+                    const res = await fetch('{{ route('api.driver.position') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ is_trip_active: false })
+                    });
+                    if (!res.ok) throw new Error('Trip not ended: ' + res.status);
+                    this.lastSentPoint = null;
+                    this.lastLandmark = '';
+                    this.lastPositionAge = '';
+                } catch (e) {
+                    // Riders can still see the vehicle, so the page must not say that the trip is over
+                    this.isTripActive = true;
+                    this.showToast('⚠️ لم يتم إنهاء الرحلة، وما زال آخر موقع لك ظاهراً للركاب. تحقق من الاتصال وحاول مرة أخرى.');
                 }
             }
         },
 
         async broadcastCurrentPosition() {
             const sendPos = async (rawLat, rawLng, landmarkName) => {
+                // The phone can answer after the driver has already ended the trip
+                if (!this.isTripActive) {
+                    this.isBroadcasting = false;
+                    return;
+                }
+
                 const lat = window.GazaGeoSync ? window.GazaGeoSync.quantize(rawLat) : Math.round(rawLat * 1e5) / 1e5;
                 const lng = window.GazaGeoSync ? window.GazaGeoSync.quantize(rawLng) : Math.round(rawLng * 1e5) / 1e5;
 

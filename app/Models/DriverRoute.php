@@ -12,6 +12,24 @@ class DriverRoute extends Model
     use HasFactory;
 
     /**
+     * After this long without a word from the driver's phone, the trip counts as over.
+     */
+    public const int SILENT_TRIP_HOURS = 2;
+
+    /**
+     * How a route looks with no live trip. The last position may be the driver's home, so it is never kept.
+     *
+     * @var array<string, mixed>
+     */
+    public const array NO_LIVE_TRIP = [
+        'is_trip_active' => false,
+        'last_latitude' => null,
+        'last_longitude' => null,
+        'last_landmark' => null,
+        'last_position_at' => null,
+    ];
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var array<int, string>
@@ -111,6 +129,17 @@ class DriverRoute extends Model
         $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;
 
         return max(0, $totalCapacity - $this->bookedSeatsCount());
+    }
+
+    /**
+     * Whether the vehicle is on a live trip, so that its position may be shown to riders.
+     */
+    public function hasLivePosition(): bool
+    {
+        return $this->is_trip_active
+            && $this->last_latitude !== null
+            && $this->last_position_at !== null
+            && $this->last_position_at->isAfter(now()->subHours(self::SILENT_TRIP_HOURS));
     }
 
     /**

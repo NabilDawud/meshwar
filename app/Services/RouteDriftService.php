@@ -19,7 +19,7 @@ class RouteDriftService
     public function checkDrift(DriverRoute $route): array
     {
         // Only evaluate drift if the trip is actively running and GPS is recorded
-        if (! $route->is_trip_active || ! $route->last_latitude || ! $route->last_longitude) {
+        if (! $route->hasLivePosition()) {
             return [
                 'drifting' => false,
                 'distance_meters' => 0.0,

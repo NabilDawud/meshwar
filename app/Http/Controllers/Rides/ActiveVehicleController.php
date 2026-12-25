@@ -15,7 +15,7 @@ class ActiveVehicleController extends Controller
 {
     /**
      * Ultra-lightweight endpoint for MapLibre map pins.
-     * Returns only essential coordinates, type, and age for every active vehicle (< 5 KB gzipped).
+     * Returns only essential coordinates, type, and age for every vehicle on a live trip (< 5 KB gzipped).
      */
     public function mapPins(Request $request): JsonResponse
     {
@@ -32,23 +32,22 @@ class ActiveVehicleController extends Controller
                 }
                 $route = $driver->driverRoute;
 
-                return $route && in_array($route->status, ['on_route', 'temporary_route']) && ! empty($route->stops);
+                return $route && in_array($route->status, ['on_route', 'temporary_route']) && $route->hasLivePosition();
             })
             ->map(function (Vehicle $vehicle) {
                 $route = $vehicle->driver->driverRoute;
-                $firstStop = $route->stops[0] ?? ['name' => 'نقطة الانطلاق', 'lat' => 31.3456, 'lng' => 34.3182];
                 $bookedSeats = $route->confirmedBookings ? $route->confirmedBookings->sum('seats') : 0;
                 $freeSeats = max(0, (int) $vehicle->seat_count - $bookedSeats);
 
                 return [
                     'vehicle_id' => $vehicle->id,
-                    'lat' => round((float) ($route->last_latitude ?? $firstStop['lat']), 5),
-                    'lng' => round((float) ($route->last_longitude ?? $firstStop['lng']), 5),
+                    'lat' => round($route->last_latitude, 5),
+                    'lng' => round($route->last_longitude, 5),
                     'vehicle_type' => $vehicle->type,
                     'vehicle_type_arabic' => $vehicle->type_arabic,
                     'free_seats' => $freeSeats,
                     'route_name' => $route->name,
-                    'last_landmark' => $route->last_landmark ?? $firstStop['name'],
+                    'last_landmark' => $route->last_landmark,
                     'position_age_arabic' => $route->position_age_arabic,
                 ];
             })
@@ -315,10 +314,10 @@ class ActiveVehicleController extends Controller
     {
         $driver = $vehicle->driver;
         $route = $vehicle->resolved_route ?? $driver->driverRoute ?? $driver->driverRoutes?->first();
-        $firstStop = $route->stops[0] ?? ['name' => 'نقطة الانطلاق', 'lat' => 31.3456, 'lng' => 34.3182];
 
         $freeSeats = $vehicle->free_seats ?? (int) $vehicle->seat_count;
         $isFutureDate = (bool) ($vehicle->is_future_date ?? false);
+        $isLive = ! $isFutureDate && $route->hasLivePosition();
 
         $ratings = $driver->relationLoaded('ratingsReceived')
             ? $driver->ratingsReceived
@@ -352,19 +351,23 @@ class ActiveVehicleController extends Controller
             'first_trip_time' => $route->first_trip_time,
             'status' => $route->status,
             'status_arabic' => $route->status_arabic,
-            'is_trip_active' => (bool) $route->is_trip_active,
+            'is_trip_active' => $isLive,
             'is_two_way' => (bool) $route->isTwoWay(),
             'active_direction' => $route->active_direction ?? 'outbound',
             'active_direction_arabic' => $route->active_direction_arabic,
             'direction_match' => $vehicle->direction_match ?? 'active',
             'direction_match_arabic' => $vehicle->direction_match_arabic ?? 'متجه لوجهتك الآن',
             'segment_fare_ils' => isset($vehicle->segment_fare_ils) ? (float) $vehicle->segment_fare_ils : (float) $route->calculateSegmentFare(null, null, 1),
-            'last_latitude' => $isFutureDate ? null : round((float) ($route->last_latitude ?? $firstStop['lat']), 5),
-            'last_longitude' => $isFutureDate ? null : round((float) ($route->last_longitude ?? $firstStop['lng']), 5),
-            'last_landmark' => $isFutureDate ? ($firstStop['name'] ?? null) : ($route->last_landmark ?? $firstStop['name']),
-            'last_position_at' => $isFutureDate ? null : $route->last_position_at?->toISOString(),
-            'position_age_minutes' => $isFutureDate ? null : ($route->position_age_minutes ?? 0),
-            'position_age_arabic' => $isFutureDate ? 'رحلة مجدولة' : $route->position_age_arabic,
+            'last_latitude' => $isLive ? round($route->last_latitude, 5) : null,
+            'last_longitude' => $isLive ? round($route->last_longitude, 5) : null,
+            'last_landmark' => $isLive ? $route->last_landmark : null,
+            'last_position_at' => $isLive ? $route->last_position_at->toISOString() : null,
+            'position_age_minutes' => $isLive ? $route->position_age_minutes : null,
+            'position_age_arabic' => match (true) {
+                $isFutureDate => 'رحلة مجدولة',
+                $isLive => $route->position_age_arabic,
+                default => 'غير متوفر',
+            },
             'stops' => $route->stops ?? [],
         ];
     }

@@ -257,7 +257,13 @@
                             </span>
                         </div>
                     </template>
-                    <template x-if="!vehicle.is_future_date">
+                    <template x-if="!vehicle.is_future_date && !vehicle.is_trip_active">
+                        <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300">
+                            <span>لا توجد رحلة جارية الآن. نقطة الانطلاق:</span>
+                            <span class="font-bold" x-text="vehicle.start_point"></span>
+                        </div>
+                    </template>
+                    <template x-if="!vehicle.is_future_date && vehicle.is_trip_active">
                         <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between text-xs">
                             <div class="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
                                 <span class="text-base">📍</span>
@@ -769,7 +775,7 @@ function riderHome() {
 
         zoomToVehicle(vehicle) {
             this.selectedVehicleId = vehicle.vehicle_id;
-            if (this.map) {
+            if (this.map && vehicle.is_trip_active) {
                 this.map.flyTo({
                     center: [vehicle.last_longitude, vehicle.last_latitude],
                     zoom: 13,

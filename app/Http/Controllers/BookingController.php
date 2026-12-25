@@ -531,6 +531,7 @@ class BookingController extends Controller
         $driverPhone = in_array($booking->status, ['confirmed', 'boarded', 'completed']) ? $driver?->phone : null;
 
         $locationShare = $booking->locationShare;
+        $isLive = $isRideActive && $route?->hasLivePosition();
 
         return [
             'id' => $booking->id,
@@ -546,9 +547,9 @@ class BookingController extends Controller
             'route' => $route ? [
                 'id' => $route->id,
                 'name' => $route->name,
-                'is_trip_active' => (bool) $route->is_trip_active,
-                'last_landmark' => $route->last_landmark,
-                'position_age_arabic' => $route->position_age_arabic,
+                'is_trip_active' => $isLive,
+                'last_landmark' => $isLive ? $route->last_landmark : null,
+                'position_age_arabic' => $isLive ? $route->position_age_arabic : null,
                 'drifting' => $driftInfo['drifting'],
                 'drift_alert' => $driftInfo['alert'] ?? null,
             ] : null,

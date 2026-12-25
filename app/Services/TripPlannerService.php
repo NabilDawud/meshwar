@@ -285,6 +285,7 @@ class TripPlannerService
     protected function formatVehicleData(DriverRoute $route): array
     {
         $vehicle = $route->driver?->vehicle;
+        $isLive = $route->hasLivePosition();
 
         return [
             'type' => $vehicle?->type ?? 'ajala',
@@ -293,9 +294,9 @@ class TripPlannerService
             'photo' => $vehicle?->photos[0] ?? '/images/sample-ajala.svg',
             'license_plate' => $vehicle?->license_plate ?? 'غزة',
             'driver_name' => $route->driver?->name ?? 'سائق مشوار',
-            'is_trip_active' => (bool) $route->is_trip_active,
-            'last_landmark' => $route->last_landmark ?? $route->start_point,
-            'position_age_arabic' => $route->position_age_arabic,
+            'is_trip_active' => $isLive,
+            'last_landmark' => $isLive ? $route->last_landmark : null,
+            'position_age_arabic' => $isLive ? $route->position_age_arabic : null,
         ];
     }
 }

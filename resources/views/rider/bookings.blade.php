@@ -165,7 +165,7 @@
                         <span class="text-2xl">🚗</span>
                         <div>
                             <span class="text-xs font-bold text-slate-800 dark:text-slate-100 block" x-text="b.driver ? b.driver.name : 'السائق'"></span>
-                            <span class="text-[11px] text-slate-400" x-text="b.route ? b.route.last_landmark + ' (' + b.route.position_age_arabic + ')' : ''"></span>
+                            <span class="text-[11px] text-slate-400" x-text="b.route && b.route.last_landmark ? b.route.last_landmark + ' (' + b.route.position_age_arabic + ')' : ''"></span>
                         </div>
                     </div>
 
@@ -380,8 +380,10 @@ function riderBookingsState(config) {
                             body: JSON.stringify({ lat: lat, lng: lng })
                         }).catch(() => {});
                     }
-                    this.fetchBookings();
+                } else {
+                    this.syncNotification = { ok: false, message: data.error };
                 }
+                this.fetchBookings();
             } catch (err) {
                 console.error('Failed to respond to location share', err);
             }

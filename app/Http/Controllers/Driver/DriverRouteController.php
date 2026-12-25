@@ -231,7 +231,7 @@ class DriverRouteController extends Controller
 
     /**
      * Broadcast live GPS position during active trip.
-     * Only updates when driver is online and trip is active.
+     * Ending the trip deletes the last position instead of saving it again.
      */
     public function updatePosition(Request $request): JsonResponse
     {
@@ -247,11 +247,21 @@ class DriverRouteController extends Controller
         }
 
         $validated = $request->validate([
-            'lat' => ['required', 'numeric', 'between:31.1,31.7'],
-            'lng' => ['required', 'numeric', 'between:34.1,34.6'],
+            'lat' => ['required_unless:is_trip_active,false', 'numeric', 'between:31.1,31.7'],
+            'lng' => ['required_unless:is_trip_active,false', 'numeric', 'between:34.1,34.6'],
             'landmark' => ['nullable', 'string', 'max:150'],
             'is_trip_active' => ['nullable', 'boolean'],
         ]);
+
+        if (! ($validated['is_trip_active'] ?? $route->is_trip_active)) {
+            $route->update(DriverRoute::NO_LIVE_TRIP);
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'انتهت الرحلة وتم حذف آخر موقع',
+                'position' => null,
+            ]);
+        }
 
         $lat = round((float) $validated['lat'], 5);
         $lng = round((float) $validated['lng'], 5);
@@ -260,7 +270,7 @@ class DriverRouteController extends Controller
             'last_latitude' => $lat,
             'last_longitude' => $lng,
             'last_landmark' => $validated['landmark'] ?? $route->last_landmark,
-            'is_trip_active' => $validated['is_trip_active'] ?? $route->is_trip_active,
+            'is_trip_active' => true,
             'last_position_at' => now(),
         ]);
 
@@ -319,7 +329,7 @@ class DriverRouteController extends Controller
 
         $targetRoute = DriverRoute::where('driver_id', $user->id)->findOrFail($id);
 
-        $user->driverRoutes()->where('id', '!=', $id)->update(['is_active' => false]);
+        $user->driverRoutes()->where('id', '!=', $id)->update(['is_active' => false, ...DriverRoute::NO_LIVE_TRIP]);
         $targetRoute->update(['is_active' => true]);
 
         return response()->json([

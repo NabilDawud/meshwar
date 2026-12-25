@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -50,6 +51,16 @@ class LocationShare extends Model
     }
 
     /**
+     * A request or share that has run out reads as ended at once, without waiting for the clean-up command.
+     */
+    protected function status(): Attribute
+    {
+        return Attribute::get(fn (?string $status): ?string => in_array($status, ['requested', 'active'], true) && $this->isExpired()
+            ? 'ended'
+            : $status);
+    }
+
+    /**
      * Check if the temporary location share has reached its 15-minute expiration.
      */
     public function isExpired(): bool
@@ -64,7 +75,7 @@ class LocationShare extends Model
      */
     public function isActive(): bool
     {
-        return $this->status === 'active' && ! $this->isExpired();
+        return $this->status === 'active';
     }
 
     /**
@@ -72,10 +83,6 @@ class LocationShare extends Model
      */
     public function getStatusArabicAttribute(): string
     {
-        if ($this->status === 'active' && $this->isExpired()) {
-            return 'انتهت الصلاحية تلقائياً';
-        }
-
         return match ($this->status) {
             'requested' => 'بانتظار موافقة الراكب',
             'active' => 'مشاركة نشطة',
