@@ -88,8 +88,13 @@
         </template>
     </div>
 
+    <!-- Closed Chat Note -->
+    <p x-show="chatData?.can_send === false" x-cloak class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold text-center shrink-0">
+        أُغلقت هذه المحادثة بعد اختيار عرض آخر لهذا المشوار.
+    </p>
+
     <!-- Message Input Bar -->
-    <form @submit.prevent="sendMessage" class="p-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg flex items-center gap-2 shrink-0">
+    <form x-show="chatData?.can_send !== false" @submit.prevent="sendMessage" class="p-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg flex items-center gap-2 shrink-0">
         <input 
             type="text" 
             x-model="newMessage" 
@@ -174,6 +179,11 @@ function chatThreadState(offerId) {
                 if (res.ok) {
                     const data = await res.json();
                     this.chatData = data;
+
+                    // A message still waiting in a closed chat can never be sent
+                    if (data.can_send === false) {
+                        localStorage.removeItem('meshwar_chat_outbox_' + this.offerId);
+                    }
 
                     // Merge server messages with pending outbox
                     const serverMessages = data.messages || [];

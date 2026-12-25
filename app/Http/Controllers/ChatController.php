@@ -60,6 +60,7 @@ class ChatController extends Controller
             'price_ils' => (float) $offer->price_ils,
             'status' => $offer->status,
             'status_arabic' => $offer->status_arabic,
+            'can_send' => $offer->isChatOpen(),
             'other_party' => [
                 'name' => $isDriver ? $offer->request->rider->name : $offer->driver->name,
                 'phone' => $otherPartyPhone,
@@ -86,6 +87,10 @@ class ChatController extends Controller
 
         if ($user->id !== $offer->driver_id && $user->id !== $offer->request->rider_id) {
             return response()->json(['error' => 'غير مصرح لك بالإرسال في هذه المحادثة'], 403);
+        }
+
+        if (! $offer->isChatOpen()) {
+            return response()->json(['error' => 'أُغلقت هذه المحادثة بعد اختيار عرض آخر لهذا المشوار.'], 422);
         }
 
         $validated = $request->validate([

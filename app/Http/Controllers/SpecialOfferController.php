@@ -26,7 +26,7 @@ class SpecialOfferController extends Controller
         /** @var SpecialRequest $specialRequest */
         $specialRequest = SpecialRequest::findOrFail($requestId);
 
-        if ($specialRequest->status !== 'open') {
+        if (! $specialRequest->isAwaitingOffers()) {
             return response()->json(['error' => 'عذراً، هذا الطلب لم يعد متاحاً لتلقي العروض'], 422);
         }
 

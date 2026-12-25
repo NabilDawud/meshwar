@@ -503,6 +503,7 @@ function driverOffersState() {
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
             const remaining = [];
+            let refused = 0;
             for (const item of this.outboxOffers) {
                 try {
                     const res = await fetch(`/api/requests/${item.requestId}/offers`, {
@@ -514,7 +515,11 @@ function driverOffersState() {
                         },
                         body: JSON.stringify(item.payload)
                     });
-                    if (!res.ok) remaining.push(item);
+                    if (res.status === 422) {
+                        refused++;
+                    } else if (!res.ok) {
+                        remaining.push(item);
+                    }
                 } catch(e) {
                     remaining.push(item);
                 }
@@ -522,7 +527,10 @@ function driverOffersState() {
 
             this.outboxOffers = remaining;
             this.saveOutbox();
-            if (remaining.length === 0) {
+            if (refused > 0) {
+                this.notification = '⚠️ لم يُرسل عرض كان في الانتظار، لأن الطلب أُغلق أو مضى موعده.';
+                this.fetchRequests();
+            } else if (remaining.length === 0) {
                 this.notification = '✓ تم إرسال جميع عروض الأسعار المعلقة بنجاح!';
                 this.fetchRequests();
             }

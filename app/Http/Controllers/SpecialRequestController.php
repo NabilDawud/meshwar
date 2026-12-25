@@ -36,10 +36,10 @@ class SpecialRequestController extends Controller
                         });
                 });
             } elseif ($tab === 'open') {
-                $query->where('status', 'open');
+                $query->awaitingOffers();
             } else {
                 $query->where(function ($q) use ($user) {
-                    $q->where('status', 'open')
+                    $q->awaitingOffers()
                         ->orWhereHas('offers', fn ($sub) => $sub->where('driver_id', $user->id));
                 });
             }
@@ -51,7 +51,7 @@ class SpecialRequestController extends Controller
                 ->orderBy('id', 'desc');
 
             $acceptedTotal = SpecialRequest::whereHas('offers', fn ($sub) => $sub->where('driver_id', $user->id)->where('status', 'accepted'))->count();
-            $openTotal = SpecialRequest::where('status', 'open')->count();
+            $openTotal = SpecialRequest::awaitingOffers()->count();
 
             if ($request->has('page')) {
                 $paginated = $query->paginate($this->pageSize($request, 8));
@@ -217,13 +217,7 @@ class SpecialRequestController extends Controller
             return response()->json(['ok' => false, 'error' => 'هذا التاريخ مضى. اختر اليوم أو يوماً بعده.'], 422);
         }
 
-        // Riders can't cancel a request yet, so one whose day has passed no longer counts
-        $openRequests = SpecialRequest::where('rider_id', $user->id)
-            ->where('status', 'open')
-            ->whereDate('departure_date', '>=', today())
-            ->count();
-
-        if ($openRequests >= SpecialRequest::MAX_OPEN_PER_RIDER) {
+        if (SpecialRequest::where('rider_id', $user->id)->awaitingOffers()->count() >= SpecialRequest::MAX_OPEN_PER_RIDER) {
             return response()->json([
                 'ok' => false,
                 'error' => 'لديك '.SpecialRequest::MAX_OPEN_PER_RIDER.' طلبات مفتوحة، وهو الحد الأقصى. يمكنك نشر طلب جديد بعد قبول عرض على أحدها أو مرور موعده.',
@@ -263,6 +257,10 @@ class SpecialRequestController extends Controller
 
         if ($user->role === 'driver') {
             $myOffer = $specialRequest->offers->where('driver_id', $user->id)->first();
+
+            if (! $myOffer && ! $specialRequest->isAwaitingOffers()) {
+                return response()->json(['error' => 'غير مصرح لك بعرض هذا الطلب'], 403);
+            }
 
             // Privacy Rule: Rider phone revealed ONLY if driver's offer is accepted
             $isAcceptedDriver = ($myOffer && $myOffer->status === 'accepted') || ($specialRequest->accepted_offer_id && $myOffer && $specialRequest->accepted_offer_id === $myOffer->id);
