@@ -23,6 +23,13 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // A warning and not an error, so that a start command which still loads demo data cannot stop the site
+        if (app()->isProduction()) {
+            $this->command?->warn('Demo data is never loaded in production.');
+
+            return;
+        }
+
         // 1. Seed Demo Driver 1 (Abu Ahmed)
         $driver1 = User::updateOrCreate(
             ['email' => 'driver@meshwar.local'],
