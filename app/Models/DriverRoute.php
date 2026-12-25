@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\GazetteerService;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -80,6 +82,48 @@ class DriverRoute extends Model
             'last_longitude' => 'float',
             'last_position_at' => 'datetime',
         ];
+    }
+
+    /**
+     * The stops people can use now. A closed stop stays saved, so it comes back when it opens again.
+     *
+     * @return Attribute<list<mixed>, never>
+     */
+    protected function stops(): Attribute
+    {
+        return Attribute::get(fn (?string $saved): array => app(GazetteerService::class)->usable($this->fromJson($saved) ?? []));
+    }
+
+    /**
+     * Where the route starts now: the first open stop when the saved start is closed.
+     *
+     * @return Attribute<string|null, never>
+     */
+    protected function startPoint(): Attribute
+    {
+        return Attribute::get(fn (?string $saved): ?string => app(GazetteerService::class)->closedReason($saved) === null
+            ? $saved
+            : ($this->stops[0]['name'] ?? $saved));
+    }
+
+    /**
+     * Saved stops that nobody can use now because they are closed.
+     *
+     * @return list<string>
+     */
+    public function closedStopNames(): array
+    {
+        $saved = $this->fromJson($this->attributes['stops'] ?? null) ?? [];
+
+        return array_values(array_diff(array_column($saved, 'name'), array_column($this->stops, 'name')));
+    }
+
+    /**
+     * Whether riders can travel on this route. A trip needs at least two open stops.
+     */
+    public function hasTrip(): bool
+    {
+        return count($this->stops) >= 2;
     }
 
     /**

@@ -70,7 +70,7 @@ class Milestone3Test extends TestCase
         $this->assertEquals('ajala', $first['vehicle_type']);
         $this->assertGreaterThanOrEqual(1, $first['free_seats']);
         $this->assertNotEmpty($first['photo']);
-        $this->assertEquals('دوار بني سهيلا', $first['last_landmark']);
+        $this->assertEquals('بحر دير البلح - شارع الرشيد', $first['last_landmark']);
         $this->assertMatchesRegularExpression('/(الآن|منذ)/', $first['position_age_arabic']);
 
         // Byte Budget Assertion (< 10 KB / 10240 bytes)
@@ -86,7 +86,7 @@ class Milestone3Test extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         // Matching query
-        $matching = $this->getJson('/api/rides/active-vehicles?from=دوار العودة&to=ميدان فلسطين');
+        $matching = $this->getJson('/api/rides/active-vehicles?from=مواصي خان يونس&to=ميدان فلسطين');
         $matching->assertStatus(200);
         $this->assertEquals(1, $matching->json('count'));
 

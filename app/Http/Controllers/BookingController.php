@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\DriverRoute;
 use App\Models\User;
 use App\Notifications\MishwarNotification;
+use App\Services\GazetteerService;
 use App\Services\RouteDriftService;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
@@ -18,7 +19,8 @@ use Illuminate\Support\Facades\DB;
 class BookingController extends Controller
 {
     public function __construct(
-        protected RouteDriftService $driftService
+        protected RouteDriftService $driftService,
+        protected GazetteerService $gazetteer,
     ) {}
 
     /**
@@ -84,6 +86,14 @@ class BookingController extends Controller
         return DB::transaction(function () use ($user, $validated, $seatsRequested, $mutationId, $travelDate, $isToday) {
             /** @var DriverRoute $route */
             $route = DriverRoute::with('driver.vehicle')->lockForUpdate()->findOrFail($validated['route_id']);
+            $pickup = $validated['pickup_stop'] ?? $route->start_point;
+            $dropoff = $validated['dropoff_stop'] ?? null;
+            $closed = $this->gazetteer->closedReason($pickup, $dropoff);
+
+            if ($closed !== null) {
+                return response()->json(['ok' => false, 'error' => "{$closed} اختر محطة أخرى."], 422);
+            }
+
             $vehicle = $route->driver?->vehicle;
 
             $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;
@@ -115,7 +125,7 @@ class BookingController extends Controller
             }
 
             // The fare always comes from the driver's own stops, never from the rider's phone
-            $fare = $route->calculateSegmentFare($validated['pickup_stop'] ?? null, $validated['dropoff_stop'] ?? null, $seatsRequested);
+            $fare = $route->calculateSegmentFare($validated['pickup_stop'] ?? null, $dropoff, $seatsRequested);
 
             /** @var Booking $booking */
             $booking = Booking::create([
@@ -123,8 +133,8 @@ class BookingController extends Controller
                 'route_id' => $route->id,
                 'travel_date' => $travelDate,
                 'seats' => $seatsRequested,
-                'pickup_stop' => $validated['pickup_stop'] ?? $route->start_point,
-                'dropoff_stop' => $validated['dropoff_stop'] ?? null,
+                'pickup_stop' => $pickup,
+                'dropoff_stop' => $dropoff,
                 'fare_ils' => $fare,
                 'status' => 'confirmed',
                 'client_mutation_id' => $mutationId,
@@ -267,6 +277,7 @@ class BookingController extends Controller
                     'travel_date' => $b->travel_date ? Carbon::parse($b->travel_date)->toDateString() : $b->created_at->toDateString(),
                     'pickup_stop' => $b->pickup_stop,
                     'dropoff_stop' => $b->dropoff_stop,
+                    'closed_stop_reason' => $this->closedStopReason($b),
                     'fare_ils' => $b->fare_ils,
                     'status' => $b->status,
                     'status_arabic' => $b->status_arabic,
@@ -525,6 +536,16 @@ class BookingController extends Controller
     }
 
     /**
+     * Why a stop of this booking closed after it was booked. Only matters while the trip is still ahead or under way.
+     */
+    private function closedStopReason(Booking $booking): ?string
+    {
+        return in_array($booking->status, ['confirmed', 'boarded'])
+            ? $this->gazetteer->closedReason($booking->pickup_stop, $booking->dropoff_stop)
+            : null;
+    }
+
+    /**
      * Format a booking payload for the rider, applying strict privacy gating.
      *
      * @return array<string, mixed>
@@ -554,6 +575,7 @@ class BookingController extends Controller
             'seats' => $booking->seats,
             'pickup_stop' => $booking->pickup_stop,
             'dropoff_stop' => $booking->dropoff_stop,
+            'closed_stop_reason' => $this->closedStopReason($booking),
             'fare_ils' => $booking->fare_ils,
             'created_at' => $booking->created_at->toISOString(),
             'route' => $route ? [

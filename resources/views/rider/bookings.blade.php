@@ -121,6 +121,14 @@
                     </div>
                 </template>
 
+                <!-- A stop that closed after it was booked -->
+                <template x-if="b.closed_stop_reason">
+                    <p class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs leading-relaxed text-rose-900 dark:text-rose-100">
+                        <span class="font-bold" x-text="b.closed_stop_reason"></span>
+                        لا تذهب إليها، واتفق مع السائق على محطة أخرى.
+                    </p>
+                </template>
+
                 <!-- Ride Stops & Details -->
                 <div class="grid grid-cols-2 gap-2 text-xs p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
                     <div class="col-span-2 flex items-center justify-between pb-2 border-b border-slate-200/60 dark:border-slate-700/60">

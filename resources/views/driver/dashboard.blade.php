@@ -35,6 +35,8 @@
         </div>
     </div>
 
+    @include('driver.closed-stops-notice')
+
     <!-- Quick Driver Portal Navigation -->
     <div class="grid grid-cols-4 gap-2">
         <a href="{{ route('driver.manifest') }}" class="p-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-center flex flex-col items-center gap-1 text-xs hover:border-teal-500 transition active:scale-95 shadow-xs">
@@ -402,16 +404,17 @@
                             <div class="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
                                 <div class="flex items-center gap-2">
                                     <span class="w-5 h-5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-[10px]">
-                                        {{ $stop['order'] ?? $loop->iteration }}
+                                        {{ $loop->iteration }}
                                     </span>
-                                    <span class="font-bold text-slate-800 dark:text-slate-100">{{ $stop['name'] }}</span>
+                                    <span class="font-bold text-slate-800 dark:text-slate-100">{{ ($stop['status'] ?? null) === 'warning' ? '⚠️ ' : '' }}{{ $stop['name'] }}</span>
                                 </div>
                                 <span class="font-mono font-bold text-teal-600 dark:text-teal-400">
-                                    {{ isset($stop['fare_ils']) && $stop['fare_ils'] > 0 ? $stop['fare_ils'] . ' ₪' : 'نقطة بداية' }}
+                                    {{ ! $loop->first && ($stop['fare_ils'] ?? 0) > 0 ? $stop['fare_ils'] . ' ₪' : 'نقطة بداية' }}
                                 </span>
                             </div>
                         @endforeach
                     </div>
+                    @includeWhen(in_array('warning', array_column($route->stops, 'status')), 'rides.near-danger-note')
                 </div>
 
                 <a href="{{ route('driver.route', ['route_id' => $route->id]) }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline flex items-center justify-center py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition shadow-xs">

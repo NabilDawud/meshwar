@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Services\GazetteerService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -15,7 +17,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(GazetteerService::class, fn (): GazetteerService => new GazetteerService(
+            File::json(base_path('data/gaza-gazetteer.json')),
+        ));
     }
 
     /**

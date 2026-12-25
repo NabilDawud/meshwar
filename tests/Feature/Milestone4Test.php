@@ -253,7 +253,7 @@ class Milestone4Test extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
 
-        $response = $this->getJson('/api/rides/plan?from=دوار العودة&to=ميدان فلسطين');
+        $response = $this->getJson('/api/rides/plan?from=مواصي خان يونس&to=ميدان فلسطين');
 
         $response->assertStatus(200)
             ->assertJson(['ok' => true, 'found' => true])
@@ -305,7 +305,7 @@ class Milestone4Test extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->artisan('meshwar:plan-trip', [
-            'from' => 'دوار العودة',
+            'from' => 'مواصي خان يونس',
             'to' => 'ميدان فلسطين',
         ])
             ->expectsOutputToContain('الخيار #1: رحلة مباشرة')

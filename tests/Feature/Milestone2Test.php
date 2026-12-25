@@ -64,7 +64,7 @@ class Milestone2Test extends TestCase
         $this->assertNotNull($route);
         $this->assertEquals('on_route', $route->status);
         $this->assertCount(5, $route->stops);
-        $this->assertEquals('دوار العودة - وسط رفح', $route->stops[0]['name']);
+        $this->assertEquals('مواصي خان يونس - شارع الرشيد', $route->stops[0]['name']);
         $this->assertEquals(0, $route->stops[0]['fare_ils']);
         $this->assertEquals(20, $route->stops[4]['fare_ils']);
     }
@@ -218,7 +218,7 @@ class Milestone2Test extends TestCase
         $response->assertStatus(200);
         $response->assertSee('عجلة');
         $response->assertSee('10 ركاب');
-        $response->assertSee('رفح <-> غزة (عبر طريق صلاح الدين)');
-        $response->assertSee('دوار العودة');
+        $response->assertSee('خان يونس <-> غزة (عبر شارع الرشيد)');
+        $response->assertSee('مواصي خان يونس - شارع الرشيد');
     }
 }

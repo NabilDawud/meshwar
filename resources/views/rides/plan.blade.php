@@ -34,7 +34,7 @@
             >
                 <option value="">-- اختر نقطة البداية --</option>
                 <template x-for="item in landmarks" :key="item.id">
-                    <option :value="item.name_ar" x-text="item.name_ar + ' (' + item.municipality + ')'"></option>
+                    <option :value="item.name_ar" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
                 </template>
             </select>
         </div>
@@ -51,10 +51,12 @@
             >
                 <option value="">-- اختر وجهة الوصول --</option>
                 <template x-for="item in landmarks" :key="item.id">
-                    <option :value="item.name_ar" x-text="item.name_ar + ' (' + item.municipality + ')'"></option>
+                    <option :value="item.name_ar" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
                 </template>
             </select>
         </div>
+
+        @include('rides.near-danger-note')
 
         <!-- Plan Button -->
         <button 
@@ -107,6 +109,13 @@
                             <span>₪</span>
                         </div>
                     </div>
+
+                    <!-- Stops near a danger area on the way -->
+                    <p 
+                        x-show="stopsNearDanger(itin).length > 0" 
+                        x-text="'⚠️ يمر هذا المسار قرب منطقة خطرة عند: ' + stopsNearDanger(itin).join('، ')"
+                        class="text-xs leading-relaxed text-amber-800 dark:text-amber-200"
+                    ></p>
 
                     <!-- Direct Trip Details -->
                     <div x-show="itin.transfers === 0" class="flex flex-col gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs">
@@ -183,6 +192,11 @@ function tripPlannerView() {
             } catch (e) {
                 console.warn('Using cached gazetteer', e);
             }
+        },
+
+        stopsNearDanger(trip) {
+            const stops = [...(trip.stops ?? []), ...(trip.leg_1?.stops ?? []), ...(trip.leg_2?.stops ?? [])];
+            return [...new Set(stops.filter(stop => stop.status === 'warning').map(stop => stop.name))];
         },
 
         async planTrip() {

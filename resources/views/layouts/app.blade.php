@@ -69,6 +69,11 @@
         } catch (e) {
             // Storage is blocked, so nothing can be saved on this phone
         }
+
+        // A stop's name as every list shows it
+        function stopLabel(stop) {
+            return (stop.status === 'warning' ? '⚠️ ' : '') + (stop.name_ar ?? stop.name);
+        }
     </script>
 
     <!-- Open Graph / WhatsApp / Facebook Preview Tags -->

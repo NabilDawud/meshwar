@@ -166,6 +166,12 @@ class DriverRouteController extends Controller
                 ]);
             }
 
+            $closed = $gazetteer->closedReason($known['name_ar']);
+
+            if ($closed !== null) {
+                throw ValidationException::withMessages(['stops' => "{$closed} اختر محطة أخرى."]);
+            }
+
             return [
                 'order' => $stop['order'],
                 'id' => $known['id'],

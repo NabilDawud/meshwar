@@ -68,7 +68,7 @@ POST /api/bookings/{id}/complete Complete a transit booking upon arrival (Status
 POST /api/requests/{id}/complete Complete a special charter trip upon arrival (Status: 200, requires auth)
 
 # Gazetteer & Health
-GET /api/gazetteer         Verified Gaza OpenStreetMap landmark nodes (Status: 200)
+GET /api/gazetteer         Open stops from OpenStreetMap; those near the danger area carry status "warning" (Status: 200)
 GET /api/health            Health check endpoint returning {"ok": true, "commit": "..."} (Status: 200)
 GET /api/qa-login          Zero-credential test login: ?as=driver | ?as=rider (Status: 200, QA_MODE=1, always 404 in production)
 

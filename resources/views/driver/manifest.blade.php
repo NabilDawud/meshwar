@@ -106,6 +106,14 @@
                     </span>
                 </div>
 
+                <!-- A stop that closed after it was booked -->
+                <template x-if="r.closed_stop_reason">
+                    <p class="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 text-xs leading-relaxed text-rose-900 dark:text-rose-100">
+                        <span class="font-bold" x-text="r.closed_stop_reason"></span>
+                        اتصل بالراكب للاتفاق على محطة أخرى.
+                    </p>
+                </template>
+
                 <!-- Privacy Gated Direct Tap-to-Call Link -->
                 <div class="flex items-center gap-2 pt-1">
                     <template x-if="r.can_call && r.rider_phone">

@@ -91,7 +91,7 @@
                 >
                     <option value="">جميع نقاط الانطلاق</option>
                     <template x-for="item in landmarks" :key="item.id">
-                        <option :value="item.name_ar" x-text="item.name_ar"></option>
+                        <option :value="item.name_ar" x-text="stopLabel(item)"></option>
                     </template>
                 </select>
             </div>
@@ -106,7 +106,7 @@
                 >
                     <option value="">جميع نقاط الوصول</option>
                     <template x-for="item in landmarks" :key="item.id">
-                        <option :value="item.name_ar" x-text="item.name_ar"></option>
+                        <option :value="item.name_ar" x-text="stopLabel(item)"></option>
                     </template>
                 </select>
             </div>
@@ -133,6 +133,8 @@
                 </div>
             </div>
         </div>
+
+        @include('rides.near-danger-note')
 
         <!-- Directional Filter Toggle (Option 2) -->
         <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60" x-show="searchFrom && searchTo">
@@ -282,7 +284,7 @@
                         <span class="font-bold shrink-0">المحطات:</span>
                         <template x-for="(stop, sIdx) in vehicle.stops" :key="sIdx">
                             <span class="shrink-0 flex items-center gap-1">
-                                <span x-text="stop.name" class="text-slate-600 dark:text-slate-300"></span>
+                                <span x-text="stopLabel(stop)" class="text-slate-600 dark:text-slate-300"></span>
                                 <span x-show="sIdx < vehicle.stops.length - 1">←</span>
                             </span>
                         </template>
@@ -442,7 +444,7 @@
                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <template x-for="(stop, sIdx) in (modalVehicle?.stops || [])" :key="'p_' + sIdx">
-                        <option :value="stop.name" x-text="stop.name + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
+                        <option :value="stop.name" x-text="stopLabel(stop) + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
                     </template>
                 </select>
             </div>
@@ -456,9 +458,13 @@
                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <template x-for="(stop, sIdx) in (modalVehicle?.stops || [])" :key="'d_' + sIdx">
-                        <option :value="stop.name" x-text="stop.name + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
+                        <option :value="stop.name" x-text="stopLabel(stop) + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
                     </template>
                 </select>
+            </div>
+
+            <div x-show="modalVehicle?.stops?.some(stop => stop.status === 'warning')">
+                @include('rides.near-danger-note')
             </div>
 
             <!-- Seat Count Selector -->

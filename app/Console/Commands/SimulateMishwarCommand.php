@@ -11,9 +11,9 @@ use App\Models\SpecialRequest;
 use App\Models\TripRating;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\GazetteerService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
 
 class SimulateMishwarCommand extends Command
 {
@@ -37,7 +37,7 @@ class SimulateMishwarCommand extends Command
     /**
      * Execute the console command.
      */
-    public function handle(): int
+    public function handle(GazetteerService $gazetteer): int
     {
         $vehicleCount = (int) $this->option('vehicles');
         $bookingCount = (int) $this->option('bookings');
@@ -45,15 +45,8 @@ class SimulateMishwarCommand extends Command
 
         $this->info("🚀 Starting Mishwar Production Simulation ({$vehicleCount} vehicles, {$bookingCount} bookings, {$requestCount} special requests)...");
 
-        // 1. Load verified OSM gazetteer
-        $gazetteerPath = base_path('data/gaza-gazetteer.json');
-        if (! File::exists($gazetteerPath)) {
-            $this->error("Gazetteer not found at: {$gazetteerPath}");
-
-            return self::FAILURE;
-        }
-
-        $landmarks = json_decode(File::get($gazetteerPath), true);
+        // 1. Load the open stops of the verified OSM gazetteer
+        $landmarks = $gazetteer->stops()->all();
         if (empty($landmarks)) {
             $this->error('Gazetteer landmarks array is empty');
 
@@ -194,8 +187,8 @@ class SimulateMishwarCommand extends Command
                 $rider = $riders[array_rand($riders)];
                 $route = $createdRoutes[array_rand($createdRoutes)];
                 $stops = $route->stops ?? [];
-                $pickup = $stops[0]['name'] ?? 'دوار العودة';
-                $dropoff = $stops[count($stops) - 1]['name'] ?? 'ميدان فلسطين';
+                $pickup = $stops[0]['name'];
+                $dropoff = $stops[count($stops) - 1]['name'];
 
                 // Status distribution: confirmed, boarded, completed
                 $statuses = ['confirmed', 'confirmed', 'boarded', 'completed'];

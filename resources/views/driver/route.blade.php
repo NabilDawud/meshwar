@@ -76,6 +76,8 @@
         </div>
     @endif
 
+    @include('driver.closed-stops-notice')
+
     <!-- Gaza Gazetteer Info Banner -->
     <div class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
         <span class="text-xl">📍</span>
@@ -111,17 +113,17 @@
                 <option value="">-- اختر معلماً لإضافته للمسار --</option>
                 <optgroup label="محور طريق صلاح الدين">
                     <template x-for="item in landmarks.filter(l => l.corridor === 'salah_al_din')" :key="item.id">
-                        <option :value="item.id" x-text="item.name_ar + ' (' + item.municipality + ')'"></option>
+                        <option :value="item.id" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
                     </template>
                 </optgroup>
                 <optgroup label="محور شارع الرشيد الساحلي">
                     <template x-for="item in landmarks.filter(l => l.corridor === 'al_rashid')" :key="item.id">
-                        <option :value="item.id" x-text="item.name_ar + ' (' + item.municipality + ')'"></option>
+                        <option :value="item.id" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
                     </template>
                 </optgroup>
                 <optgroup label="المحاور العرضية والمدن">
                     <template x-for="item in landmarks.filter(l => l.corridor === 'cross')" :key="item.id">
-                        <option :value="item.id" x-text="item.name_ar + ' (' + item.municipality + ')'"></option>
+                        <option :value="item.id" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
                     </template>
                 </optgroup>
             </select>
@@ -136,6 +138,8 @@
         </div>
     </div>
 
+    @include('rides.near-danger-note')
+
     <!-- Ordered Stops List with Leg Fares -->
     <div class="flex flex-col gap-2">
         <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
@@ -148,7 +152,7 @@
                     <div class="flex items-center justify-between">
                         <div class="flex items-center gap-2">
                             <span class="w-6 h-6 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-xs" x-text="index + 1"></span>
-                            <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100" x-text="stop.name"></span>
+                            <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100" x-text="stopLabel(stop)"></span>
                         </div>
                         <div class="flex items-center gap-1">
                             <!-- Move Up -->
@@ -218,7 +222,7 @@
                 type="text" 
                 id="routeName" 
                 x-model="routeName" 
-                placeholder="مثال: رفح <-> غزة (عبر طريق صلاح الدين)"
+                placeholder="مثال: خان يونس <-> غزة (عبر شارع الرشيد)"
                 class="w-full h-12 px-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
             >
         </div>
@@ -320,7 +324,7 @@ function routeBuilder(init) {
         landmarks: [],
         selectedLandmarkId: '',
         stops: initialStops,
-        routeName: existing?.name || (isNew ? 'مسار جديد (مثال: خط الرشيد الساحلي)' : 'رفح <-> غزة (طريق صلاح الدين)'),
+        routeName: existing?.name || (isNew ? 'مسار جديد (مثال: خط الرشيد الساحلي)' : 'خان يونس <-> غزة (شارع الرشيد)'),
         firstTripTime: existing?.first_trip_time || '07:00',
         isTwoWay: existing ? Boolean(existing.is_two_way ?? true) : true,
         isSubmitting: false,
@@ -420,6 +424,7 @@ function routeBuilder(init) {
                 order: this.stops.length + 1,
                 id: landmark.id,
                 name: landmark.name_ar,
+                status: landmark.status,
                 lat: landmark.lat,
                 lng: landmark.lng,
                 fare_ils: this.stops.length === 0 ? 0 : 5

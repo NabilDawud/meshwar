@@ -266,14 +266,14 @@ class UsageLimitsTest extends TestCase
 
         $this->saveRoute($driver, [
             ['id' => 'gaza_seaport', 'name' => 'اسم آخر', 'lat' => 31.2, 'lng' => 34.2],
-            ['id' => 'khan_younis_bani_suheila', 'name' => 'اسم آخر', 'lat' => 31.2, 'lng' => 34.2],
+            ['id' => 'deir_al_balah_beach', 'name' => 'اسم آخر', 'lat' => 31.2, 'lng' => 34.2],
         ])->assertOk();
 
         $route = DriverRoute::sole();
         $this->assertSame('ميناء غزة - شارع الرشيد', $route->start_point);
-        $this->assertSame(['ميناء غزة - شارع الرشيد', 'دوار بني سهيلا'], array_column($route->stops, 'name'));
-        $this->assertSame([31.527, 31.3456], array_column($route->stops, 'lat'));
-        $this->assertSame([34.433, 34.3182], array_column($route->stops, 'lng'));
+        $this->assertSame(['ميناء غزة - شارع الرشيد', 'بحر دير البلح - شارع الرشيد'], array_column($route->stops, 'name'));
+        $this->assertSame([31.527, 31.412], array_column($route->stops, 'lat'));
+        $this->assertSame([34.433, 34.341], array_column($route->stops, 'lng'));
     }
 
     public function test_older_stop_without_an_id_is_found_by_its_name(): void

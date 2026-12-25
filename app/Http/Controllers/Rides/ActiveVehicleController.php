@@ -32,7 +32,7 @@ class ActiveVehicleController extends Controller
                 }
                 $route = $driver->driverRoute;
 
-                return $route && in_array($route->status, ['on_route', 'temporary_route']) && $route->hasLivePosition();
+                return $route && in_array($route->status, ['on_route', 'temporary_route']) && $route->hasLivePosition() && $route->hasTrip();
             })
             ->map(function (Vehicle $vehicle) {
                 $route = $vehicle->driver->driverRoute;
@@ -148,8 +148,7 @@ class ActiveVehicleController extends Controller
                     return false;
                 }
 
-                $stops = $route->stops ?? [];
-                if (empty($stops)) {
+                if (! $route->hasTrip()) {
                     return false;
                 }
 

@@ -149,7 +149,7 @@
             <form @submit.prevent="submitRequest" class="flex flex-col gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نقطة الانطلاق (من)</label>
-                    <input type="text" x-model="form.origin_name" required placeholder="مثال: دوار العودة - وسط رفح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                    <input type="text" x-model="form.origin_name" required placeholder="مثال: دوار البركة - دير البلح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                 </div>
 
                 <div>

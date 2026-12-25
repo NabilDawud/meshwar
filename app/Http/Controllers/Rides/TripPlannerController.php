@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Rides;
 
 use App\Http\Controllers\Controller;
 use App\Models\DriverRoute;
+use App\Services\GazetteerService;
 use App\Services\TripPlannerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,7 @@ class TripPlannerController extends Controller
      * Plan a trip across Gaza transit network using deterministic graph search.
      * Fully accessible to guests and riders without authentication.
      */
-    public function plan(Request $request, TripPlannerService $planner): JsonResponse
+    public function plan(Request $request, TripPlannerService $planner, GazetteerService $gazetteer): JsonResponse
     {
         $question = $request->validate([
             'from' => ['nullable', 'string', 'max:150'],
@@ -22,7 +23,13 @@ class TripPlannerController extends Controller
             'time' => ['nullable', 'string', 'max:5'],
         ]);
 
-        $result = $planner->plan($question['from'] ?? '', $question['to'] ?? '', $question['time'] ?? null);
+        $from = $question['from'] ?? '';
+        $to = $question['to'] ?? '';
+        $closed = $gazetteer->closedReason($from, $to);
+
+        $result = $closed === null
+            ? $planner->plan($from, $to, $question['time'] ?? null)
+            : ['ok' => true, 'found' => false, 'message' => "{$closed} اختر محطة أخرى.", 'itineraries' => []];
 
         $payloadBytes = strlen(json_encode($result));
 
