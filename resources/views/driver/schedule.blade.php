@@ -2,8 +2,8 @@
 
 @section('content')
 <div class="p-4 flex flex-col gap-4 pb-24" x-data="driverSchedulePage({
-    routes: {{ Js::from($routes) }},
-    schedules: {{ Js::from($schedules) }}
+    routes: @js($routes),
+    schedules: @js($schedules)
 })" x-init="init()">
     <!-- Navigation & Header Banner -->
     <div class="bg-gradient-to-l from-teal-700 to-teal-800 text-white p-5 rounded-3xl shadow-sm flex flex-col gap-3">

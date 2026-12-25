@@ -184,7 +184,7 @@ Route::middleware('auth')->group(function () {
         }
 
         return view('rides.request_detail', compact('id'));
-    })->name('rides.request_detail');
+    })->whereNumber('id')->name('rides.request_detail');
 
     Route::get('/driver/offers', function () {
         /** @var User $user */
@@ -199,7 +199,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/chat/{offer_id}', function ($offer_id) {
         return view('chat.thread', compact('offer_id'));
-    })->name('chat.thread');
+    })->whereNumber('offer_id')->name('chat.thread');
 
     // Special Requests & Offers APIs
     Route::get('/api/requests', [SpecialRequestController::class, 'index'])->name('api.requests.index');

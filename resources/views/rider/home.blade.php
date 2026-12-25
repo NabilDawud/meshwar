@@ -739,18 +739,24 @@ function riderHome() {
                     (isAjala ? 'bg-amber-500 border-2 border-white' : 'bg-teal-600 border-2 border-white');
                 el.innerText = isAjala ? '🛞' : '🚐';
 
-                const popupHtml = `
-                    <div style="direction: rtl; text-align: right; font-family: 'Cairo', sans-serif; padding: 4px;">
-                        <b style="font-size: 13px;">${pin.vehicle_type_arabic} - ${pin.free_seats} مقاعد</b><br>
-                        <span style="font-size: 11px; color: #475569;">${pin.route_name}</span><br>
-                        <span style="font-size: 11px; color: #0d9488; font-weight: bold;">آخر موقع: ${pin.last_landmark}</span><br>
-                        <span style="font-size: 10px; color: #64748b;">⏱️ ${pin.position_age_arabic}</span>
-                    </div>
-                `;
+                // Drivers type these names, so each line is added as text and never as HTML
+                const popup = document.createElement('div');
+                popup.style.cssText = "direction: rtl; text-align: right; font-family: 'Cairo', sans-serif; padding: 4px;";
+                [
+                    ['font-size: 13px; font-weight: bold;', `${pin.vehicle_type_arabic} - ${pin.free_seats} مقاعد`],
+                    ['font-size: 11px; color: #475569;', pin.route_name],
+                    ['font-size: 11px; color: #0d9488; font-weight: bold;', `آخر موقع: ${pin.last_landmark}`],
+                    ['font-size: 10px; color: #64748b;', `⏱️ ${pin.position_age_arabic}`]
+                ].forEach(([style, text]) => {
+                    const line = document.createElement('div');
+                    line.style.cssText = style;
+                    line.textContent = text;
+                    popup.appendChild(line);
+                });
 
                 const marker = new maplibregl.Marker({ element: el })
                     .setLngLat([pin.lng, pin.lat])
-                    .setPopup(new maplibregl.Popup({ offset: 15 }).setHTML(popupHtml))
+                    .setPopup(new maplibregl.Popup({ offset: 15 }).setDOMContent(popup))
                     .addTo(this.map);
 
                 el.addEventListener('click', () => {

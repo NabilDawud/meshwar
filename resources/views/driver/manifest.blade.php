@@ -208,7 +208,7 @@ function driverManifestState() {
         todayDate: '{{ today()->toDateString() }}',
         tomorrowDate: '{{ today()->addDay()->toDateString() }}',
         activeTab: '{{ request()->query('date') === today()->addDay()->toDateString() ? 'tomorrow' : 'today' }}',
-        selectedDate: '{{ request()->query('date', today()->toDateString()) }}',
+        selectedDate: @js(request()->query('date', today()->toDateString())),
         todayCount: 0,
         tomorrowCount: 0,
 

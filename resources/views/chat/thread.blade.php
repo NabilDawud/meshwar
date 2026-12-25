@@ -3,7 +3,7 @@
 @section('title', 'المحادثة المباشرة - مشوار')
 
 @section('content')
-<div class="p-3 sm:p-4 flex flex-col h-[calc(100dvh-7.5rem)] max-w-lg mx-auto w-full" x-data="chatThreadState({{ $offer_id }})" x-init="init()">
+<div class="p-3 sm:p-4 flex flex-col h-[calc(100dvh-7.5rem)] max-w-lg mx-auto w-full" x-data="chatThreadState(@js((int) $offer_id))" x-init="init()">
     <!-- Top Header Card -->
     <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2.5">

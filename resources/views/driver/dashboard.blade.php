@@ -15,8 +15,8 @@
     $currentDayName = $currentDayName ?? ($todaySchedule['day_name_arabic'] ?? ($dayNames[$currentDayOfWeek] ?? 'اليوم'));
 @endphp
 <div class="p-4 flex flex-col gap-4" x-data="driverDashboard({
-    status: '{{ $route->status ?? 'on_route' }}',
-    statusArabic: '{{ $route->status_arabic ?? 'عامل على الخط المعتاد' }}'
+    status: @js($route->status ?? 'on_route'),
+    statusArabic: @js($route->status_arabic ?? 'عامل على الخط المعتاد')
 })" x-init="init()">
     <!-- Header Banner -->
     <div class="bg-gradient-to-l from-amber-600 to-amber-700 text-white p-5 rounded-3xl shadow-sm flex items-center justify-between">
@@ -533,7 +533,7 @@ function driverDashboard(initialData) {
         activeDirectionArabic: '{{ $route->active_direction_arabic ?? 'رحلة الذهاب' }}',
         isTwoWay: {{ ($route->is_two_way ?? true) ? 'true' : 'false' }},
         isTripActive: {{ ($route->is_trip_active ?? false) ? 'true' : 'false' }},
-        lastLandmark: '{{ $route->last_landmark ?? '' }}',
+        lastLandmark: @js($route->last_landmark ?? ''),
         lastPositionAge: '{{ $route->position_age_arabic ?? 'غير محدد' }}',
         isBroadcasting: false,
         gpsWarning: null,

@@ -9,8 +9,8 @@
 
 @section('content')
 <div class="p-4 flex flex-col gap-4" x-data="routeBuilder({
-    existingRoute: {{ json_encode($route) }},
-    existingStops: {{ json_encode($route->stops ?? []) }}
+    existingRoute: @js($route),
+    existingStops: @js($route->stops ?? [])
 })">
     <!-- Header -->
     <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
