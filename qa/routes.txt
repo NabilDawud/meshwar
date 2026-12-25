@@ -67,10 +67,20 @@ POST /api/trips/rate           Submit 1-5 star rating and feedback for completed
 POST /api/bookings/{id}/complete Complete a transit booking upon arrival (Status: 200, requires auth)
 POST /api/requests/{id}/complete Complete a special charter trip upon arrival (Status: 200, requires auth)
 
+# Admin Page (a 404 for everyone but the admin, on every address and method under /admin)
+GET /admin                     Every stop by its state, with the day it was checked (Status: 200, requires admin)
+GET /admin/stops/{stop}/{open|warning|closed}  Question before changing a stop: what happens and whom it affects (Status: 200, requires admin)
+POST /admin/stops/{stop}/{open|warning|closed} Change a stop: checked_on, and danger_checked inside the danger area (Status: 302, requires admin)
+GET /admin/accounts            Accounts, with search by name, phone or email: ?q=... (Status: 200, requires admin)
+GET /admin/accounts/{id}/{suspend|restore}     Question before suspending or restoring an account (Status: 200, requires admin)
+POST /admin/accounts/{id}/{suspend|restore}    Suspend or restore an account (Status: 302, requires admin)
+GET /admin/log                 Everything the admin changed, from what to what, and when (Status: 200, requires admin)
+
 # Gazetteer & Health
 GET /api/gazetteer         Open stops from OpenStreetMap; those near the danger area carry status "warning" (Status: 200)
 GET /api/health            Health check endpoint returning {"ok": true, "commit": "..."} (Status: 200)
 GET /api/qa-login          Zero-credential test login: ?as=driver | ?as=rider (Status: 200, QA_MODE=1, always 404 in production)
 
 # Console Commands
+meshwar:admin {email} [--remove] Make a Google account the only admin, or take admin access away
 meshwar:plan-trip {from} {to} [--time=] CLI corridor pathfinding check

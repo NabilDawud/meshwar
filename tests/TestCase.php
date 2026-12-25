@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Models\StopStatus;
 use App\Services\GazetteerService;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Arr;
@@ -34,6 +35,7 @@ abstract class TestCase extends BaseTestCase
             File::json(base_path('data/gaza-gazetteer.json')),
         );
 
-        $this->app->instance(GazetteerService::class, new GazetteerService($stops));
+        $this->app->forgetInstance(GazetteerService::class);
+        $this->app->singleton(GazetteerService::class, fn (): GazetteerService => new GazetteerService($stops, StopStatus::all()));
     }
 }

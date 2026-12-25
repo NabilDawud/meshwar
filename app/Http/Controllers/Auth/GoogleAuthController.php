@@ -56,6 +56,10 @@ class GoogleAuthController extends Controller
             $this->startAccount($user, $googleUser);
         }
 
+        if ($user->suspended_at !== null) {
+            return $this->refuseSignIn(User::SUSPENDED);
+        }
+
         Auth::login($user, remember: true);
 
         return $this->redirectBasedOnRole($user);

@@ -58,7 +58,7 @@ class SpecialOffer extends Model
         return match ($this->status) {
             'pending' => 'قيد المراجعة',
             'accepted' => 'تم قبول العرض',
-            'rejected' => 'تم قبول عرض آخر',
+            'rejected' => 'انتهى هذا العرض',
             default => 'غير محدد',
         };
     }

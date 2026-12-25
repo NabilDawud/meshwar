@@ -15,7 +15,7 @@ class SpecialRequestPrivacyTest extends TestCase
     use CreatesTransitData;
     use RefreshDatabase;
 
-    private const string CLOSED = 'أُغلقت هذه المحادثة بعد اختيار عرض آخر لهذا المشوار.';
+    private const string CLOSED = 'أُغلقت هذه المحادثة لأن هذا العرض لم يعد قائماً.';
 
     public function test_any_driver_can_open_a_request_that_is_waiting_for_offers(): void
     {

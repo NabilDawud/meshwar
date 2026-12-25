@@ -94,6 +94,10 @@ class BookingController extends Controller
                 return response()->json(['ok' => false, 'error' => "{$closed} اختر محطة أخرى."], 422);
             }
 
+            if ($route->driver?->suspended_at !== null) {
+                return response()->json(['ok' => false, 'error' => 'هذا السائق لم يعد متاحاً على مشوار. اختر سيارة أخرى.'], 422);
+            }
+
             $vehicle = $route->driver?->vehicle;
 
             $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\GazetteerService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -116,6 +117,29 @@ class DriverRoute extends Model
         $saved = $this->fromJson($this->attributes['stops'] ?? null) ?? [];
 
         return array_values(array_diff(array_column($saved, 'name'), array_column($this->stops, 'name')));
+    }
+
+    /**
+     * Whether this stop was saved on the route, open or closed. Older routes were saved without stop ids.
+     *
+     * @param  array<string, mixed>  $stop
+     */
+    public function includesStop(array $stop): bool
+    {
+        return collect($this->fromJson($this->attributes['stops'] ?? null) ?? [])->contains(
+            fn (array $saved): bool => ($saved['id'] ?? null) === $stop['id'] || ($saved['name'] ?? null) === $stop['name_ar'],
+        );
+    }
+
+    /**
+     * Routes riders can use now: the driver is on the road, and the driver's account is not suspended.
+     *
+     * @param  Builder<DriverRoute>  $query
+     */
+    public function scopeOpenToRiders(Builder $query): void
+    {
+        $query->whereIn('status', ['on_route', 'temporary_route'])
+            ->whereHas('driver', fn (Builder $driver) => $driver->whereNull('suspended_at'));
     }
 
     /**

@@ -331,6 +331,10 @@ class SpecialRequestController extends Controller
         /** @var SpecialOffer $chosenOffer */
         $chosenOffer = SpecialOffer::where('request_id', $specialRequest->id)->findOrFail($offerId);
 
+        if ($chosenOffer->status !== 'pending') {
+            return response()->json(['error' => 'هذا العرض لم يعد متاحاً. اختر عرضاً آخر.'], 422);
+        }
+
         DB::transaction(function () use ($specialRequest, $chosenOffer) {
             // 1. Close request and record accepted offer
             $specialRequest->update([

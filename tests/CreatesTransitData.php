@@ -19,6 +19,14 @@ trait CreatesTransitData
         return User::factory()->create(['role' => 'rider', 'phone' => '0599000001', ...$attributes]);
     }
 
+    protected function createAdmin(): User
+    {
+        $admin = $this->createRider(['name' => 'المدير', 'google_id' => 'google-admin']);
+        $admin->forceFill(['is_admin' => true])->save();
+
+        return $admin;
+    }
+
     /**
      * @param  array<string, mixed>  $vehicle
      */

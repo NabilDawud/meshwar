@@ -90,7 +90,7 @@ class ChatController extends Controller
         }
 
         if (! $offer->isChatOpen()) {
-            return response()->json(['error' => 'أُغلقت هذه المحادثة بعد اختيار عرض آخر لهذا المشوار.'], 422);
+            return response()->json(['error' => 'أُغلقت هذه المحادثة لأن هذا العرض لم يعد قائماً.'], 422);
         }
 
         $validated = $request->validate([

@@ -90,7 +90,7 @@
 
     <!-- Closed Chat Note -->
     <p x-show="chatData?.can_send === false" x-cloak class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold text-center shrink-0">
-        أُغلقت هذه المحادثة بعد اختيار عرض آخر لهذا المشوار.
+        أُغلقت هذه المحادثة لأن هذا العرض لم يعد قائماً.
     </p>
 
     <!-- Message Input Bar -->

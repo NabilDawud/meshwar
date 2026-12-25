@@ -44,7 +44,7 @@ class TripPlannerController extends Controller
     public function graph(): JsonResponse
     {
         $routes = DriverRoute::query()
-            ->whereIn('status', ['on_route', 'temporary_route'])
+            ->openToRiders()
             ->with(['driver.vehicle'])
             ->get()
             ->map(function ($route) {

@@ -39,7 +39,7 @@ class TripPlannerService
 
         // Use supplied routes or query active database routes with their active vehicles
         $routes = $networkRoutes ?? DriverRoute::query()
-            ->whereIn('status', ['on_route', 'temporary_route'])
+            ->openToRiders()
             ->with(['driver.vehicle'])
             ->get();
 
