@@ -124,7 +124,7 @@
                 <!-- Pre-Trip Confirmation Controls (Confirm Boarding / Cancel Unready) -->
                 <template x-if="r.status === 'confirmed'">
                     <div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60">
-                        <button @click="confirmRider(r.id)" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5">
+                        <button x-show="selectedDate === todayDate" @click="confirmRider(r.id)" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5">
                             <span>✓</span>
                             <span>تأكيد الصعود للمركبة</span>
                         </button>
@@ -250,6 +250,11 @@ function driverManifestState() {
             }
         },
 
+        showRefusal(data) {
+            this.toastMessage = '⚠️ ' + (data.error || data.message || 'تعذر تنفيذ الطلب، حاول مرة أخرى.');
+            this.fetchManifest();
+        },
+
         async confirmRider(bookingId) {
             try {
                 const res = await fetch(`/api/driver/bookings/${bookingId}/confirm`, {
@@ -264,6 +269,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = '✓ تم تأكيد صعود الراكب للمركبة بنجاح!';
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to confirm rider', err);
@@ -297,6 +304,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = `🏁 تم تأكيد الوصول وتسجيل الأجرة (${fareVal} ₪) بنجاح!`;
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to complete booking', err);
@@ -322,6 +331,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = data.message;
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to cancel rider', err);
@@ -343,6 +354,8 @@ function driverManifestState() {
                 if (data.ok) {
                     this.toastMessage = '📍 تم إرسال طلب مشاركة الموقع للراكب بنجاح';
                     this.fetchManifest();
+                } else {
+                    this.showRefusal(data);
                 }
             } catch (err) {
                 console.error('Failed to request location share', err);

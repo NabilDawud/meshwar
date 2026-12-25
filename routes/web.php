@@ -295,16 +295,15 @@ Route::get('/api/qa-login', function (Request $request) {
         ['email' => $email],
         [
             'name' => $role === 'driver' ? 'سائق تجريبي (QA)' : 'راكب تجريبي (QA)',
+            'phone' => '0599000000',
             'role' => $role,
             'google_id' => 'qa-google-'.md5($email),
             'avatar' => 'https://ui-avatars.com/api/?name=QA&background=0D9488&color=fff',
         ]
     );
 
-    // Ensure role matches requested role
-    if ($user->role !== $role) {
-        $user->update(['role' => $role]);
-    }
+    // Ensure role matches requested role, and that the account is complete
+    $user->update(['role' => $role, 'phone' => $user->phone ?? '0599000000']);
 
     Auth::login($user);
 

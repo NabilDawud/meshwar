@@ -29,9 +29,17 @@ class RoleChoiceController extends Controller
 
     /**
      * Persist selected role and redirect to designated home.
+     * The role is chosen once. After that, the phone can only be changed on the profile page.
      */
     public function store(Request $request): RedirectResponse
     {
+        /** @var User $user */
+        $user = Auth::user();
+
+        if ($user->role) {
+            return redirect()->route($user->role === 'driver' ? 'driver.dashboard' : 'rider.home');
+        }
+
         $validated = $request->validate([
             'role' => ['required', 'string', 'in:rider,driver'],
             'phone' => ['required', 'string', 'regex:/^(\+?(970|972)|0)?5[69]\d{7}$/'],
@@ -41,8 +49,6 @@ class RoleChoiceController extends Controller
             'phone.regex' => 'يرجى إدخال رقم جوال فلسطيني صحيح (مثال: 0599123456 أو 0569123456).',
         ]);
 
-        /** @var User $user */
-        $user = Auth::user();
         $user->update([
             'role' => $validated['role'],
             'phone' => $validated['phone'],

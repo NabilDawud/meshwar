@@ -2,7 +2,10 @@
 
 namespace Tests;
 
+use App\Models\Booking;
 use App\Models\DriverRoute;
+use App\Models\SpecialOffer;
+use App\Models\SpecialRequest;
 use App\Models\User;
 use App\Models\Vehicle;
 
@@ -55,5 +58,56 @@ trait CreatesTransitData
             ],
             ...$attributes,
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function createBooking(User $rider, DriverRoute $route, array $attributes = []): Booking
+    {
+        return Booking::create([
+            'rider_id' => $rider->id,
+            'route_id' => $route->id,
+            'travel_date' => today(),
+            'seats' => 1,
+            'pickup_stop' => 'دير البلح',
+            'dropoff_stop' => 'ميناء غزة',
+            'fare_ils' => 12,
+            'status' => 'confirmed',
+            ...$attributes,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function createSpecialRequest(User $rider, array $attributes = []): SpecialRequest
+    {
+        return SpecialRequest::create([
+            'rider_id' => $rider->id,
+            'origin_name' => 'دير البلح',
+            'destination_name' => 'ميناء غزة',
+            'departure_date' => today(),
+            'departure_window' => 'صباحاً',
+            'seats_needed' => 2,
+            'status' => 'open',
+            ...$attributes,
+        ]);
+    }
+
+    protected function createOffer(SpecialRequest $request, User $driver, string $status = 'pending'): SpecialOffer
+    {
+        $offer = SpecialOffer::create([
+            'request_id' => $request->id,
+            'driver_id' => $driver->id,
+            'price_ils' => 40,
+            'status' => $status,
+        ]);
+
+        if ($status === 'accepted') {
+            $request->update(['status' => 'accepted', 'accepted_offer_id' => $offer->id]);
+        }
+
+        return $offer;
     }
 }

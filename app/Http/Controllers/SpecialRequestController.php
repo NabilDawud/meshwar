@@ -377,7 +377,7 @@ class SpecialRequestController extends Controller
     }
 
     /**
-     * Mark a special charter trip as completed after arrival.
+     * The chosen driver marks a special charter trip as completed after arrival.
      */
     public function complete(int $id): JsonResponse
     {
@@ -386,9 +386,7 @@ class SpecialRequestController extends Controller
         /** @var SpecialRequest $specialRequest */
         $specialRequest = SpecialRequest::with(['acceptedOffer'])->findOrFail($id);
 
-        $driverId = $specialRequest->acceptedOffer?->driver_id;
-
-        if ($specialRequest->rider_id !== $user->id && $driverId !== $user->id) {
+        if ($specialRequest->acceptedOffer?->driver_id !== $user->id) {
             return response()->json(['error' => 'غير مصرح لك بإنهاء هذا المشوار'], 403);
         }
 
@@ -396,13 +394,17 @@ class SpecialRequestController extends Controller
             return response()->json(['error' => 'لا يمكن إنهاء مشوار غير مؤكد'], 422);
         }
 
+        if ($specialRequest->departure_date->isFuture()) {
+            return response()->json(['error' => 'لا يمكن إنهاء المشوار قبل يوم موعده.'], 422);
+        }
+
         $specialRequest->update([
             'status' => 'completed',
         ]);
 
-        // Notify rider to rate the charter trip if completed by driver
+        // Notify rider to rate the charter trip
         $rider = $specialRequest->rider;
-        if ($rider && $user->id !== $rider->id) {
+        if ($rider) {
             $rider->notify(new MishwarNotification(
                 title: 'اكتمل مشوارك الخاص بنجاح! ⭐',
                 message: "وصلت بالسلامة مع السائق {$specialRequest->acceptedOffer?->driver?->name}. شاركنا تقييمك للمشوار.",

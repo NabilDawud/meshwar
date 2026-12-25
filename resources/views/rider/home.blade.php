@@ -825,16 +825,9 @@ function riderHome() {
             const pFare = (pickupStop && pickupStop.fare_ils !== undefined) ? Number(pickupStop.fare_ils) : 0;
             const dFare = (dropoffStop && dropoffStop.fare_ils !== undefined) ? Number(dropoffStop.fare_ils) : 0;
 
-            let diff = Math.abs(dFare - pFare);
-            if (diff <= 0) {
-                diff = dFare || 2;
-            }
-            if (diff < 2) {
-                diff = 2;
-            }
-
-            this.modalUnitFare = diff;
-            this.modalTotalFare = diff * this.modalSeats;
+            // Same sum as DriverRoute::calculateSegmentFare, which decides the fare that is saved
+            this.modalUnitFare = Math.abs(dFare - pFare) || 2;
+            this.modalTotalFare = this.modalUnitFare * this.modalSeats;
         },
 
         closeBookingModal() {
