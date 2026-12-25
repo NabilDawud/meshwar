@@ -175,6 +175,15 @@ class LocationPrivacyTest extends TestCase
             ->assertJsonPath('manifest.0.location_share.last_latitude', null);
     }
 
+    public function test_riders_page_holds_no_position_that_could_be_sent_in_place_of_the_real_one(): void
+    {
+        $share = $this->createShare(['status' => 'requested']);
+
+        $page = $this->actingAs($share->rider)->get(route('rider.bookings'))->assertOk();
+
+        $this->assertDoesNotMatchRegularExpression('/\b3[14]\.\d{3,}/', $page->getContent());
+    }
+
     /**
      * @param  array<string, mixed>  $changes
      * @return array<string, mixed>
