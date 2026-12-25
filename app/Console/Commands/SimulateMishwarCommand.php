@@ -115,7 +115,6 @@ class SimulateMishwarCommand extends Command
 
                 $stops = [];
                 $order = 1;
-                $fare = 0;
                 foreach ($routeLandmarks as $lm) {
                     $stops[] = [
                         'order' => $order++,
@@ -123,9 +122,8 @@ class SimulateMishwarCommand extends Command
                         'name' => $lm['name_ar'],
                         'lat' => $lm['lat'],
                         'lng' => $lm['lng'],
-                        'fare_ils' => $fare,
+                        'fare_ils' => $stops === [] ? 0 : rand(3, 6),
                     ];
-                    $fare += rand(3, 6);
                 }
 
                 $activeStop = $stops[array_rand($stops)];

@@ -39,7 +39,7 @@ class Milestone4Test extends TestCase
             'stops' => [
                 ['order' => 1, 'name' => 'دوار العودة - رفح', 'fare_ils' => 0, 'lat' => 31.2828, 'lng' => 34.2536],
                 ['order' => 2, 'name' => 'دوار بني سهيلا', 'fare_ils' => 5, 'lat' => 31.3456, 'lng' => 34.3182],
-                ['order' => 3, 'name' => 'مفترق الشهداء (نتساريم)', 'fare_ils' => 15, 'lat' => 31.4650, 'lng' => 34.4250],
+                ['order' => 3, 'name' => 'مفترق الشهداء (نتساريم)', 'fare_ils' => 10, 'lat' => 31.4650, 'lng' => 34.4250],
             ],
         ]);
         $route1->id = 1;

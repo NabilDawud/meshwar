@@ -94,7 +94,7 @@ class OfflineTripPlanner {
                 vehicle_type_arabic: car.vehicle_type_arabic,
                 from_stop: car.stops[start].name,
                 to_stop: car.stops[end].name,
-                fare_ils: car.stops[end].fare_ils - car.stops[start].fare_ils
+                fare_ils: this.calcFare([car.stops[start], car.stops[end]])
             }];
         });
     }
@@ -154,7 +154,8 @@ class OfflineTripPlanner {
                             id: `transfer_${r1.id}_${r2.id}`,
                             type: 'one_transfer',
                             transfers: 1,
-                            total_fare_ils: fare1 + fare2,
+                            // With one leg unknown, so is the whole trip
+                            total_fare_ils: fare1 && fare2 ? Math.round((fare1 + fare2) * 100) / 100 : 0,
                             transfer_junction: candidate.name,
                             transfer_wait_minutes: 15,
                             leg_1: {
@@ -196,12 +197,10 @@ class OfflineTripPlanner {
         return -1;
     }
 
+    // The same as SegmentFares::between on the server. 0 means that nobody knows the fare.
     calcFare(segment) {
-        if (!segment || segment.length < 2) return 0;
-        const last = Number(segment[segment.length - 1].fare_ils || 0);
-        const first = Number(segment[0].fare_ils || 0);
-        const diff = Math.abs(last - first);
-        return diff > 0 ? diff : Math.max(5, last);
+        const fare = Math.abs(segment.at(-1).fare_from_start - segment[0].fare_from_start);
+        return Number.isNaN(fare) ? 0 : Math.round(fare * 100) / 100;
     }
 }
 

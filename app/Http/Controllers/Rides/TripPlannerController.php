@@ -78,9 +78,9 @@ class TripPlannerController extends Controller
             'demo_routes' => $demo->forRiders(),
         ];
 
-        $payloadBytes = strlen(json_encode($payload));
+        // Arabic as plain text takes a third of the space of its codes
+        $response = response()->json($payload, options: JSON_UNESCAPED_UNICODE);
 
-        return response()->json($payload)
-            ->header('X-Payload-Bytes', (string) $payloadBytes);
+        return $response->header('X-Payload-Bytes', (string) strlen((string) $response->getContent()));
     }
 }

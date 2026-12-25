@@ -408,7 +408,7 @@
 
                 <!-- Ordered Stops -->
                 <div class="flex flex-col gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
-                    <span class="text-[11px] font-bold text-slate-500">محطات التوقف وأجرة كل مقطع:</span>
+                    <span class="text-[11px] font-bold text-slate-500">محطات التوقف وأجرة كل مقطع من المحطة السابقة:</span>
                     <div class="flex flex-col gap-1.5">
                         @foreach($route->stops ?? [] as $stop)
                             <div class="flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
@@ -419,11 +419,17 @@
                                     <span class="font-bold text-slate-800 dark:text-slate-100">{{ ($stop['status'] ?? null) === 'warning' ? '⚠️ ' : '' }}{{ $stop['name'] }}</span>
                                 </div>
                                 <span class="font-mono font-bold text-teal-600 dark:text-teal-400">
-                                    {{ ! $loop->first && ($stop['fare_ils'] ?? 0) > 0 ? $stop['fare_ils'] . ' ₪' : 'نقطة بداية' }}
+                                    @if($loop->first) نقطة بداية @elseif($stop['fare_ils'] > 0) {{ $stop['fare_ils'] }} ₪ @else بلا أجرة @endif
                                 </span>
                             </div>
                         @endforeach
                     </div>
+                    @if($route->hasTrip())
+                        <p class="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200">
+                            <span>أجرة الخط كاملاً، من أول محطة إلى آخرها:</span>
+                            <span>{{ $route->calculateSegmentFare(null, null) }} ₪</span>
+                        </p>
+                    @endif
                     @includeWhen(in_array('warning', array_column($route->stops, 'status')), 'rides.near-danger-note')
                 </div>
 

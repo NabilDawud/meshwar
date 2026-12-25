@@ -50,8 +50,8 @@ class SegmentFareCalculationTest extends TestCase
             'stops' => [
                 ['order' => 1, 'name' => 'دوار العودة', 'lat' => 31.2800, 'lng' => 34.2500, 'fare_ils' => 0.0],
                 ['order' => 2, 'name' => 'مفترق خربة العدس', 'lat' => 31.3000, 'lng' => 34.2700, 'fare_ils' => 3.0],
-                ['order' => 3, 'name' => 'دوار بني سهيلا', 'lat' => 31.3456, 'lng' => 34.3182, 'fare_ils' => 5.0],
-                ['order' => 4, 'name' => 'مستشفى الشفاء', 'lat' => 31.5200, 'lng' => 34.4400, 'fare_ils' => 8.0],
+                ['order' => 3, 'name' => 'دوار بني سهيلا', 'lat' => 31.3456, 'lng' => 34.3182, 'fare_ils' => 2.0],
+                ['order' => 4, 'name' => 'مستشفى الشفاء', 'lat' => 31.5200, 'lng' => 34.4400, 'fare_ils' => 3.0],
             ],
         ]);
 
@@ -66,14 +66,14 @@ class SegmentFareCalculationTest extends TestCase
 
     public function test_sub_route_fare_calculation_outbound_intermediate(): void
     {
-        // Segment B -> C (خربة العدس 3.0 to بني سهيلا 5.0) => 2.0 ILS
+        // Segment B -> C (خربة العدس to بني سهيلا) => 2.0 ILS
         $fare = $this->route->calculateSegmentFare('مفترق خربة العدس', 'دوار بني سهيلا', 1);
         $this->assertEquals(2.0, $fare);
     }
 
     public function test_sub_route_fare_calculation_return_intermediate_is_symmetrical(): void
     {
-        // Return Segment C -> B (بني سهيلا 5.0 to خربة العدس 3.0) => 2.0 ILS
+        // Return Segment C -> B (بني سهيلا to خربة العدس) => 2.0 ILS
         $fare = $this->route->calculateSegmentFare('دوار بني سهيلا', 'مفترق خربة العدس', 1);
         $this->assertEquals(2.0, $fare, 'Return direction must have identical symmetrical fare to outbound');
     }
@@ -87,14 +87,14 @@ class SegmentFareCalculationTest extends TestCase
 
     public function test_sub_route_fare_calculation_from_terminal_origin(): void
     {
-        // Segment A -> B (دوار العودة 0.0 to خربة العدس 3.0) => 3.0 ILS
+        // Segment A -> B (دوار العودة to خربة العدس) => 3.0 ILS
         $fare = $this->route->calculateSegmentFare('دوار العودة', 'مفترق خربة العدس', 1);
         $this->assertEquals(3.0, $fare);
     }
 
     public function test_full_route_fare_calculation_end_to_end(): void
     {
-        // Full Corridor A -> D (دوار العودة 0.0 to الشفاء 8.0) => 8.0 ILS
+        // Full Corridor A -> D (دوار العودة to الشفاء): 3.0 + 2.0 + 3.0 => 8.0 ILS
         $fare = $this->route->calculateSegmentFare('دوار العودة', 'مستشفى الشفاء', 1);
         $this->assertEquals(8.0, $fare);
     }

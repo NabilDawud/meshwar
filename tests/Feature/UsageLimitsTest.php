@@ -165,7 +165,7 @@ class UsageLimitsTest extends TestCase
 
         $response = $this->actingAs($rider)->postJson('/api/bookings', [
             'route_id' => $route->id,
-            'travel_date' => today()->addDays(20)->toDateString(),
+            'travel_date' => today()->addDays(14)->toDateString(),
         ]);
 
         $response->assertStatus($expectedStatus);

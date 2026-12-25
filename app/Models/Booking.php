@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,18 @@ class Booking extends Model
      * How many upcoming bookings one rider can hold: two trips a day for a five-day week.
      */
     public const int MAX_UPCOMING_PER_RIDER = 10;
+
+    /**
+     * How many days ahead people can book, counted from today.
+     */
+    public const int MAX_DAYS_AHEAD = 14;
+
+    /**
+     * A seat is taken from the booking until the passenger gets off.
+     *
+     * @var list<string>
+     */
+    public const array TAKING_SEATS = ['confirmed', 'boarded'];
 
     /**
      * The reason a rider reads when the driver's account was suspended.
@@ -56,6 +69,26 @@ class Booking extends Model
     {
         $query->where('status', 'confirmed')
             ->where(fn (Builder $day) => $day->whereDate('travel_date', '>=', today())->orWhereNull('travel_date'));
+    }
+
+    /**
+     * Trips on one day. Older bookings were saved without a day and count as today.
+     *
+     * @param  Builder<Booking>  $query
+     */
+    public function scopeOnDay(Builder $query, CarbonInterface $day): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereDate('travel_date', $day)
+            ->when($day->isToday(), fn (Builder $query) => $query->orWhereNull('travel_date')));
+    }
+
+    /**
+     * @param  Builder<Booking>  $query
+     */
+    public function scopeTakingSeats(Builder $query): void
+    {
+        $query->whereIn('status', self::TAKING_SEATS);
     }
 
     /**

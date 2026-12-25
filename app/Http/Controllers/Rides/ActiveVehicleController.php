@@ -9,7 +9,6 @@ use App\Models\Vehicle;
 use App\Services\DemoCars;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -44,12 +43,11 @@ class ActiveVehicleController extends Controller
      */
     public function mapPins(Request $request): JsonResponse
     {
-        $bookedSeatsByRoute = $this->bookedSeatsByRoute(today());
+        $takenByRoute = $this->takenSeatsByRoute(today());
 
         $pins = $this->vehiclesOnTheMap()
-            ->map(function (Vehicle $vehicle) use ($bookedSeatsByRoute) {
+            ->map(function (Vehicle $vehicle) use ($takenByRoute) {
                 $route = $vehicle->driver->todaysRoute();
-                $freeSeats = max(0, (int) $vehicle->seat_count - (int) ($bookedSeatsByRoute[$route->id] ?? 0));
 
                 return [
                     'vehicle_id' => $vehicle->id,
@@ -57,7 +55,7 @@ class ActiveVehicleController extends Controller
                     'lng' => round($route->last_longitude, 5),
                     'vehicle_type' => $vehicle->type,
                     'vehicle_type_arabic' => $vehicle->type_arabic,
-                    'free_seats' => $freeSeats,
+                    'free_seats' => $vehicle->freeSeats($takenByRoute),
                     'route_name' => $route->name,
                     'last_landmark' => $route->last_landmark,
                     'position_age_arabic' => $route->position_age_arabic,
@@ -86,31 +84,25 @@ class ActiveVehicleController extends Controller
             ->orderBy('id', 'desc')
             ->get()
             ->filter(function (Vehicle $vehicle) {
-                $driver = $vehicle->driver;
-                if (! $driver) {
-                    return false;
-                }
-                $route = $driver->todaysRoute();
+                $route = $vehicle->driver->todaysRoute();
 
-                return $route && in_array($route->status, ['on_route', 'temporary_route']) && $route->hasLivePosition() && $route->hasTrip();
+                return $route && $route->hasLivePosition() && $vehicle->whyNotRunning($route, today()) === null;
             });
     }
 
     /**
-     * Seats booked on each route for one day, in a single query. A booking without a date counts for today.
+     * Seats taken on each route on one day, in a single query.
      *
      * @return Collection<int, mixed>
      */
-    private function bookedSeatsByRoute(CarbonInterface $day): Collection
+    private function takenSeatsByRoute(CarbonInterface $day): Collection
     {
         return Booking::query()
-            ->where('status', 'confirmed')
-            ->where(fn (Builder $query) => $query
-                ->whereDate('travel_date', $day)
-                ->when($day->isToday(), fn (Builder $query) => $query->orWhereNull('travel_date')))
+            ->onDay($day)
+            ->takingSeats()
             ->groupBy('route_id')
-            ->selectRaw('route_id, sum(seats) as total_booked')
-            ->pluck('total_booked', 'route_id');
+            ->selectRaw('route_id, sum(seats) as taken')
+            ->pluck('taken', 'route_id');
     }
 
     /**
@@ -146,36 +138,18 @@ class ActiveVehicleController extends Controller
             });
         }
 
-        $bookedSeatsByRoute = $this->bookedSeatsByRoute($parsedDate);
+        $takenByRoute = $this->takenSeatsByRoute($parsedDate);
 
         $available = $vehiclesQuery
             ->with(['driver.driverRoutes', 'driver.schedules', 'driver.ratingsReceived'])
             ->orderBy('id', 'asc')
             ->get()
-            ->filter(function (Vehicle $vehicle) use ($dayOfWeek, $isToday) {
+            ->filter(function (Vehicle $vehicle) use ($dayOfWeek, $parsedDate) {
                 $driver = $vehicle->driver;
-                if (! $driver) {
-                    return false;
-                }
-
                 $schedule = $driver->schedules->firstWhere('day_of_week', $dayOfWeek);
                 $route = $driver->routeOn($dayOfWeek);
 
-                if (! $route) {
-                    return false;
-                }
-
-                // Starting a trip on a day off means that the driver works after all
-                if (! $driver->worksOn($dayOfWeek) && ! ($isToday && $route->hasLivePosition())) {
-                    return false;
-                }
-
-                // For TODAY: route must be active on the road ('on_route' or 'temporary_route')
-                if ($isToday && ! in_array($route->status, ['on_route', 'temporary_route'])) {
-                    return false;
-                }
-
-                if (! $route->hasTrip()) {
+                if (! $route || $vehicle->whyNotRunning($route, $parsedDate) !== null) {
                     return false;
                 }
 
@@ -192,7 +166,7 @@ class ActiveVehicleController extends Controller
         $demoVehicles = $available->isEmpty() ? $demo->forRiders($from, $to) : collect();
 
         $filtered = $available
-            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $isFutureDate, $bookedSeatsByRoute) {
+            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $isFutureDate, $takenByRoute) {
                 $route = $vehicle->resolved_route;
                 ['start_time' => $startTime, 'end_time' => $endTime] = $vehicle->operating_window;
 
@@ -265,13 +239,9 @@ class ActiveVehicleController extends Controller
                     }
                 }
 
-                // Date-scoped seat inventory resolved in O(1) from bulk pre-aggregation
-                $bookedSeats = (int) ($bookedSeatsByRoute[$route->id] ?? 0);
-                $freeSeats = max(0, (int) $vehicle->seat_count - $bookedSeats);
-
                 $vehicle->target_date = $targetDate;
                 $vehicle->is_future_date = $isFutureDate;
-                $vehicle->free_seats = $freeSeats;
+                $vehicle->free_seats = $vehicle->freeSeats($takenByRoute);
 
                 return true;
             })

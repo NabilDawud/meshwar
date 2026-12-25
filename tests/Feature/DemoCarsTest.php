@@ -56,7 +56,7 @@ class DemoCarsTest extends TestCase
 
         $this->assertSame(['id', 'label', 'vehicle_type', 'vehicle_type_arabic', 'seat_count', 'route_name', 'stops'], array_keys($car));
         $this->assertSame('تجريبي', $car['label']);
-        $this->assertSame(['id', 'name', 'lat', 'lng', 'fare_ils'], array_keys($car['stops'][0]));
+        $this->assertSame(['id', 'name', 'lat', 'lng', 'fare_ils', 'fare_from_start'], array_keys($car['stops'][0]));
     }
 
     public function test_demo_cars_never_appear_among_the_live_positions_on_the_map(): void
@@ -188,6 +188,16 @@ class DemoCarsTest extends TestCase
             ->assertJsonPath('demo_trips.0.to_stop', self::PORT)
             ->assertJsonPath('demo_trips.0.fare_ils', 8);
         Http::assertNothingSent();
+    }
+
+    public function test_closed_stop_on_the_way_does_not_make_a_demo_trip_cheaper(): void
+    {
+        $this->turnDemoOn();
+        $this->markStops(['gaza_al_nabulsi' => 'closed']);
+
+        $response = $this->getJson('/api/rides/plan?'.http_build_query(['from' => self::BEACH, 'to' => self::PORT]));
+
+        $response->assertOk()->assertJsonPath('demo_trips.0.fare_ils', 8);
     }
 
     public function test_planner_shows_no_demo_car_when_a_real_trip_fits(): void

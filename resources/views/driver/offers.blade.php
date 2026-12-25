@@ -264,7 +264,7 @@
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">عرض السعر المطلوب (شيكل - ₪)</label>
                     <div class="relative">
-                        <input type="number" x-model.number="offerForm.price_ils" min="10" max="2000" step="1" required placeholder="مثال: 70" class="w-full h-11 px-3 pe-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-base font-mono font-bold focus:ring-2 focus:ring-teal-500 outline-none">
+                        <input type="text" inputmode="decimal" x-model="offerForm.price_ils" pattern="\d+(\.\d{1,2})?" title="اكتب السعر بالأرقام، مثل 70" required placeholder="مثال: 70" class="w-full h-11 px-3 pe-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-base font-mono font-bold focus:ring-2 focus:ring-teal-500 outline-none">
                         <span class="absolute end-3 top-3 text-xs font-bold text-slate-400">₪</span>
                     </div>
                     <span class="text-[10px] text-slate-400 mt-1 block">السعر شامل كامل المشوار لجميع المقاعد المطلوبة</span>

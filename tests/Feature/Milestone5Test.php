@@ -98,8 +98,8 @@ class Milestone5Test extends TestCase
         ]);
 
         // Route booked seats count is now 2; free seats is 8
-        $this->assertEquals(2, $route->bookedSeatsCount());
-        $this->assertEquals(8, $route->freeSeatsCount());
+        $this->assertEquals(2, $route->bookings()->takingSeats()->sum('seats'));
+        $this->assertEquals(8, $this->getJson('/api/rides/active-vehicles')->json('vehicles.0.free_seats'));
     }
 
     /**
@@ -229,7 +229,7 @@ class Milestone5Test extends TestCase
             'status' => 'confirmed',
         ]);
 
-        $this->assertEquals(2, $route->bookedSeatsCount());
+        $this->assertEquals(2, $route->bookings()->takingSeats()->sum('seats'));
 
         $response = $this->actingAs($driver)->postJson("/api/driver/bookings/{$booking->id}/cancel");
 
@@ -244,8 +244,8 @@ class Milestone5Test extends TestCase
         $this->assertStringContainsString('تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة', $booking->cancellation_reason);
 
         // Cancelled booking frees up the seats immediately
-        $this->assertEquals(0, $route->bookedSeatsCount());
-        $this->assertEquals(10, $route->freeSeatsCount());
+        $this->assertEquals(0, $route->bookings()->takingSeats()->sum('seats'));
+        $this->assertEquals(10, $this->getJson('/api/rides/active-vehicles')->json('vehicles.0.free_seats'));
     }
 
     /**
@@ -429,7 +429,7 @@ class Milestone5Test extends TestCase
         $payload = [
             'route_id' => $route->id,
             'seats' => 1,
-            'pickup_stop' => 'دوار العودة',
+            'pickup_stop' => 'دوار العودة - رفح',
             'client_mutation_id' => 'offline-token-xyz-999',
         ];
 
@@ -447,6 +447,6 @@ class Milestone5Test extends TestCase
 
         // Total bookings in database must still be 1 (no duplicate seat allocation)
         $this->assertEquals(1, Booking::where('client_mutation_id', 'offline-token-xyz-999')->count());
-        $this->assertEquals(1, $route->bookedSeatsCount());
+        $this->assertEquals(1, $route->bookings()->takingSeats()->sum('seats'));
     }
 }

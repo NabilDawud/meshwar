@@ -349,10 +349,10 @@ class ExhaustiveRouteHealthCheckTest extends TestCase
         // Rider books a trip
         $res = $this->postJson('/api/bookings', [
             'route_id' => $this->route->id,
-            'travel_date' => today()->toDateString(),
+            'travel_date' => today()->addDay()->toDateString(),
             'seats' => 1,
             'pickup_stop' => $this->route->start_point,
-            'dropoff_stop' => 'غزة الرمال',
+            'dropoff_stop' => $this->route->stops[1]['name'],
         ]);
         $res->assertStatus(201);
     }

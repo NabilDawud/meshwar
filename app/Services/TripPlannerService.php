@@ -108,7 +108,7 @@ class TripPlannerService
             // Forward direction
             if ($fromIndex !== null && $toIndex !== null && $fromIndex < $toIndex) {
                 $segmentStops = array_slice($stops, $fromIndex, ($toIndex - $fromIndex) + 1);
-                $fare = $this->calculateSegmentFare($segmentStops);
+                $fare = SegmentFares::between($segmentStops[0], end($segmentStops));
 
                 $results[] = [
                     'id' => 'direct_'.$route->id,
@@ -169,9 +169,10 @@ class TripPlannerService
                         $leg1Stops = array_slice($stops1, $fromIdx, ($t1 - $fromIdx) + 1);
                         $leg2Stops = array_slice($stops2, $t2, ($toIdx - $t2) + 1);
 
-                        $fare1 = $this->calculateSegmentFare($leg1Stops);
-                        $fare2 = $this->calculateSegmentFare($leg2Stops);
-                        $totalFare = $fare1 + $fare2;
+                        $fare1 = SegmentFares::between($leg1Stops[0], end($leg1Stops));
+                        $fare2 = SegmentFares::between($leg2Stops[0], end($leg2Stops));
+                        // With one leg unknown, so is the whole trip
+                        $totalFare = $fare1 > 0 && $fare2 > 0 ? round($fare1 + $fare2, 2) : 0.0;
 
                         // Calculate realistic transfer wait duration in minutes
                         $waitMinutes = $this->calculateTransferWait($route1->first_trip_time, $route2->first_trip_time);
@@ -233,26 +234,6 @@ class TripPlannerService
         }
 
         return null;
-    }
-
-    /**
-     * Calculate leg fare between stops based on configured fare_ils.
-     */
-    protected function calculateSegmentFare(array $segmentStops): int
-    {
-        if (count($segmentStops) < 2) {
-            return 0;
-        }
-
-        $lastStop = end($segmentStops);
-        $firstStop = reset($segmentStops);
-
-        $lastFare = (int) ($lastStop['fare_ils'] ?? 0);
-        $firstFare = (int) ($firstStop['fare_ils'] ?? 0);
-
-        $diff = abs($lastFare - $firstFare);
-
-        return $diff > 0 ? $diff : max(5, $lastFare);
     }
 
     /**

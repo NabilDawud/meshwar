@@ -73,13 +73,15 @@ class DriverRouteController extends Controller
             'stops.*.order' => ['required', 'integer'],
             'stops.*.id' => ['nullable', 'string'],
             'stops.*.name' => ['required', 'string', 'max:150'],
-            'stops.*.fare_ils' => ['nullable', 'numeric', 'min:0'],
+            'stops.*.fare_ils' => ['nullable', 'numeric', 'min:0', 'max:999'],
         ], [
             'name.required' => 'اسم مسار الخط مطلوب.',
             'first_trip_time.required' => 'توقيت أول رحلة صباحية مطلوب.',
             'stops.required' => 'يجب تحديد محطات الخط.',
             'stops.min' => 'يجب اختيار محطتين على الأقل (نقطة بداية ونقطة نهاية).',
             'stops.max' => 'الحد الأقصى هو 30 محطة في الخط الواحد.',
+            'stops.*.fare_ils.numeric' => 'اكتب أجرة المقطع بالأرقام فقط.',
+            'stops.*.fare_ils.max' => 'أجرة المقطع لا تزيد عن 999 شيكل.',
         ]);
 
         $validated['stops'] = $this->stopsFromOurList($validated['stops'], $gazetteer);

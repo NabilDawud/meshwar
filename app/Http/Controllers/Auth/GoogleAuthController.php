@@ -161,7 +161,7 @@ class GoogleAuthController extends Controller
                 'stops' => [
                     ['name' => 'ميدان فلسطين', 'lat' => 31.5019, 'lng' => 34.4668, 'order' => 1, 'fare_ils' => 0],
                     ['name' => 'دوار النصيرات', 'lat' => 31.4485, 'lng' => 34.3912, 'order' => 2, 'fare_ils' => 6],
-                    ['name' => 'شارع جلال - وسط خان يونس', 'lat' => 31.344, 'lng' => 34.303, 'order' => 3, 'fare_ils' => 12],
+                    ['name' => 'شارع جلال - وسط خان يونس', 'lat' => 31.344, 'lng' => 34.303, 'order' => 3, 'fare_ils' => 6],
                 ],
             ]);
         }

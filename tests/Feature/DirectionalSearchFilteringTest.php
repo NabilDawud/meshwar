@@ -32,8 +32,8 @@ class DirectionalSearchFilteringTest extends TestCase
         $corridorStops = [
             ['order' => 1, 'name' => 'دوار العودة', 'lat' => 31.2800, 'lng' => 34.2500, 'fare_ils' => 0.0],
             ['order' => 2, 'name' => 'مفترق خربة العدس', 'lat' => 31.3000, 'lng' => 34.2700, 'fare_ils' => 3.0],
-            ['order' => 3, 'name' => 'دوار بني سهيلا', 'lat' => 31.3456, 'lng' => 34.3182, 'fare_ils' => 5.0],
-            ['order' => 4, 'name' => 'مستشفى الشفاء', 'lat' => 31.5200, 'lng' => 34.4400, 'fare_ils' => 8.0],
+            ['order' => 3, 'name' => 'دوار بني سهيلا', 'lat' => 31.3456, 'lng' => 34.3182, 'fare_ils' => 2.0],
+            ['order' => 4, 'name' => 'مستشفى الشفاء', 'lat' => 31.5200, 'lng' => 34.4400, 'fare_ils' => 3.0],
         ];
 
         // Driver 1: Outbound active

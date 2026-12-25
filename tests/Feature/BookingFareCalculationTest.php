@@ -40,8 +40,8 @@ class BookingFareCalculationTest extends TestCase
             'stops' => [
                 ['order' => 1, 'name' => 'دوار العودة - رفح', 'fare_ils' => 0],
                 ['order' => 2, 'name' => 'دوار بني سهيلا', 'fare_ils' => 5],
-                ['order' => 3, 'name' => 'دير البلح', 'fare_ils' => 8],
-                ['order' => 4, 'name' => 'مفترق السرايا - غزة', 'fare_ils' => 12],
+                ['order' => 3, 'name' => 'دير البلح', 'fare_ils' => 3],
+                ['order' => 4, 'name' => 'مفترق السرايا - غزة', 'fare_ils' => 4],
             ],
         ]);
 
@@ -55,7 +55,7 @@ class BookingFareCalculationTest extends TestCase
 
         $this->actingAs($rider);
 
-        // Booking 2 seats to دير البلح (stop fare: 8 ILS * 2 seats = 16 ILS) without explicit fare_ils
+        // Booking 2 seats to دير البلح (5 + 3 ILS * 2 seats = 16 ILS) without explicit fare_ils
         $response = $this->postJson(route('api.bookings.store'), [
             'route_id' => $route->id,
             'seats' => 2,
@@ -66,7 +66,7 @@ class BookingFareCalculationTest extends TestCase
         $response->assertCreated();
         $booking = Booking::findOrFail($response->json('booking.id'));
 
-        $this->assertEquals(16.0, (float) $booking->fare_ils, 'Fare must auto-calculate from stop price (8 * 2 = 16)');
+        $this->assertEquals(16.0, (float) $booking->fare_ils, 'Fare must auto-calculate from the segments ((5 + 3) * 2 = 16)');
     }
 
     public function test_driver_can_confirm_or_update_collected_fare_on_trip_completion(): void

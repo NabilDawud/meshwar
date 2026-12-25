@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { acceptArabicDigits, addAmounts, fareBetween, fareText, readAmount } from './numbers.js';
 import { moveOlderQueues } from './older-queues.js';
 import { Outbox } from './outbox.js';
 import { ageText, positionAge, SavedCopies } from './saved-copy.js';
@@ -39,6 +40,11 @@ window.savedCopies = new SavedCopies(storage);
 window.ageText = ageText;
 window.positionAge = positionAge;
 window.waitingPanel = waitingPanel;
+window.fareBetween = fareBetween;
+window.fareText = fareText;
+window.readAmount = readAmount;
+window.addAmounts = addAmounts;
+acceptArabicDigits(document);
 
 // The map script is larger than the rest of the app together, so only the pages with a map ask for it
 window.loadGazaMap = () => import('./gaza-map.js');

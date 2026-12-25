@@ -130,7 +130,7 @@ class DatabaseSeeder extends Seeder
                         'name' => 'دوار النابلسي - شارع الرشيد',
                         'lat' => 31.488,
                         'lng' => 34.408,
-                        'fare_ils' => 10,
+                        'fare_ils' => 5,
                     ],
                     [
                         'order' => 4,
@@ -138,7 +138,7 @@ class DatabaseSeeder extends Seeder
                         'name' => 'ميناء غزة - شارع الرشيد',
                         'lat' => 31.527,
                         'lng' => 34.433,
-                        'fare_ils' => 15,
+                        'fare_ils' => 5,
                     ],
                     [
                         'order' => 5,
@@ -146,7 +146,7 @@ class DatabaseSeeder extends Seeder
                         'name' => 'ميدان فلسطين (الساحة)',
                         'lat' => 31.5080,
                         'lng' => 34.4630,
-                        'fare_ils' => 20,
+                        'fare_ils' => 5,
                     ],
                 ],
             ]

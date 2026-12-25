@@ -15,25 +15,25 @@ class DemoCars
     public const string LABEL = 'تجريبي';
 
     /**
-     * Each car with the ids of its stops, in order, and the fare from its first stop.
+     * Each car with the ids of its stops, in order, and the fare of each segment, from the stop before to this one.
      *
      * @var array<int, array{type: string, seats: int, fares: array<string, int>}>
      */
     private const array CARS = [
         1 => ['type' => 'ajala', 'seats' => 10, 'fares' => [
-            'khan_younis_mawasi' => 0, 'deir_al_balah_beach' => 4, 'gaza_al_nabulsi' => 9, 'gaza_seaport' => 12,
+            'khan_younis_mawasi' => 0, 'deir_al_balah_beach' => 4, 'gaza_al_nabulsi' => 5, 'gaza_seaport' => 3,
         ]],
         2 => ['type' => 'bus', 'seats' => 14, 'fares' => [
-            'gaza_seaport' => 0, 'gaza_al_nabulsi' => 3, 'deir_al_balah_beach' => 8, 'khan_younis_mawasi' => 12,
+            'gaza_seaport' => 0, 'gaza_al_nabulsi' => 3, 'deir_al_balah_beach' => 5, 'khan_younis_mawasi' => 4,
         ]],
         3 => ['type' => 'car', 'seats' => 4, 'fares' => [
-            'khan_younis_center_jalal' => 0, 'khan_younis_al_matahen' => 2, 'deir_al_balah_qarara' => 3, 'deir_al_balah_al_baraka' => 5,
+            'khan_younis_center_jalal' => 0, 'khan_younis_al_matahen' => 2, 'deir_al_balah_qarara' => 1, 'deir_al_balah_al_baraka' => 2,
         ]],
         4 => ['type' => 'ajala', 'seats' => 8, 'fares' => [
-            'deir_al_balah_al_nakheel' => 0, 'al_zawaida_junction' => 2, 'al_bureij_entrance' => 4, 'al_nuseirat_entrance' => 5,
+            'deir_al_balah_al_nakheel' => 0, 'al_zawaida_junction' => 2, 'al_bureij_entrance' => 2, 'al_nuseirat_entrance' => 1,
         ]],
         5 => ['type' => 'car', 'seats' => 4, 'fares' => [
-            'gaza_palestine_square' => 0, 'gaza_al_saraya' => 1, 'gaza_al_jundi' => 2, 'gaza_al_shifa' => 3, 'gaza_seaport' => 4,
+            'gaza_palestine_square' => 0, 'gaza_al_saraya' => 1, 'gaza_al_jundi' => 1, 'gaza_al_shifa' => 1, 'gaza_seaport' => 1,
         ]],
     ];
 
@@ -64,17 +64,7 @@ class DemoCars
         return collect(self::CARS)
             ->map(fn (array $car): array => [
                 ...$car,
-                'stops' => collect($car['fares'])
-                    ->filter(fn (int $fare, string $id): bool => $open->has($id))
-                    ->map(fn (int $fare, string $id): array => [
-                        'id' => $id,
-                        'name' => $open[$id]['name_ar'],
-                        'lat' => $open[$id]['lat'],
-                        'lng' => $open[$id]['lng'],
-                        'fare_ils' => $fare,
-                    ])
-                    ->values()
-                    ->all(),
+                'stops' => $this->openStops($car['fares'], $open),
             ])
             ->filter(fn (array $car): bool => count($car['stops']) >= 2)
             ->map(fn (array $car, int $id): array => [
@@ -87,6 +77,22 @@ class DemoCars
                 'stops' => $car['stops'],
             ])
             ->values();
+    }
+
+    /**
+     * @param  array<string, int>  $fares
+     * @param  Collection<string, array<string, mixed>>  $open
+     * @return list<array<string, mixed>>
+     */
+    private function openStops(array $fares, Collection $open): array
+    {
+        $stops = SegmentFares::addUp(array_map(
+            fn (string $id, int $fare): array => ['id' => $id, 'name' => $open[$id]['name_ar'] ?? null, 'lat' => $open[$id]['lat'] ?? null, 'lng' => $open[$id]['lng'] ?? null, 'fare_ils' => $fare],
+            array_keys($fares),
+            $fares,
+        ));
+
+        return SegmentFares::closeGaps(array_values(array_filter($stops, fn (array $stop): bool => $open->has($stop['id']))));
     }
 
     /**
@@ -129,7 +135,7 @@ class DemoCars
     {
         $stops = $this->part($car, $from, $to);
 
-        return end($stops)['fare_ils'] - $stops[0]['fare_ils'];
+        return (int) SegmentFares::between($stops[0], end($stops));
     }
 
     /**
