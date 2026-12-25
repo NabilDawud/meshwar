@@ -33,7 +33,7 @@ class SpecialRequestPrivacyTest extends TestCase
     #[TestWith([['status' => 'accepted']])]
     #[TestWith([['status' => 'completed']])]
     #[TestWith([['status' => 'cancelled']])]
-    #[TestWith([['departure_date' => 'yesterday']])]
+    #[TestWith([['departure_date' => '2020-01-01']])]
     public function test_driver_without_an_offer_cannot_open_a_request_that_is_over(array $state): void
     {
         $request = $this->createSpecialRequest($this->createRider(), $state);

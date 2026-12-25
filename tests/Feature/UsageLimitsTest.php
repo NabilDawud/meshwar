@@ -219,6 +219,16 @@ class UsageLimitsTest extends TestCase
         $this->assertSame(0, SpecialRequest::count());
     }
 
+    public function test_request_with_a_date_the_database_cannot_read_is_refused(): void
+    {
+        $this->actingAs($this->createRider())
+            ->postJson('/api/requests', $this->requestFor(today()->addDay()->format('d-m-Y')))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['departure_date']);
+
+        $this->assertSame(0, SpecialRequest::count());
+    }
+
     #[TestWith(['rider', '/api/rides/active-vehicles'])]
     #[TestWith(['rider', '/api/requests'])]
     #[TestWith(['rider', '/api/rider/history'])]

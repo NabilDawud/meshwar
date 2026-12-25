@@ -188,7 +188,7 @@ class SpecialRequestController extends Controller
         $validated = $request->validate([
             'origin_name' => ['required', 'string', 'max:150'],
             'destination_name' => ['required', 'string', 'max:150'],
-            'departure_date' => ['required', 'date'],
+            'departure_date' => ['required', 'date_format:Y-m-d'],
             'departure_window' => ['required', 'string', 'max:100'],
             'seats_needed' => ['nullable', 'integer', 'min:1', 'max:20'],
             'notes' => ['nullable', 'string', 'max:1000'],
