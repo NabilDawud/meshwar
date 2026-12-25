@@ -16,7 +16,9 @@ return new class extends Migration
     ];
 
     /**
-     * Remove the demo accounts. Their cars, routes, bookings, requests, offers, chats and ratings go with them.
+     * Remove the demo accounts. Their cars, routes, bookings, requests, offers and chats go with them.
+     *
+     * The ratings they wrote go first: MySQL refuses to delete a rider together with a booking that the rider has rated.
      */
     public function up(): void
     {
@@ -29,6 +31,7 @@ return new class extends Migration
 
             DB::table('sessions')->whereIn('user_id', $demo)->delete();
             DB::table('notifications')->where('notifiable_type', (new User)->getMorphClass())->whereIn('notifiable_id', $demo)->delete();
+            DB::table('trip_ratings')->whereIn('rider_id', $demo)->delete();
             DB::table('users')->whereIn('id', $demo)->delete();
         });
     }
