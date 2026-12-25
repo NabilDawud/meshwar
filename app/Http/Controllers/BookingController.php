@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
+use App\Models\DemoBooking;
 use App\Models\DriverRoute;
 use App\Models\User;
 use App\Notifications\MishwarNotification;
@@ -193,6 +194,7 @@ class BookingController extends Controller
 
         return view('rider.bookings', [
             'initialBookings' => $initialBookings,
+            'demoBookings' => DemoBooking::query()->where('rider_id', $user->id)->madeToday()->latest('id')->get(),
         ]);
     }
 

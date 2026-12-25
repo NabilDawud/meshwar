@@ -4,8 +4,8 @@
 <div class="p-4 sm:p-6 flex flex-col gap-5">
     <h1 class="text-xl font-black text-slate-800 dark:text-slate-100">لوحة الإدارة</h1>
 
-    <nav aria-label="أقسام لوحة الإدارة" class="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800">
-        @foreach(['admin.stops' => 'المحطات', 'admin.accounts' => 'الحسابات', 'admin.log' => 'السجل'] as $page => $label)
+    <nav aria-label="أقسام لوحة الإدارة" class="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800">
+        @foreach(['admin.stops' => 'المحطات', 'admin.accounts' => 'الحسابات', 'admin.demo' => 'التجربة', 'admin.log' => 'السجل'] as $page => $label)
             <a
                 href="{{ route($page) }}"
                 @if(request()->routeIs($page)) aria-current="page" @endif

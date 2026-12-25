@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\RequireAdmin;
+use App\Models\DemoMode;
 use App\Models\User;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -39,6 +40,7 @@ class AdminAccessTest extends TestCase
         $this->assertNull($target->refresh()->suspended_at);
         $this->assertDatabaseEmpty('stop_statuses');
         $this->assertDatabaseEmpty('admin_actions');
+        $this->assertFalse(DemoMode::sole()->is_on);
     }
 
     #[TestWith(['text/html'])]
@@ -77,6 +79,7 @@ class AdminAccessTest extends TestCase
 
     #[TestWith(['/admin'])]
     #[TestWith(['/admin/accounts'])]
+    #[TestWith(['/admin/demo'])]
     #[TestWith(['/admin/log'])]
     public function test_admin_opens_each_page_and_no_browser_keeps_a_copy(string $page): void
     {
@@ -248,7 +251,7 @@ class AdminAccessTest extends TestCase
      */
     private function adminAddresses(User $account): array
     {
-        $values = ['{stop}' => 'gaza_seaport', '{status}' => 'closed', '{account}' => (string) $account->id, '{change}' => 'suspend', '{any?}' => 'unknown'];
+        $values = ['{stop}' => 'gaza_seaport', '{status}' => 'closed', '{account}' => (string) $account->id, '{change}' => 'suspend', '{state}' => 'on', '{any?}' => 'unknown'];
 
         return $this->adminRoutes()
             ->flatMap(fn (Route $route): array => array_map(
@@ -266,7 +269,7 @@ class AdminAccessTest extends TestCase
     {
         $routes = collect(Router::getRoutes()->getRoutes())->filter(fn (Route $route): bool => str_starts_with($route->uri(), 'admin'));
 
-        $this->assertGreaterThanOrEqual(7, $routes->count());
+        $this->assertGreaterThanOrEqual(10, $routes->count());
 
         return $routes->values();
     }

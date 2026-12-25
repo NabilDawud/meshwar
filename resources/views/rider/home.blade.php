@@ -155,16 +155,17 @@
     <div class="relative w-full h-72 sm:h-96 rounded-3xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-sm bg-slate-100 dark:bg-slate-800">
         <div id="rider-map" class="w-full h-full"></div>
         
-        <!-- Live GPS & Cache Badge -->
-        <div class="absolute top-3 end-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shadow-sm pointer-events-none">
+        <!-- Live GPS & Cache Badge (demo cars never move) -->
+        <div x-show="demoCars.length === 0" class="absolute top-3 start-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shadow-sm pointer-events-none">
             <span class="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
             <span>تحديث حي للمركبات</span>
         </div>
+        <p x-show="demoCars.length > 0" x-cloak class="absolute top-3 start-3 bg-slate-600 px-3 py-1.5 rounded-full text-xs font-bold text-white pointer-events-none">سيارات تجريبية لا تتحرك</p>
     </div>
 
     <!-- Vehicles List / Bottom Drawer -->
     <div class="flex flex-col gap-2.5">
-        <div class="flex items-center justify-between">
+        <div x-show="demoCars.length === 0" class="flex items-center justify-between">
             <h2 class="font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                 <span>🚐</span>
                 <span>المركبات العاملة على الخطوط</span>
@@ -353,7 +354,7 @@
         </div>
 
         <!-- Skeleton Loading Cards (During initial load when no cached vehicles exist yet) -->
-        <div x-show="loading && vehicles.length === 0" class="flex flex-col gap-3">
+        <div x-show="loading && vehicles.length === 0 && demoCars.length === 0" class="flex flex-col gap-3">
             <template x-for="i in 3" :key="i">
                 <div class="p-4 rounded-3xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700/60 shadow-sm animate-pulse flex flex-col gap-3">
                     <div class="flex items-center gap-3">
@@ -369,12 +370,14 @@
         </div>
 
         <!-- Empty State (Only shown when done loading and genuinely no vehicles found) -->
-        <div x-show="!loading && vehicles.length === 0" class="p-8 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center flex flex-col items-center gap-2 text-xs text-slate-400">
+        <div x-show="!loading && vehicles.length === 0 && demoCars.length === 0" class="p-8 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center flex flex-col items-center gap-2 text-xs text-slate-400">
             <span class="text-3xl">🚐</span>
             <span class="font-bold text-slate-600 dark:text-slate-300">لا توجد مركبات مطابقة للبحث حالياً</span>
             <span>جرب تغيير نقطة الانطلاق أو الوصول، أو اضغط على إلغاء التصفية.</span>
         </div>
     </div>
+
+    @include('rider.demo-cars')
 
     <!-- Interactive Seat Reservation Modal -->
     <div 
@@ -533,6 +536,7 @@ function riderHome() {
     return {
         landmarks: [],
         vehicles: [],
+        demoCars: [],
         mapPins: [],
         todayDate: '{{ today()->toDateString() }}',
         tomorrowDate: '{{ today()->addDay()->toDateString() }}',
@@ -569,6 +573,7 @@ function riderHome() {
                 const cached = localStorage.getItem('meshwar_active_vehicles_cache');
                 if (cached) {
                     const data = JSON.parse(cached);
+                    this.demoCars = data.demo_vehicles ?? [];
                     if (data.vehicles && data.vehicles.length > 0) {
                         this.vehicles = data.vehicles;
                         this.loading = false;
@@ -705,6 +710,8 @@ function riderHome() {
                 const data = await res.json();
                 if (data.ok) {
                     this.vehicles = data.vehicles;
+                    this.demoCars = data.demo_vehicles;
+                    this.renderVehicleMarkers();
                     this.pagination = {
                         current_page: data.current_page || page,
                         last_page: data.last_page || 1,
@@ -777,6 +784,26 @@ function riderHome() {
                 });
 
                 this.markers.push(marker);
+            });
+
+            // A demo car stands at its first stop, and only on a map without real cars
+            (this.mapPins.length === 0 ? this.demoCars : []).forEach(car => {
+                const el = document.createElement('div');
+                el.className = 'min-w-11 h-11 px-2 rounded-full flex items-center justify-center bg-slate-600 border-2 border-white text-white text-xs font-bold shadow-lg cursor-pointer';
+                el.innerText = car.label;
+
+                const popup = document.createElement('div');
+                popup.style.cssText = "direction: rtl; text-align: right; font-family: 'Cairo', sans-serif; padding: 4px; font-size: 13px; color: #334155;";
+                [`${car.vehicle_type_arabic} للتجربة فقط`, car.route_name, 'لا توجد سيارة هنا، ولن تأتي.'].forEach(text => {
+                    const line = document.createElement('div');
+                    line.textContent = text;
+                    popup.appendChild(line);
+                });
+
+                this.markers.push(new maplibregl.Marker({ element: el })
+                    .setLngLat([car.stops[0].lng, car.stops[0].lat])
+                    .setPopup(new maplibregl.Popup({ offset: 22 }).setDOMContent(popup))
+                    .addTo(this.map));
             });
         },
 

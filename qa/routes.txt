@@ -40,6 +40,7 @@ POST /api/driver/position  Broadcast live GPS position during active trip (Statu
 GET /bookings              Rider bookings view: active reservations, driver tap-to-call & drift alerts (Status: 200, requires auth)
 GET /api/rider/bookings    Rider bookings API with drift alerts and driver phone gating (Status: 200, requires auth)
 POST /api/bookings         Atomic seat booking with offline outbox mutation support (Status: 201, requires auth)
+POST /api/demo-bookings    Try a booking with a demo car; reaches no driver and is deleted after midnight (Status: 201, requires a rider)
 POST /api/location-shares/request Driver requests rider live location with 15m expiration (Status: 200, requires auth)
 POST /api/location-shares/{id}/respond Rider explicit consent (yes/no) to share live location (Status: 200, requires auth)
 POST /api/location-shares/{id}/update Rider periodic GPS coordinates update while sharing (Status: 200, requires auth)
@@ -74,6 +75,9 @@ POST /admin/stops/{stop}/{open|warning|closed} Change a stop: checked_on, and da
 GET /admin/accounts            Accounts, with search by name, phone or email: ?q=... (Status: 200, requires admin)
 GET /admin/accounts/{id}/{suspend|restore}     Question before suspending or restoring an account (Status: 200, requires admin)
 POST /admin/accounts/{id}/{suspend|restore}    Suspend or restore an account (Status: 302, requires admin)
+GET /admin/demo                The demo switch and the routes of the demo cars (Status: 200, requires admin)
+GET /admin/demo/{on|off}       Question before turning the demo cars on or off (Status: 200, requires admin)
+POST /admin/demo/{on|off}      Turn the demo cars on or off; off also deletes every demo booking (Status: 302, requires admin)
 GET /admin/log                 Everything the admin changed, from what to what, and when (Status: 200, requires admin)
 
 # Gazetteer & Health

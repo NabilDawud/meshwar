@@ -12,7 +12,7 @@
         const phoneStorage = {
             account: @js((string) Auth::id()),
             forEveryone: ['meshwar_active_vehicles_cache', 'mishwar_route_graph', 'mishwar_stops_checked_on'],
-            stopsCheckedOn: @js((string) app(\App\Services\GazetteerService::class)->lastCheckedOn()),
+            stopsCheckedOn: @js((string) max(app(\App\Services\GazetteerService::class)->lastCheckedOn(), app(\App\Services\DemoCars::class)->changedAt())),
 
             isMine() {
                 return !this.account || localStorage.getItem('mishwar_account') === this.account;
@@ -37,7 +37,7 @@
                 }
             },
 
-            // A stop can close, so no stops, routes or vehicles saved before the last check of the map are used again
+            // A stop can close and the demo cars can be turned off, so nothing saved before the last of those changes is used again
             dropOlderStops() {
                 if ((localStorage.getItem('mishwar_stops_checked_on') ?? '') >= this.stopsCheckedOn) {
                     return;

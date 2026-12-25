@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\DemoCars;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 class ActiveVehicleController extends Controller
 {
@@ -19,21 +21,7 @@ class ActiveVehicleController extends Controller
      */
     public function mapPins(Request $request): JsonResponse
     {
-        $pins = Vehicle::query()
-            ->select(['id', 'driver_id', 'type', 'seat_count', 'status'])
-            ->openToRiders()
-            ->with(['driver.driverRoute.confirmedBookings'])
-            ->orderBy('id', 'desc')
-            ->get()
-            ->filter(function (Vehicle $vehicle) {
-                $driver = $vehicle->driver;
-                if (! $driver) {
-                    return false;
-                }
-                $route = $driver->driverRoute;
-
-                return $route && in_array($route->status, ['on_route', 'temporary_route']) && $route->hasLivePosition() && $route->hasTrip();
-            })
+        $pins = $this->vehiclesOnTheMap()
             ->map(function (Vehicle $vehicle) {
                 $route = $vehicle->driver->driverRoute;
                 $bookedSeats = $route->confirmedBookings ? $route->confirmedBookings->sum('seats') : 0;
@@ -61,10 +49,34 @@ class ActiveVehicleController extends Controller
     }
 
     /**
+     * Real vehicles on a live trip, newest first.
+     *
+     * @return Collection<int, Vehicle>
+     */
+    private function vehiclesOnTheMap(): Collection
+    {
+        return Vehicle::query()
+            ->select(['id', 'driver_id', 'type', 'seat_count', 'status'])
+            ->openToRiders()
+            ->with(['driver.driverRoute.confirmedBookings'])
+            ->orderBy('id', 'desc')
+            ->get()
+            ->filter(function (Vehicle $vehicle) {
+                $driver = $vehicle->driver;
+                if (! $driver) {
+                    return false;
+                }
+                $route = $driver->driverRoute;
+
+                return $route && in_array($route->status, ['on_route', 'temporary_route']) && $route->hasLivePosition() && $route->hasTrip();
+            });
+    }
+
+    /**
      * Search and list active transit vehicles for riders and guests.
      * Supports latest-first sorting and native Laravel pagination.
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, DemoCars $demo): JsonResponse
     {
         $from = trim((string) $request->query('from', ''));
         $to = trim((string) $request->query('to', ''));
@@ -108,11 +120,11 @@ class ActiveVehicleController extends Controller
             ->selectRaw('route_id, sum(seats) as total_booked')
             ->pluck('total_booked', 'route_id');
 
-        $filtered = $vehiclesQuery
+        $available = $vehiclesQuery
             ->with(['driver.driverRoute', 'driver.driverRoutes', 'driver.schedules.route', 'driver.ratingsReceived'])
             ->orderBy('id', 'asc')
             ->get()
-            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $dayOfWeek, $targetDate, $isToday, $isFutureDate, $bookedSeatsByRoute) {
+            ->filter(function (Vehicle $vehicle) use ($dayOfWeek, $isToday) {
                 $driver = $vehicle->driver;
                 if (! $driver) {
                     return false;
@@ -152,7 +164,26 @@ class ActiveVehicleController extends Controller
                     return false;
                 }
 
-                $vehicle->rating_score = $this->calculateDriverRatingScore($driver);
+                $vehicle->resolved_route = $route;
+                $vehicle->operating_window = [
+                    'start_time' => $startTime,
+                    'end_time' => $endTime,
+                ];
+
+                return true;
+            });
+
+        // Real cars come first: a single one on that day hides every demo car, whatever the search is
+        $demoVehicles = $available->isEmpty() && ! ($isToday && $this->vehiclesOnTheMap()->isNotEmpty())
+            ? $demo->forRiders($from, $to)
+            : collect();
+
+        $filtered = $available
+            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $isFutureDate, $bookedSeatsByRoute) {
+                $route = $vehicle->resolved_route;
+                ['start_time' => $startTime, 'end_time' => $endTime] = $vehicle->operating_window;
+
+                $vehicle->rating_score = $this->calculateDriverRatingScore($vehicle->driver);
 
                 $fromMatch = null;
                 $toMatch = null;
@@ -225,13 +256,8 @@ class ActiveVehicleController extends Controller
                 $bookedSeats = (int) ($bookedSeatsByRoute[$route->id] ?? 0);
                 $freeSeats = max(0, (int) $vehicle->seat_count - $bookedSeats);
 
-                $vehicle->resolved_route = $route;
                 $vehicle->target_date = $targetDate;
                 $vehicle->is_future_date = $isFutureDate;
-                $vehicle->operating_window = [
-                    'start_time' => $startTime,
-                    'end_time' => $endTime,
-                ];
                 $vehicle->free_seats = $freeSeats;
 
                 return true;
@@ -288,6 +314,7 @@ class ActiveVehicleController extends Controller
                 'from' => $paginated->firstItem(),
                 'to' => $paginated->lastItem(),
                 'vehicles' => $paginated->values(),
+                'demo_vehicles' => $demoVehicles,
             ]);
         }
 
@@ -297,6 +324,7 @@ class ActiveVehicleController extends Controller
             'ok' => true,
             'count' => $allVehicles->count(),
             'vehicles' => $allVehicles,
+            'demo_vehicles' => $demoVehicles,
         ];
 
         $jsonString = json_encode($payload);

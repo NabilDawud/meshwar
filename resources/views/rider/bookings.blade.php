@@ -38,6 +38,10 @@
         </div>
     </div>
 
+    @if($demoBookings->isNotEmpty())
+        @include('rider.demo-bookings')
+    @endif
+
     <!-- Loading State -->
     <div x-show="loading && bookings.length === 0" class="p-8 text-center text-slate-400 text-xs">
         <span class="text-2xl block mb-2 animate-bounce">⏳</span>

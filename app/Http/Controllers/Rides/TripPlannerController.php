@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Rides;
 
 use App\Http\Controllers\Controller;
 use App\Models\DriverRoute;
+use App\Services\DemoCars;
 use App\Services\GazetteerService;
 use App\Services\TripPlannerService;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,7 @@ class TripPlannerController extends Controller
      * Plan a trip across Gaza transit network using deterministic graph search.
      * Fully accessible to guests and riders without authentication.
      */
-    public function plan(Request $request, TripPlannerService $planner, GazetteerService $gazetteer): JsonResponse
+    public function plan(Request $request, TripPlannerService $planner, GazetteerService $gazetteer, DemoCars $demo): JsonResponse
     {
         $question = $request->validate([
             'from' => ['nullable', 'string', 'max:150'],
@@ -31,6 +32,10 @@ class TripPlannerController extends Controller
             ? $planner->plan($from, $to, $question['time'] ?? null)
             : ['ok' => true, 'found' => false, 'message' => "{$closed} اختر محطة أخرى.", 'itineraries' => []];
 
+        if (! $result['found']) {
+            $result['demo_trips'] = $demo->trips($from, $to);
+        }
+
         $payloadBytes = strlen(json_encode($result));
 
         return response()->json($result)
@@ -41,7 +46,7 @@ class TripPlannerController extends Controller
      * Return lightweight route graph for client-side offline pathfinding in browser.
      * Strict byte budget (< 10 KB).
      */
-    public function graph(): JsonResponse
+    public function graph(DemoCars $demo): JsonResponse
     {
         $routes = DriverRoute::query()
             ->openToRiders()
@@ -70,6 +75,7 @@ class TripPlannerController extends Controller
             'ok' => true,
             'count' => $routes->count(),
             'routes' => $routes,
+            'demo_routes' => $demo->forRiders(),
         ];
 
         $payloadBytes = strlen(json_encode($payload));

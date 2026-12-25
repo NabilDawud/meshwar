@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Models\Booking;
+use App\Models\DemoMode;
 use App\Models\DriverRoute;
 use App\Models\SpecialOffer;
 use App\Models\SpecialRequest;
@@ -25,6 +26,11 @@ trait CreatesTransitData
         $admin->forceFill(['is_admin' => true])->save();
 
         return $admin;
+    }
+
+    protected function turnDemoOn(): void
+    {
+        DemoMode::query()->update(['is_on' => true]);
     }
 
     /**

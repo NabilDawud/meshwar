@@ -5,6 +5,7 @@
 class OfflineTripPlanner {
     constructor() {
         this.routes = [];
+        this.demoRoutes = [];
         this.init();
     }
 
@@ -15,6 +16,7 @@ class OfflineTripPlanner {
             const data = await res.json();
             if (data.ok && data.routes) {
                 this.routes = data.routes;
+                this.demoRoutes = data.demo_routes ?? [];
                 localStorage.setItem('mishwar_route_graph', JSON.stringify(this.routes));
             }
         } catch (e) {
@@ -47,7 +49,8 @@ class OfflineTripPlanner {
                 ok: true,
                 found: false,
                 message: 'لا يوجد مسار متاح بين هاتين النقطتين حالياً في وضع عدم الاتصال',
-                itineraries: []
+                itineraries: [],
+                demo_trips: this.findDemo(from, to)
             };
         }
 
@@ -67,6 +70,23 @@ class OfflineTripPlanner {
             },
             itineraries
         };
+    }
+
+    // Demo cars never mix with real trips, so they come in a list of their own, like the server's answer
+    findDemo(from, to) {
+        return this.demoRoutes.flatMap(car => {
+            const start = this.findIdx(car.stops, from);
+            const end = this.findIdx(car.stops, to);
+
+            return start === -1 || start >= end ? [] : [{
+                id: car.id,
+                label: car.label,
+                vehicle_type_arabic: car.vehicle_type_arabic,
+                from_stop: car.stops[start].name,
+                to_stop: car.stops[end].name,
+                fare_ils: car.stops[end].fare_ils - car.stops[start].fare_ils
+            }];
+        });
     }
 
     findDirect(from, to) {
