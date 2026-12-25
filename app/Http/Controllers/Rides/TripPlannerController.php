@@ -16,11 +16,13 @@ class TripPlannerController extends Controller
      */
     public function plan(Request $request, TripPlannerService $planner): JsonResponse
     {
-        $from = (string) $request->query('from', '');
-        $to = (string) $request->query('to', '');
-        $time = $request->query('time');
+        $question = $request->validate([
+            'from' => ['nullable', 'string', 'max:150'],
+            'to' => ['nullable', 'string', 'max:150'],
+            'time' => ['nullable', 'string', 'max:5'],
+        ]);
 
-        $result = $planner->plan($from, $to, $time ?: null);
+        $result = $planner->plan($question['from'] ?? '', $question['to'] ?? '', $question['time'] ?? null);
 
         $payloadBytes = strlen(json_encode($result));
 

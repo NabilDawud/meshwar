@@ -68,9 +68,13 @@ class TripPlannerService
             return $a['total_fare_ils'] <=> $b['total_fare_ils'];
         });
 
-        // Add optional AI advice to top itinerary if enabled
+        // Add optional AI advice to top itinerary if enabled. It gets the names of our stops, never the visitor's own text.
         $topItinerary = $itineraries[0];
-        $aiAdvice = $this->aiAssistant->generateAdvice($topItinerary, $from, $to);
+        $aiAdvice = $this->aiAssistant->generateAdvice(
+            $topItinerary,
+            $topItinerary['from_stop'] ?? $topItinerary['leg_1']['from'],
+            $topItinerary['to_stop'] ?? $topItinerary['leg_2']['to'],
+        );
 
         return [
             'ok' => true,

@@ -7,6 +7,7 @@ use App\Models\SpecialRequest;
 use App\Notifications\MishwarNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
@@ -53,7 +54,7 @@ class SpecialRequestController extends Controller
             $openTotal = SpecialRequest::where('status', 'open')->count();
 
             if ($request->has('page')) {
-                $paginated = $query->paginate(max(1, (int) $request->query('per_page', 8)));
+                $paginated = $query->paginate($this->pageSize($request, 8));
                 $mapped = collect($paginated->items())->map(function (SpecialRequest $r) {
                     $myOffer = $r->offers->first();
                     $isAcceptedDriver = ($myOffer && $myOffer->status === 'accepted') || ($r->accepted_offer_id && $myOffer && $r->accepted_offer_id === $myOffer->id);
@@ -99,7 +100,7 @@ class SpecialRequestController extends Controller
                 ]);
             }
 
-            $requests = $query->get()->map(function (SpecialRequest $r) {
+            $requests = $query->limit(self::MAX_PAGE_SIZE)->get()->map(function (SpecialRequest $r) {
                 $myOffer = $r->offers->first();
                 $isAcceptedDriver = ($myOffer && $myOffer->status === 'accepted') || ($r->accepted_offer_id && $myOffer && $r->accepted_offer_id === $myOffer->id);
 
@@ -144,7 +145,7 @@ class SpecialRequestController extends Controller
             ->orderBy('id', 'desc');
 
         if ($request->has('page')) {
-            $paginated = $query->paginate(max(1, (int) $request->query('per_page', 10)));
+            $paginated = $query->paginate($this->pageSize($request, 10));
             $mapped = collect($paginated->items())->map(fn (SpecialRequest $r) => $this->formatRequestForRider($r));
 
             return response()->json([
@@ -160,7 +161,7 @@ class SpecialRequestController extends Controller
             ]);
         }
 
-        $requests = $query->get()->map(fn (SpecialRequest $r) => $this->formatRequestForRider($r));
+        $requests = $query->limit(self::MAX_PAGE_SIZE)->get()->map(fn (SpecialRequest $r) => $this->formatRequestForRider($r));
 
         return response()->json([
             'ok' => true,
@@ -210,6 +211,23 @@ class SpecialRequestController extends Controller
                     'request' => $this->formatRequestForRider($existing),
                 ]);
             }
+        }
+
+        if (Carbon::parse($validated['departure_date'])->isBefore(today())) {
+            return response()->json(['ok' => false, 'error' => 'هذا التاريخ مضى. اختر اليوم أو يوماً بعده.'], 422);
+        }
+
+        // Riders can't cancel a request yet, so one whose day has passed no longer counts
+        $openRequests = SpecialRequest::where('rider_id', $user->id)
+            ->where('status', 'open')
+            ->whereDate('departure_date', '>=', today())
+            ->count();
+
+        if ($openRequests >= SpecialRequest::MAX_OPEN_PER_RIDER) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'لديك '.SpecialRequest::MAX_OPEN_PER_RIDER.' طلبات مفتوحة، وهو الحد الأقصى. يمكنك نشر طلب جديد بعد قبول عرض على أحدها أو مرور موعده.',
+            ], 422);
         }
 
         $specialRequest = SpecialRequest::create([

@@ -69,6 +69,18 @@ class BookingController extends Controller
             }
         }
 
+        $upcomingBookings = Booking::where('rider_id', $user->id)
+            ->where('status', 'confirmed')
+            ->whereDate('travel_date', '>=', today())
+            ->count();
+
+        if ($upcomingBookings >= Booking::MAX_UPCOMING_PER_RIDER) {
+            return response()->json([
+                'ok' => false,
+                'error' => 'لديك '.Booking::MAX_UPCOMING_PER_RIDER.' حجوزات قادمة، وهو الحد الأقصى. يمكنك الحجز من جديد بعد انتهاء إحدى رحلاتك.',
+            ], 422);
+        }
+
         return DB::transaction(function () use ($user, $validated, $seatsRequested, $mutationId, $travelDate, $isToday) {
             /** @var DriverRoute $route */
             $route = DriverRoute::with('driver.vehicle')->lockForUpdate()->findOrFail($validated['route_id']);

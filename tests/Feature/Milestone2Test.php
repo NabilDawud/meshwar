@@ -139,15 +139,15 @@ class Milestone2Test extends TestCase
         $driver = User::factory()->create(['role' => 'driver']);
 
         $payload = [
-            'name' => 'رفح <-> غزة (صلاح الدين)',
-            'start_point' => 'دوار العودة',
+            'name' => 'المطاحن <-> بني سهيلا (صلاح الدين)',
+            'start_point' => 'مفترق المطاحن - السطر الشرقي',
             'first_trip_time' => '06:30',
             'stops' => [
                 [
                     'order' => 1,
-                    'name' => 'دوار العودة',
-                    'lat' => 31.2828,
-                    'lng' => 34.2536,
+                    'name' => 'مفترق المطاحن - السطر الشرقي',
+                    'lat' => 31.3850,
+                    'lng' => 34.3312,
                     'fare_ils' => 0,
                 ],
                 [
@@ -167,7 +167,7 @@ class Milestone2Test extends TestCase
 
         $route = DriverRoute::where('driver_id', $driver->id)->first();
         $this->assertNotNull($route);
-        $this->assertEquals('رفح <-> غزة (صلاح الدين)', $route->name);
+        $this->assertEquals('المطاحن <-> بني سهيلا (صلاح الدين)', $route->name);
         $this->assertCount(2, $route->stops);
         $this->assertEquals(5, $route->stops[1]['fare_ils']);
     }

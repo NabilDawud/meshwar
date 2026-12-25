@@ -47,7 +47,7 @@ Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->
 Route::get('/auth/google/mock', [GoogleAuthController::class, 'mockLogin'])->name('auth.google.mock');
 
 // First-Time Role Choice & Profile
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'throttle:actions'])->group(function () {
     Route::get('/auth/role-choice', [RoleChoiceController::class, 'show'])->name('role.choice');
     Route::post('/auth/role-choice', [RoleChoiceController::class, 'store'])->name('role.choice.store');
 
@@ -262,7 +262,7 @@ Route::get('/api/rides/map-pins', [ActiveVehicleController::class, 'mapPins'])->
 Route::get('/plan', function () {
     return view('rides.plan');
 })->name('rides.plan');
-Route::get('/api/rides/plan', [TripPlannerController::class, 'plan'])->name('api.rides.plan');
+Route::get('/api/rides/plan', [TripPlannerController::class, 'plan'])->middleware('throttle:planner')->name('api.rides.plan');
 Route::get('/api/routes/graph', [TripPlannerController::class, 'graph'])->name('api.routes.graph');
 
 /*

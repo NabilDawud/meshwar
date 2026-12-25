@@ -22,7 +22,7 @@ class NotificationController extends Controller
 
         $unreadCount = $user->unreadNotifications()->count();
 
-        $perPage = max(1, (int) $request->query('per_page', 15));
+        $perPage = $this->pageSize($request, 15);
         $paginated = $user->notifications()
             ->latest()
             ->paginate($perPage);

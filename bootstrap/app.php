@@ -4,6 +4,8 @@ use App\Http\Middleware\EnsureRoleSelected;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -28,4 +30,14 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (ThrottleRequestsException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+
+            $reason = 'محاولات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.';
+
+            return response()->json(['ok' => false, 'error' => $reason, 'message' => $reason], 429, $exception->getHeaders());
+        });
     })->create();

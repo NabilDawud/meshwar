@@ -13,6 +13,11 @@ class SpecialRequest extends Model
     use HasFactory;
 
     /**
+     * How many requests one rider can have open at the same time.
+     */
+    public const int MAX_OPEN_PER_RIDER = 5;
+
+    /**
      * @var list<string>
      */
     protected $fillable = [

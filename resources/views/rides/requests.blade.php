@@ -266,6 +266,13 @@ function specialRequestsState() {
                     this.outboxRequest = null;
                     this.syncNotification = 'تم نشر طلبك بنجاح بعد عودة الاتصال بالإنترنت';
                     this.fetchRequests();
+                } else if (res.status === 422) {
+                    // It can't be posted as it is, for example because its day has passed, so the rider gets it back to change
+                    this.form = this.outboxRequest;
+                    localStorage.removeItem('mishwar_request_outbox');
+                    this.outboxRequest = null;
+                    this.showCreateModal = true;
+                    alert(data.error || 'عذراً، حدث خطأ أثناء نشر الطلب');
                 }
             } catch (err) {
                 console.warn('Sync request outbox failed, will retry next time online', err);

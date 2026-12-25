@@ -115,7 +115,7 @@ class TripHistoryController extends Controller
 
         if ($request->has('page')) {
             $page = max(1, (int) $request->query('page', 1));
-            $perPage = max(1, (int) $request->query('per_page', 10));
+            $perPage = $this->pageSize($request, 10);
 
             $paginated = new LengthAwarePaginator(
                 $trips->forPage($page, $perPage)->values(),
@@ -222,7 +222,7 @@ class TripHistoryController extends Controller
 
         if ($request->has('page')) {
             $page = max(1, (int) $request->query('page', 1));
-            $perPage = max(1, (int) $request->query('per_page', 10));
+            $perPage = $this->pageSize($request, 10);
 
             $paginated = new LengthAwarePaginator(
                 $trips->forPage($page, $perPage)->values(),

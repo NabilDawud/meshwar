@@ -11,6 +11,8 @@ class DriverRoute extends Model
 {
     use HasFactory;
 
+    public const int MAX_PER_DRIVER = 10;
+
     /**
      * After this long without a word from the driver's phone, the trip counts as over.
      */

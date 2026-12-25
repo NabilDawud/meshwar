@@ -12,6 +12,11 @@ class Booking extends Model
     use HasFactory;
 
     /**
+     * How many upcoming bookings one rider can hold: two trips a day for a five-day week.
+     */
+    public const int MAX_UPCOMING_PER_RIDER = 10;
+
+    /**
      * @var list<string>
      */
     protected $fillable = [

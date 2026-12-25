@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Driver;
 
 use App\Http\Controllers\Controller;
 use App\Models\DriverRoute;
+use App\Services\GazetteerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class DriverRouteController extends Controller
 {
@@ -53,7 +55,7 @@ class DriverRouteController extends Controller
     /**
      * Store or update the authenticated driver's single main route with ordered stops and leg fares.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, GazetteerService $gazetteer): JsonResponse
     {
         $user = Auth::user();
 
@@ -63,26 +65,33 @@ class DriverRouteController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150'],
-            'start_point' => ['required', 'string', 'max:150'],
             'first_trip_time' => ['required', 'string', 'regex:/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/'],
             'status' => ['nullable', 'string', 'in:on_route,temporary_route,off_route,skip_work'],
             'is_two_way' => ['nullable', 'boolean'],
-            'stops' => ['required', 'array', 'min:2'],
+            'stops' => ['required', 'array', 'min:2', 'max:30'],
             'stops.*.order' => ['required', 'integer'],
-            'stops.*.name' => ['required', 'string'],
-            'stops.*.lat' => ['required', 'numeric', 'between:31.1,31.7'],
-            'stops.*.lng' => ['required', 'numeric', 'between:34.1,34.6'],
+            'stops.*.id' => ['nullable', 'string'],
+            'stops.*.name' => ['required', 'string', 'max:150'],
             'stops.*.fare_ils' => ['nullable', 'numeric', 'min:0'],
         ], [
             'name.required' => 'اسم مسار الخط مطلوب.',
-            'start_point.required' => 'نقطة الانطلاق الأولى مطلوبة.',
             'first_trip_time.required' => 'توقيت أول رحلة صباحية مطلوب.',
             'stops.required' => 'يجب تحديد محطات الخط.',
             'stops.min' => 'يجب اختيار محطتين على الأقل (نقطة بداية ونقطة نهاية).',
+            'stops.max' => 'الحد الأقصى هو 30 محطة في الخط الواحد.',
         ]);
+
+        $validated['stops'] = $this->stopsFromOurList($validated['stops'], $gazetteer);
+        $validated['start_point'] = $validated['stops'][0]['name'];
 
         $routeId = $request->input('id');
         $isNewRoute = $request->boolean('new_route', false);
+
+        if (! $routeId && $isNewRoute && $user->driverRoutes()->count() >= DriverRoute::MAX_PER_DRIVER) {
+            throw ValidationException::withMessages([
+                'new_route' => 'لديك '.DriverRoute::MAX_PER_DRIVER.' خطوط سير، وهو الحد الأقصى. احذف خطاً قديماً لتضيف خطاً جديداً.',
+            ]);
+        }
 
         if ($routeId) {
             $route = DriverRoute::where('driver_id', $user->id)->findOrFail($routeId);
@@ -135,6 +144,37 @@ class DriverRouteController extends Controller
             'message' => 'تم حفظ خط السير والمحطات بنجاح',
             'route' => $route,
         ]);
+    }
+
+    /**
+     * Take the name and place of every stop from our own list. The phone only says which stops, in what order
+     * and at what fare, so nobody can put a made-up place or their own text on the map.
+     *
+     * @param  list<array<string, mixed>>  $stops
+     * @return list<array<string, mixed>>
+     *
+     * @throws ValidationException
+     */
+    private function stopsFromOurList(array $stops, GazetteerService $gazetteer): array
+    {
+        return array_map(function (array $stop) use ($gazetteer): array {
+            $known = $gazetteer->find($stop['id'] ?? null, $stop['name']);
+
+            if ($known === null) {
+                throw ValidationException::withMessages([
+                    'stops' => "المحطة «{$stop['name']}» ليست في قائمة محطات مشوار. احذفها واختر محطة من القائمة.",
+                ]);
+            }
+
+            return [
+                'order' => $stop['order'],
+                'id' => $known['id'],
+                'name' => $known['name_ar'],
+                'lat' => $known['lat'],
+                'lng' => $known['lng'],
+                'fare_ils' => $stop['fare_ils'] ?? 0,
+            ];
+        }, array_values($stops));
     }
 
     /**

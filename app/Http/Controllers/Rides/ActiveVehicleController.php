@@ -267,7 +267,7 @@ class ActiveVehicleController extends Controller
         // Native Laravel pagination when page is requested (only map the current page slice for maximum speed)
         if ($request->has('page')) {
             $page = max(1, (int) $request->query('page', 1));
-            $perPage = max(1, (int) $request->query('per_page', 10));
+            $perPage = $this->pageSize($request, 10);
 
             $pageItems = $filtered->forPage($page, $perPage)->values()->map(fn (Vehicle $v) => $this->formatVehicle($v));
 
