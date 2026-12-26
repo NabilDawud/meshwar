@@ -48,7 +48,7 @@
                 <template x-if="r.is_accepted && r.status === 'accepted'">
                     <div class="flex flex-col gap-2.5">
                         <p><b x-text="(r.my_offer ? r.my_offer.price_ils : '') + ' ₪'"></b>. اتصل بالراكب قبل أن تتحرك.</p>
-                        <a :href="'tel:' + r.rider_phone" class="button"><x-icon name="phone" /> <span>اتصل <span dir="ltr" x-text="r.rider_phone"></span></span></a>
+                        <a :href="dialLink(r.rider_phone)" class="button"><x-icon name="phone" /> <span>اتصل <span dir="ltr" x-text="r.rider_phone"></span></span></a>
                         <button type="button" @click="completeTrip(r.id)" class="button-second">وصلنا، أنهِ المشوار</button>
                     </div>
                 </template>

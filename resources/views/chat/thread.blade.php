@@ -16,7 +16,7 @@
             </template>
         </div>
         <template x-if="chatData && chatData.other_party.can_call">
-            <a :href="'tel:' + chatData.other_party.phone" class="button shrink-0 px-4"><x-icon name="phone" class="size-5" /> اتصل</a>
+            <a :href="dialLink(chatData.other_party.phone)" class="button shrink-0 px-4"><x-icon name="phone" class="size-5" /> اتصل</a>
         </template>
     </div>
 

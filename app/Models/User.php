@@ -4,10 +4,12 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Services\GazaTime;
+use App\Services\PhoneNumber;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -151,6 +153,11 @@ class User extends Authenticatable
     public function getRatingsCountAttribute(): int
     {
         return $this->ratingsReceived()->count();
+    }
+
+    protected function phone(): Attribute
+    {
+        return Attribute::set(PhoneNumber::saved(...));
     }
 
     /**

@@ -75,7 +75,7 @@
                         <span class="text-sm text-soft" x-text="b.vehicle ? b.vehicle.type_arabic : 'مركبة'"></span>
                     </p>
                     <template x-if="b.driver?.phone && b.status === 'confirmed'">
-                        <a :href="'tel:' + b.driver.phone" class="button shrink-0"><x-icon name="phone" /> <span>اتصل <span dir="ltr" x-text="b.driver.phone"></span></span></a>
+                        <a :href="dialLink(b.driver.phone)" class="button shrink-0"><x-icon name="phone" /> <span>اتصل <span dir="ltr" x-text="b.driver.phone"></span></span></a>
                     </template>
                     <template x-if="!b.driver?.phone && b.status === 'confirmed'">
                         <span class="text-sm text-soft">رقم الهاتف غير متوفر</span>

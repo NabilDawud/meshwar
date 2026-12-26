@@ -57,7 +57,7 @@
                     <div class="flex flex-col gap-2.5">
                         <button type="button" x-show="selectedDate === todayDate" @click="confirmRider(r.id)" class="button"><x-icon name="check" /> صعد الراكب</button>
                         <div class="grid grid-cols-2 gap-2.5">
-                            <a x-show="r.can_call && r.rider_phone" :href="'tel:' + r.rider_phone" :aria-label="'اتصل بالراكب ' + r.rider_name" class="button-second px-2"><x-icon name="phone" class="size-5" /> <span dir="ltr" x-text="r.rider_phone"></span></a>
+                            <a x-show="r.can_call && r.rider_phone" :href="dialLink(r.rider_phone)" :aria-label="'اتصل بالراكب ' + r.rider_name" class="button-second px-2"><x-icon name="phone" class="size-5" /> <span dir="ltr" x-text="r.rider_phone"></span></a>
                             <button type="button" @click="cancelRider(r.id)" class="button-stop px-2" :class="!(r.can_call && r.rider_phone) && 'col-span-2'">لم يكن جاهزاً</button>
                         </div>
                     </div>
@@ -66,7 +66,7 @@
                 <template x-if="r.status === 'boarded'">
                     <div class="flex flex-col gap-2.5">
                         <button type="button" x-show="arrivingId !== r.id" @click="startArrival(r)" class="button">وصل الراكب</button>
-                        <a x-show="r.can_call && r.rider_phone && arrivingId !== r.id" :href="'tel:' + r.rider_phone" :aria-label="'اتصل بالراكب ' + r.rider_name" class="button-second"><x-icon name="phone" class="size-5" /> <span dir="ltr" x-text="r.rider_phone"></span></a>
+                        <a x-show="r.can_call && r.rider_phone && arrivingId !== r.id" :href="dialLink(r.rider_phone)" :aria-label="'اتصل بالراكب ' + r.rider_name" class="button-second"><x-icon name="phone" class="size-5" /> <span dir="ltr" x-text="r.rider_phone"></span></a>
 
                         <form x-show="arrivingId === r.id" @submit.prevent="completeBooking(r)" class="flex flex-col gap-2">
                             <label :for="'fare-' + r.id" class="font-bold">كم دفع الراكب؟ (₪)</label>
