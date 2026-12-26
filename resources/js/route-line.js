@@ -1,6 +1,11 @@
 /** After this long the vehicle may have turned round, so its place says nothing about where it is now or goes next. */
 export const OLD_POSITION = 15 * 60000;
 
+/** Whether nobody has heard from the vehicle for too long. The line and the map then show it pale and dashed. */
+export function isOldPosition({ last_position_at }, now = Date.now()) {
+    return !(now - Date.parse(last_position_at) < OLD_POSITION);
+}
+
 /**
  * What the line of a route shows: its stops in the order of the trip, the part the rider takes, and the vehicle at the
  * stop where it was last seen. Places on the line are percentages from its beginning.
@@ -29,7 +34,7 @@ export function routeLine(vehicle, { from, to } = {}, now = Date.now()) {
         car: seenAt === -1 ? null : {
             name: vehicle.last_landmark,
             at: place(seenAt),
-            isOld: !(now - Date.parse(vehicle.last_position_at) < OLD_POSITION),
+            isOld: isOldPosition(vehicle, now),
         },
         nearDanger: stops.filter((stop, index) => isInRide(index) && stop.status === 'warning').map((stop) => stop.name),
     };

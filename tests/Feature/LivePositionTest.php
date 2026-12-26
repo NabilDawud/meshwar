@@ -46,6 +46,18 @@ class LivePositionTest extends TestCase
         $this->assertSame('غير متوفر', $route->position_age_arabic);
     }
 
+    public function test_the_map_gets_the_same_time_of_a_position_as_the_list(): void
+    {
+        $this->freezeSecond();
+        $this->createRoute($this->createDriver(), $this->onLiveTrip(['last_position_at' => now()->subMinutes(20)]));
+
+        $pins = $this->getJson('/api/rides/map-pins');
+        $list = $this->getJson('/api/rides/active-vehicles');
+
+        $pins->assertJsonPath('pins.0.last_position_at', now()->subMinutes(20)->toISOString());
+        $list->assertJsonPath('vehicles.0.last_position_at', now()->subMinutes(20)->toISOString());
+    }
+
     public function test_riders_see_the_real_age_of_a_position_everywhere(): void
     {
         $this->freezeSecond();

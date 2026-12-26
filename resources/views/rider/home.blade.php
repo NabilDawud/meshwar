@@ -327,10 +327,11 @@ function riderHome() {
             if (this.selectedDate !== this.todayDate) return;
 
             const { ok, data } = await server.get('{{ route('api.rides.map_pins') }}');
-            if (ok && this.selectedDate === this.todayDate) {
-                this.mapPins = data.pins;
-                this.renderVehicleMarkers();
-            }
+            if (this.selectedDate !== this.todayDate) return;
+
+            // Drawn again without an answer too, because the positions on the map grow old meanwhile
+            if (ok) this.mapPins = data.pins;
+            this.renderVehicleMarkers();
         },
 
         selectDate(d) {
@@ -455,6 +456,7 @@ function riderHome() {
             this.mapPins.forEach(pin => {
                 const el = this.$refs.marker.content.firstElementChild.cloneNode(true);
                 el.setAttribute('aria-label', `${pin.vehicle_type_arabic}، ${pin.route_name}`);
+                el.classList.toggle('is-old', isOldPosition(pin, this.countAgesAt ?? Date.now()));
 
                 // Drivers type these names, so each line is added as text and never as HTML
                 const popup = document.createElement('div');
@@ -462,7 +464,7 @@ function riderHome() {
                 [
                     `${pin.vehicle_type_arabic}، ${counted(pin.free_seats, 'freeSeats')}`,
                     pin.route_name,
-                    `أقرب محطة: ${pin.last_landmark}، ${pin.position_age_arabic}`
+                    `أقرب محطة: ${pin.last_landmark}، ${positionAge(pin, this.countAgesAt)}`
                 ].forEach(text => {
                     const line = document.createElement('div');
                     line.textContent = text;

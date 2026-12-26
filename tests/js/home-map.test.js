@@ -3,39 +3,78 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import { counted } from '../../resources/js/counted.js';
+import { isOldPosition } from '../../resources/js/route-line.js';
+import { positionAge } from '../../resources/js/saved-copy.js';
 
-const port = { vehicle_id: 1, lng: 34.43, lat: 31.52, vehicle_type_arabic: 'باص', free_seats: 3 };
-const khanYounis = { vehicle_id: 2, lng: 34.3, lat: 31.35, vehicle_type_arabic: 'سيارة', free_seats: 1 };
+const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+const port = { vehicle_id: 1, lng: 34.43, lat: 31.52, vehicle_type_arabic: 'باص', free_seats: 3, last_position_at: minutesAgo(1) };
+const khanYounis = { vehicle_id: 2, lng: 34.3, lat: 31.35, vehicle_type_arabic: 'سيارة', free_seats: 1, last_position_at: minutesAgo(1) };
 const demoCar = { label: 'تجريبي', stops: [{ lng: 34.35, lat: 31.42 }] };
 
 const place = ({ lng, lat }) => ({ lng, lat });
 
-/** The script of the home page itself. `moves` lists the places that the map was asked to show, each time it moved. */
-function homePage(data) {
+/**
+ * The script of the home page itself. `moves` lists the places that the map was asked to show, each time it moved.
+ * `vehicles` says what the map shows now. The server gives `answer`.
+ */
+function homePage(data, answer = { ok: false }) {
     const blade = readFileSync(new URL('../../resources/views/rider/home.blade.php', import.meta.url), 'utf8');
     const script = blade.match(/<script>([\s\S]*)<\/script>/)[1]
         .replace(/@js\(.*\)$/m, 'null')
         .replace(/\{\{ route\('(.*?)'\) \}\}/g, '/$1');
 
-    const element = () => ({ setAttribute() {}, appendChild() {}, addEventListener() {}, scrollIntoView() {}, cloneNode: element });
+    const element = () => {
+        const classes = new Set();
+        const children = [];
+
+        return {
+            classes,
+            children,
+            classList: { toggle: (name, isOn) => (isOn ? classes.add(name) : classes.delete(name)) },
+            appendChild: (child) => children.push(child),
+            cloneNode: element,
+            setAttribute() {},
+            addEventListener() {},
+            scrollIntoView() {},
+        };
+    };
     const moves = [];
+    const onMap = new Set();
     class Marker {
+        constructor({ element: drawing }) {
+            this.drawing = drawing;
+        }
         setLngLat([lng, lat]) {
             this.place = { lng, lat };
 
             return this;
         }
         getLngLat = () => this.place;
-        setPopup = () => this;
-        addTo = () => this;
-        remove() {}
+        setPopup(popup) {
+            this.words = popup.content.children.map(({ textContent }) => textContent);
+
+            return this;
+        }
+        addTo() {
+            onMap.add(this);
+
+            return this;
+        }
+        remove = () => onMap.delete(this);
     }
     class Popup {
-        setDOMContent = () => this;
+        setDOMContent(content) {
+            this.content = content;
+
+            return this;
+        }
     }
 
     const page = vm.runInNewContext(`${script}; riderHome();`, {
         counted,
+        isOldPosition,
+        positionAge,
+        server: { get: async () => answer },
         gazaDay: (days) => `2027-01-0${days + 2}`,
         document: { createElement: element, getElementById: element },
         loadGazaMap: async () => ({
@@ -48,7 +87,11 @@ function homePage(data) {
     Object.assign(page, { $nextTick: async () => {}, $refs: { marker: { content: { firstElementChild: element() } } } }, data);
 
     // Objects of the page's own world never count as strictly equal to the objects of this one
-    return { page, moves: () => JSON.parse(JSON.stringify(moves)) };
+    return {
+        page,
+        moves: () => JSON.parse(JSON.stringify(moves)),
+        vehicles: () => [...onMap].map(({ drawing, words }) => ({ isOld: drawing.classes.has('is-old'), age: words.at(-1).split('، ')[1] })),
+    };
 }
 
 test('the map opens where all vehicles are', async () => {
@@ -103,4 +146,43 @@ test('the map keeps its usual place when there is no vehicle at all', async () =
     await page.toggleMap();
 
     assert.deepEqual(moves(), []);
+});
+
+test('a vehicle on the map looks old only when nobody has heard from it for 15 minutes', async () => {
+    const { page, vehicles } = homePage({
+        mapPins: [
+            { ...port, last_landmark: 'ميناء غزة', last_position_at: minutesAgo(14), position_age_arabic: 'منذ 14 دقيقة' },
+            { ...khanYounis, last_landmark: 'خان يونس', last_position_at: minutesAgo(16), position_age_arabic: 'منذ 16 دقيقة' },
+        ],
+    });
+
+    await page.toggleMap();
+
+    assert.deepEqual(vehicles().map(({ isOld }) => isOld), [false, true]);
+});
+
+test('a vehicle on the map becomes old and says its real age when the internet is gone', async () => {
+    const { page, vehicles } = homePage({
+        mapPins: [{ ...port, last_landmark: 'ميناء غزة', last_position_at: minutesAgo(5), position_age_arabic: 'منذ 5 دقائق' }],
+    });
+    await page.toggleMap();
+    page.mapPins[0].last_position_at = minutesAgo(20);
+    page.countAgesAt = Date.now();
+
+    await page.fetchMapPins();
+
+    assert.deepEqual(vehicles(), [{ isOld: true, age: 'قبل 20 دقيقة' }]);
+});
+
+test('a vehicle on the map looks live again when a new position arrives', async () => {
+    const pin = { ...port, last_landmark: 'ميناء غزة', position_age_arabic: 'الآن' };
+    const { page, vehicles } = homePage(
+        { mapPins: [{ ...pin, last_position_at: minutesAgo(20) }] },
+        { ok: true, data: { pins: [{ ...pin, last_position_at: minutesAgo(0) }] } },
+    );
+    await page.toggleMap();
+
+    await page.fetchMapPins();
+
+    assert.deepEqual(vehicles().map(({ isOld }) => isOld), [false]);
 });
