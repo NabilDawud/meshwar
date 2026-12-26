@@ -559,6 +559,21 @@
     font-family: var(--font-sans);
 }
 
+/* Never wider than two thirds of a phone, so that it fits beside a vehicle anywhere on the map */
+.maplibregl-map .maplibregl-popup {
+    max-width: min(240px, 64vw) !important;
+}
+
+/* The words begin on the right, so the button to close stands on the left with room of its own */
+.maplibregl-popup .maplibregl-popup-content {
+    padding-inline-end: 44px;
+}
+
+.maplibregl-popup .maplibregl-popup-close-button {
+    inset-inline: auto 0;
+    font-size: var(--text-xl);
+}
+
 /* OpenStreetMap only has bright pictures, which hurt the eyes at night. The markers stand above them and keep their colours. */
 @media (prefers-color-scheme: dark) {
     .maplibregl-canvas {

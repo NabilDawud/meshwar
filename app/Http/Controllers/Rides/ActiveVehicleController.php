@@ -61,6 +61,7 @@ class ActiveVehicleController extends Controller
                     'free_seats' => $vehicle->freeSeats($takenByRoute, $streetByDriver),
                     'route_name' => $route->name,
                     'last_landmark' => $route->last_landmark,
+                    'last_position_at' => $route->last_position_at->toISOString(),
                     'position_age_arabic' => $route->position_age_arabic,
                 ];
             })
