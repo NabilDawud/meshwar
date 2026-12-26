@@ -116,6 +116,9 @@ php artisan test --compact
 # Run the tests of the scripts that run on the phone
 npm test
 
+# Run the browser tests, on an empty database of their own (the first time: npx playwright install --only-shell chromium)
+npm run build && npm run test:browser
+
 # Check code formatting with Laravel Pint
 vendor/bin/pint --test
 ```

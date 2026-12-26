@@ -97,6 +97,67 @@ jobs:
           php artisan route:clear
           php artisan view:clear
 
+  browser-tests:
+    name: Browser Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo, sqlite3, pdo_sqlite, bcmath, intl, zip, opcache
+          coverage: none
+          tools: composer:v2
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Cache Composer Dependencies
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
+
+      - name: Install Composer Dependencies
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Install Node Dependencies
+        run: npm ci
+
+      - name: Compile Frontend Assets
+        run: npm run build
+
+      - name: Setup Environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Install the Browser
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Run Browser Tests (Playwright)
+        run: npm run test:browser
+
+      # What the browser did, step by step. It opens on trace.playwright.dev.
+      - name: Keep the Record of a Failed Test
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-tests
+          path: storage/framework/testing/browser
+          retention-days: 7
+          if-no-files-found: ignore
+
   # On its own, because a problem can be found in a package any day, without a change of ours
   package-security:
     name: Known Security Problems in Packages
