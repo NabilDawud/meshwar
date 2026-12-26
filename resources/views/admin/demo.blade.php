@@ -1,5 +1,7 @@
 @extends('admin.frame')
 
+@section('title', 'السيارات التجريبية - مشوار')
+
 @section('admin')
 <section class="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
     <h2 class="flex items-center gap-2 text-base font-black text-slate-800 dark:text-slate-100">

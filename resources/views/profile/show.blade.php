@@ -1,13 +1,15 @@
 @extends('layouts.app')
 
+@section('title', 'الملف الشخصي - مشوار')
+
 @section('content')
 <div class="p-4 sm:p-6 flex flex-col gap-6 max-w-lg mx-auto w-full">
     
     <!-- Top Header -->
     <div class="flex items-center justify-between">
         <div class="flex items-center gap-3">
-            <a href="{{ $user->role === 'driver' ? route('driver.dashboard') : route('home') }}" class="p-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition shadow-sm">
-                ➔
+            <a href="{{ $user->role === 'driver' ? route('driver.dashboard') : route('home') }}" class="p-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition shadow-sm" aria-label="رجوع">
+                →
             </a>
             <div>
                 <h1 class="text-xl font-black text-slate-800 dark:text-slate-100">الملف الشخصي</h1>
@@ -132,12 +134,13 @@
 
             <!-- Account Email (Read-Only Google ID) -->
             <div class="flex flex-col gap-1.5 opacity-80 pt-2 border-t border-slate-100 dark:border-slate-700/60">
-                <label class="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center justify-between">
+                <label for="email" class="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center justify-between">
                     <span>البريد الإلكتروني الموثق (Google):</span>
                     <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">🔒 مرتبط بحسابك</span>
                 </label>
                 <input 
                     type="email" 
+                    id="email" 
                     value="{{ $user->email }}" 
                     disabled 
                     dir="ltr"

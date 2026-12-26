@@ -169,11 +169,11 @@ class BookingController extends Controller
             // Notify driver of the new booking
             $driver = $route->driver;
             if ($driver) {
-                $dateLabel = $isToday ? 'اليوم' : "تاريخ {$travelDate}";
+                $dateLabel = $isToday ? 'اليوم' : "يوم {$travelDate}";
                 $notifTitle = $isToday ? 'حجز مقعد جديد 🚐' : 'حجز مسبق جديد 📅';
                 $driver->notify(new MishwarNotification(
                     title: $notifTitle,
-                    message: "قام {$user->name} بحجز {$seatsRequested} مقاعد لـ ({$dateLabel}) على رحلتك ({$booking->pickup_stop} إلى {$booking->dropoff_stop}).",
+                    message: "حجز {$user->name} على رحلتك {$dateLabel}، من {$booking->pickup_stop} إلى {$booking->dropoff_stop}. المقاعد: {$seatsRequested}.",
                     type: 'booking',
                     icon: $isToday ? '🚐' : '📅',
                     actionUrl: route('driver.manifest', ['date' => $travelDate]),
@@ -303,6 +303,9 @@ class BookingController extends Controller
                         'status' => $share->status,
                         'status_arabic' => $share->status_arabic,
                         'is_active' => $share->isActive(),
+                        'nearest_stop' => $share->isActive() && $share->last_latitude !== null
+                            ? $this->driftService->nearestStopName($b->route, $share->last_latitude, $share->last_longitude)
+                            : null,
                         'last_latitude' => $share->isActive() ? $share->last_latitude : null,
                         'last_longitude' => $share->isActive() ? $share->last_longitude : null,
                         'last_shared_at' => $share->last_shared_at?->toISOString(),

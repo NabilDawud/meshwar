@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'لا يوجد إنترنت - مشوار')
+
 @section('content')
 <div class="p-4 flex flex-col gap-4 text-sm leading-relaxed text-slate-700 dark:text-slate-200">
     <h1 class="text-xl font-black text-slate-800 dark:text-slate-100">هذه الصفحة لا تعمل بدون إنترنت</h1>

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', ($route ? 'خط السير والمحطات' : 'خط سير جديد').' - مشوار')
+
 @section('content')
 <div class="p-4 flex flex-col gap-4" x-data="routeBuilder({
     existingRoute: @js($route),
@@ -30,8 +32,8 @@
         @endphp
         <div class="flex flex-col gap-2">
             <div class="flex items-center justify-between">
-                <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400">مساراتك المسجلة (اضغط لاختيار المسار وتعديله):</label>
-                <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold font-mono">{{ $allRoutes->count() }} مسارات</span>
+                <h2 class="text-[11px] font-bold text-slate-500 dark:text-slate-400">مساراتك المسجلة (اضغط لاختيار المسار وتعديله):</h2>
+                <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold" x-text="counted({{ $allRoutes->count() }}, 'routes')"></span>
             </div>
 
             <!-- Responsive Wrap Grid (Never overflows screen) -->
@@ -77,18 +79,17 @@
     <div class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
         <span class="text-xl">📍</span>
         <div class="flex-1 leading-relaxed">
-            <span class="font-bold">محطات OpenStreetMap الحقيقية:</span>
-            <span>جميع نقاط المسار معتمدة من المعالم والمفترقات الجغرافية الموثقة لقطاع غزة (بدون أي أماكن وهمية)، وتعمل ذهاباً وإياباً (&lt;-&gt;).</span>
+            اختر محطات خطك من القائمة بالترتيب الذي تمر به، من أول محطة إلى آخر محطة. لا تكررها لطريق العودة.
         </div>
     </div>
 
     <!-- Interactive Gaza Map -->
     <div class="flex flex-col gap-2">
         <div class="flex items-center justify-between">
-            <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                خريطة قطاع غزة (اضغط على أي معلم أو اختر من القائمة أدناه)
-            </label>
-            <span class="text-[11px] font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="stops.length + ' محطات محددة'"></span>
+            <h2 class="font-bold text-xs text-slate-700 dark:text-slate-200">
+                محطات خطك على الخريطة
+            </h2>
+            <span class="text-[11px] text-teal-600 dark:text-teal-400 font-bold" x-text="counted(stops.length, 'stops')"></span>
         </div>
         
         <div class="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-inner bg-slate-100 dark:bg-slate-800">
@@ -99,16 +100,18 @@
 
     <!-- Gazetteer Quick Selector -->
     <div class="flex flex-col gap-1.5">
-        <label class="font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center gap-1">
-            <span>➕</span>
-            <span>إضافة محطة معتمدة من دليل غزة:</span>
+        <label for="new-stop" class="font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center gap-1">
+            <span aria-hidden="true">➕</span>
+            <span>إضافة محطة:</span>
         </label>
         <div class="flex gap-2">
             <select 
+                id="new-stop"
                 x-model="selectedLandmarkId" 
+                @change="stopProblem = null" 
                 class="flex-1 min-w-0 h-12 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
             >
-                <option value="">-- اختر معلماً لإضافته للمسار --</option>
+                <option value="">-- اختر محطة --</option>
                 @include('rides.stop-options', ['value' => 'id'])
             </select>
             <button 
@@ -120,15 +123,16 @@
                 إضافة
             </button>
         </div>
+        <p x-show="stopProblem" x-cloak x-text="stopProblem" role="alert" class="text-sm font-bold leading-relaxed text-rose-700 dark:text-rose-300"></p>
     </div>
 
     @include('rides.near-danger-note')
 
     <!-- Ordered Stops List with Leg Fares -->
     <div class="flex flex-col gap-2">
-        <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
+        <h2 class="font-bold text-xs text-slate-700 dark:text-slate-200">
             ترتيب محطات الخط وأجرة كل مقطع (₪)
-        </label>
+        </h2>
         <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">اكتب عند كل محطة أجرة المقطع من المحطة السابقة إليها فقط. يدفع الراكب مجموع المقاطع التي يركبها.</p>
 
         <div class="flex flex-col gap-2" x-show="stops.length > 0">
@@ -145,6 +149,7 @@
                                 type="button" 
                                 @click="moveStop(index, -1)" 
                                 :disabled="index === 0"
+                                :aria-label="'قدّم ' + stop.name"
                                 class="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs disabled:opacity-30 hover:bg-slate-200"
                             >
                                 ▲
@@ -154,6 +159,7 @@
                                 type="button" 
                                 @click="moveStop(index, 1)" 
                                 :disabled="index === stops.length - 1"
+                                :aria-label="'أخّر ' + stop.name"
                                 class="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs disabled:opacity-30 hover:bg-slate-200"
                             >
                                 ▼
@@ -162,6 +168,7 @@
                             <button 
                                 type="button" 
                                 @click="removeStop(index)" 
+                                :aria-label="'احذف ' + stop.name"
                                 class="w-7 h-7 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 text-xs hover:bg-rose-100"
                             >
                                 ✕
@@ -212,9 +219,11 @@
                 type="text" 
                 id="routeName" 
                 x-model="routeName" 
-                placeholder="مثال: خان يونس <-> غزة (عبر شارع الرشيد)"
+                placeholder="مثال: خان يونس ⇄ غزة (شارع الرشيد)"
+                aria-describedby="route-name-note"
                 class="w-full h-12 px-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
             >
+            <p id="route-name-note" class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">إن تركته فارغاً نكتب أول محطة وآخر محطة.</p>
         </div>
 
         <!-- First Trip Time -->
@@ -232,9 +241,9 @@
 
         <!-- Route Direction Type (Two-way vs One-way) -->
         <div class="flex flex-col gap-1.5">
-            <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                طبيعة مسار الخط
-            </label>
+            <h2 class="font-bold text-xs text-slate-700 dark:text-slate-200">
+                هل تعود من الطريق نفسها؟
+            </h2>
             <div class="grid grid-cols-2 gap-2">
                 <button 
                     type="button" 
@@ -252,7 +261,7 @@
                     :class="!isTwoWay ? 'bg-teal-600 text-white font-bold border-teal-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
                     class="py-3 px-3 rounded-2xl border text-xs flex flex-col items-center gap-1 transition active:scale-95"
                 >
-                    <span class="text-base">➔</span>
+                    <span class="text-base">←</span>
                     <span class="font-bold">اتجاه واحد فقط</span>
                     <span class="text-[10px] opacity-80">اتجاه الانطلاق فقط</span>
                 </button>
@@ -277,7 +286,7 @@
                     @click="makePrimary" 
                     :disabled="isSubmitting"
                     class="px-3.5 min-h-[48px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs font-bold transition active:scale-95 flex items-center gap-1.5 shrink-0"
-                    title="تعيين هذا المسار كمسار رئيسي افتراضي"
+                    aria-label="اجعله المسار الرئيسي"
                 >
                     <span>⭐️</span>
                     <span class="hidden sm:inline">تعيين كرئيسي</span>
@@ -290,7 +299,7 @@
                     @click="deleteRoute" 
                     :disabled="isSubmitting"
                     class="px-4 min-h-[48px] bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-2xl text-xs font-bold transition active:scale-95 flex items-center gap-1.5 shrink-0"
-                    title="حذف هذا المسار"
+                    aria-label="حذف هذا المسار"
                 >
                     <span>🗑️</span>
                     <span class="hidden sm:inline">حذف المسار</span>
@@ -317,8 +326,9 @@ function routeBuilder(init) {
         routeId: existing?.id || null,
         landmarks: [],
         selectedLandmarkId: '',
+        stopProblem: null,
         stops: initialStops,
-        routeName: existing?.name || (isNew ? 'مسار جديد (مثال: خط الرشيد الساحلي)' : 'خان يونس <-> غزة (شارع الرشيد)'),
+        routeName: existing?.name ?? '',
         firstTripTime: existing?.first_trip_time || '07:00',
         isTwoWay: existing ? Boolean(existing.is_two_way ?? true) : true,
         isSubmitting: false,
@@ -366,6 +376,7 @@ function routeBuilder(init) {
             }
 
             map = mapTools.gazaMap('gaza-map', [34.38, 31.42]);
+            mapTools.showAll(map, this.stops);
             this.renderMarkers();
         },
 
@@ -379,6 +390,7 @@ function routeBuilder(init) {
             // Add marker for each selected stop
             this.stops.forEach((stop, idx) => {
                 const el = document.createElement('div');
+                el.setAttribute('aria-label', `${idx + 1}. ${stop.name}`);
                 el.className = 'w-7 h-7 rounded-full bg-teal-600 text-white font-bold text-xs flex items-center justify-center border-2 border-white shadow-md';
                 el.innerText = idx + 1;
 
@@ -395,7 +407,11 @@ function routeBuilder(init) {
             const landmark = this.landmarks.find(l => l.id === this.selectedLandmarkId);
             if (!landmark) return;
 
-            // Avoid consecutive duplicates
+            if (this.stops.at(-1)?.name === landmark.name_ar) {
+                this.stopProblem = `«${landmark.name_ar}» هي آخر محطة في خطك. اختر المحطة التي بعدها.`;
+                return;
+            }
+
             this.stops.push({
                 order: this.stops.length + 1,
                 id: landmark.id,
@@ -408,9 +424,7 @@ function routeBuilder(init) {
 
             this.selectedLandmarkId = '';
             this.renderMarkers();
-
-            // Zoom map to newly added stop
-            map?.flyTo({ center: [landmark.lng, landmark.lat], zoom: 12 });
+            if (map) mapTools.showAll(map, this.stops);
         },
 
         moveStop(index, direction) {
@@ -445,6 +459,13 @@ function routeBuilder(init) {
                 return;
             }
 
+            // Moving or deleting a stop can bring two of the same together
+            const repeated = this.stops.find((stop, index) => stop.name === this.stops[index - 1]?.name);
+            if (repeated) {
+                alert(`المحطة «${repeated.name}» مكررة مرتين متتاليتين. احذف واحدة منهما.`);
+                return;
+            }
+
             if (this.wholeFare() === null) {
                 alert('اكتب أجرة كل مقطع بالأرقام، مثل 5 أو 2.5.');
                 return;
@@ -454,7 +475,7 @@ function routeBuilder(init) {
             const payload = {
                 id: this.isNewRoute ? null : this.routeId,
                 new_route: this.isNewRoute,
-                name: this.routeName,
+                name: this.routeName.trim() || [this.stops[0].name, this.stops.at(-1).name].join(this.isTwoWay ? ' ⇄ ' : ' ← '),
                 start_point: this.stops[0].name,
                 first_trip_time: this.firstTripTime,
                 is_two_way: this.isTwoWay,

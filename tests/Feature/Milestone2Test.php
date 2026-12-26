@@ -168,7 +168,7 @@ class Milestone2Test extends TestCase
 
         $route = DriverRoute::where('driver_id', $driver->id)->first();
         $this->assertNotNull($route);
-        $this->assertEquals('المطاحن <-> بني سهيلا (صلاح الدين)', $route->name);
+        $this->assertEquals('المطاحن ⇄ بني سهيلا (صلاح الدين)', $route->name);
         $this->assertCount(2, $route->stops);
         $this->assertEquals(5, $route->stops[1]['fare_ils']);
     }
@@ -218,8 +218,8 @@ class Milestone2Test extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('عجلة');
-        $response->assertSee('10 ركاب');
-        $response->assertSee('خان يونس <-> غزة (عبر شارع الرشيد)');
+        $response->assertSee("counted(10, 'seats')", escape: false);
+        $response->assertSee('خان يونس ⇄ غزة (عبر شارع الرشيد)');
         $response->assertSee('مواصي خان يونس - شارع الرشيد');
     }
 }

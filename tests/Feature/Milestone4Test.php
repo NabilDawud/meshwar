@@ -168,7 +168,7 @@ class Milestone4Test extends TestCase
         $this->assertFalse($result['ai_advice']['enabled']);
         $this->assertEquals('deterministic_fallback', $result['ai_advice']['provider']);
         $this->assertNotEmpty($result['ai_advice']['tip']);
-        $this->assertStringContainsString('نصيحة مشوار', $result['ai_advice']['tip']);
+        $this->assertStringContainsString('جهّز الأجرة نقداً', $result['ai_advice']['tip']);
     }
 
     /**

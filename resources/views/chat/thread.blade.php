@@ -7,12 +7,12 @@
     <!-- Top Header Card -->
     <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2.5">
-            <button @click="history.back()" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition text-xs font-bold">
-                ➔
+            <button @click="history.back()" aria-label="رجوع" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition text-xs font-bold">
+                →
             </button>
             <div>
                 <div class="flex items-center gap-1.5">
-                    <span class="font-bold text-sm text-slate-800 dark:text-slate-100" x-text="chatData ? chatData.other_party.name : (loading ? 'جاري التحميل...' : 'المحادثة')"></span>
+                    <h1 class="font-bold text-sm text-slate-800 dark:text-slate-100" x-text="chatData ? chatData.other_party.name : (loading ? 'جاري التحميل...' : 'المحادثة')"></h1>
                     <template x-if="chatData">
                         <span class="text-[10px] px-2 py-0.5 rounded-full font-bold"
                             :class="{
@@ -26,7 +26,7 @@
                 </div>
                 <template x-if="chatData">
                     <div class="flex items-center gap-2 text-[11px] text-slate-400">
-                        <span x-text="chatData.request.origin + ' ➔ ' + chatData.request.destination"></span>
+                        <span x-text="chatData.request.origin + ' ← ' + chatData.request.destination"></span>
                         <span>•</span>
                         <span class="font-mono font-bold text-teal-600 dark:text-teal-400" x-text="chatData.price_ils + ' ₪'"></span>
                     </div>
@@ -112,6 +112,7 @@
             type="text" 
             x-model="newMessage" 
             placeholder="اكتب رسالتك هنا..." 
+            aria-label="رسالتك" 
             class="flex-1 h-10 px-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-500"
             maxlength="1000"
         >

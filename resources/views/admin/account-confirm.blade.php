@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', ($change === 'suspend' ? 'إيقاف حساب' : 'إعادة حساب').' - مشوار')
+
 @section('content')
 <form method="POST" action="{{ route('admin.accounts.update', [$account, $change]) }}" class="p-4 sm:p-6 flex flex-col gap-5">
     @csrf

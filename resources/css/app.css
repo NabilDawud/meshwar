@@ -32,3 +32,26 @@ input, select, textarea {
 button, a, input, select {
     touch-action: manipulation;
 }
+
+/* The phone draws its own parts, such as the icons of date and time fields, in the same mode as the page */
+:root {
+    color-scheme: light dark;
+}
+
+/* Whoever uses a keyboard sees where they are, on every page */
+:focus-visible {
+    outline: 3px solid var(--color-teal-500) !important;
+    outline-offset: 2px;
+}
+
+/* The box of a marker is always white */
+.maplibregl-popup-content {
+    color: var(--color-slate-800);
+}
+
+/* OpenStreetMap only has bright pictures, which hurt the eyes at night. The markers stand above them and keep their colours. */
+@media (prefers-color-scheme: dark) {
+    .maplibregl-canvas {
+        filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+    }
+}

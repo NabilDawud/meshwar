@@ -1,5 +1,7 @@
 @extends('admin.frame')
 
+@section('title', 'حسابات الإدارة - مشوار')
+
 @section('admin')
 <form method="GET" action="{{ route('admin.accounts') }}" role="search" class="flex gap-2">
     <input

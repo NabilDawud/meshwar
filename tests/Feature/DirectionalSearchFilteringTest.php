@@ -126,7 +126,7 @@ class DirectionalSearchFilteringTest extends TestCase
 
         // First vehicle must have active direction match
         $this->assertEquals('active', $vehicles[0]['direction_match']);
-        $this->assertEquals('متجه لوجهتك الآن', $vehicles[0]['direction_match_arabic']);
+        $this->assertEquals('بنفس اتجاهك', $vehicles[0]['direction_match_arabic']);
         $this->assertEquals(2.0, (float) $vehicles[0]['segment_fare_ils']);
 
         // Outbound vehicle must be active

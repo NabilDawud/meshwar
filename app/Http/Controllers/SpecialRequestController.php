@@ -398,7 +398,7 @@ class SpecialRequestController extends Controller
         if ($winningDriver) {
             $winningDriver->notify(new MishwarNotification(
                 title: '🎉 تهانينا! تم قبول عرضك للمشوار الخاص',
-                message: "وافق الراكب {$user->name} على عرضك بقيمة {$chosenOffer->price_ils} ₪. تم فك قفل رقم الهاتف للتنسيق المباشر.",
+                message: "وافق الراكب {$user->name} على عرضك بقيمة {$chosenOffer->price_ils} ₪. رقم هاتف الراكب ظاهر لك الآن.",
                 type: 'offer',
                 icon: '🎉',
                 actionUrl: route('driver.offers'),

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', ($state === 'on' ? 'تشغيل السيارات التجريبية' : 'إيقاف السيارات التجريبية').' - مشوار')
+
 @section('content')
 <form method="POST" action="{{ route('admin.demo.update', $state) }}" class="p-4 sm:p-6 flex flex-col gap-5">
     @csrf

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'مخطط الرحلات - مشوار')
+
 @push('scripts')
 <script src="/js/offline-planner.js"></script>
 @endpush
@@ -24,11 +26,12 @@
     <div @change="planResult = null" class="p-4 rounded-3xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
         <!-- Origin -->
         <div class="flex flex-col gap-1">
-            <label class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+            <label for="plan-from" class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
                 <span>🟢</span>
                 <span>نقطة الانطلاق (من):</span>
             </label>
             <select 
+                id="plan-from"
                 x-model="from" 
                 class="h-11 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
             >
@@ -39,11 +42,12 @@
 
         <!-- Destination -->
         <div class="flex flex-col gap-1">
-            <label class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+            <label for="plan-to" class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
                 <span>🏁</span>
                 <span>وجهة الوصول (إلى):</span>
             </label>
             <select 
+                id="plan-to"
                 x-model="to" 
                 class="h-11 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
             >
@@ -96,7 +100,7 @@
     <div x-show="planResult && planResult.ai_advice && planResult.ai_advice.tip" class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
         <span class="text-lg">💡</span>
         <div class="flex-1 leading-relaxed">
-            <span class="font-bold">نصيحة مسار مشوار:</span>
+            <span class="font-bold">نصيحة:</span>
             <span x-text="planResult?.ai_advice?.tip"></span>
         </div>
     </div>
@@ -168,7 +172,7 @@
                         <!-- Leg 1 -->
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-1">
                             <div class="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100">
-                                <span>1️⃣ المرحلة الأولى: <span x-text="itin.leg_1?.from + ' ← ' + itin.leg_1?.to"></span></span>
+                                <span>1. المركبة الأولى: <span x-text="itin.leg_1?.from + ' ← ' + itin.leg_1?.to"></span></span>
                                 <span class="shrink-0 whitespace-nowrap text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_1?.fare_ils)"></span>
                             </div>
                             <span class="text-slate-500 text-[11px]" x-text="'عبر: ' + itin.leg_1?.route_name + ' (' + itin.leg_1?.vehicle?.type_arabic + ')'"></span>
@@ -178,7 +182,7 @@
                         <!-- Leg 2 -->
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-1">
                             <div class="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100">
-                                <span>2️⃣ المرحلة الثانية: <span x-text="itin.leg_2?.from + ' ← ' + itin.leg_2?.to"></span></span>
+                                <span>2. المركبة الثانية: <span x-text="itin.leg_2?.from + ' ← ' + itin.leg_2?.to"></span></span>
                                 <span class="shrink-0 whitespace-nowrap text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_2?.fare_ils)"></span>
                             </div>
                             <span class="text-slate-500 text-[11px]" x-text="'عبر: ' + itin.leg_2?.route_name + ' (' + itin.leg_2?.vehicle?.type_arabic + ')'"></span>

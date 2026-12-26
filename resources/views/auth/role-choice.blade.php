@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'راكب أم سائق؟ - مشوار')
+
 @section('content')
 <div class="flex-1 flex flex-col justify-center items-center px-4 py-8">
     <div class="w-full max-w-md bg-white dark:bg-slate-800 rounded-3xl shadow-sm border border-slate-200 dark:border-slate-700 p-6 flex flex-col">

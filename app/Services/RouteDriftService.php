@@ -118,7 +118,10 @@ class RouteDriftService
         }
     }
 
-    private function nearestStopName(DriverRoute $route, float $lat, float $lng): ?string
+    /**
+     * The stop of a route that is nearest to a vehicle or to a rider who shares where they are.
+     */
+    public function nearestStopName(DriverRoute $route, float $lat, float $lng): ?string
     {
         $distances = array_map(fn (array $meters): float => hypot(...$meters), $this->metersToStops($route, $lat, $lng));
 
