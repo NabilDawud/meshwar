@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { peopleAtStops, routeLine } from '../../resources/js/route-line.js';
+import { dangerOnTheWay, peopleAtStops, routeLine } from '../../resources/js/route-line.js';
 
 const NOW = Date.parse('2027-01-02T09:00:00Z');
 const stops = ['أ', 'ب', 'ج', 'د', 'هـ'].map((name) => ({ name, status: name === 'د' ? 'warning' : 'open' }));
@@ -94,4 +94,18 @@ test('counts who gets on and off at each stop in the direction of the trip', () 
         { name: 'ج', willGetOn: 0, gotOn: 0, willGetOff: 3, gotOff: 0 },
         { name: 'د', willGetOn: 0, gotOn: 0, willGetOff: 0, gotOff: 0 },
     ]);
+});
+
+test('trip past closed stops names each of them once, on both vehicles', () => {
+    const past = (...names) => [{ name: 'أ' }, { name: 'ب', closed_on_the_way: names }];
+
+    const direct = dangerOnTheWay({ stops: past('نتساريم') });
+    const change = dangerOnTheWay({ leg_1: { stops: past('نتساريم') }, leg_2: { stops: past('نتساريم', 'دوار الكويت') } });
+
+    assert.equal(direct, 'قد تمر هذه الرحلة قرب منطقة عسكرية خطرة، عند: نتساريم. غالباً يسلك السائق طريقاً فرعياً، فاسأله عن الطريق قبل أن تتحرك.');
+    assert.match(change, /عند: نتساريم، دوار الكويت\. /);
+});
+
+test('trip past no closed stop has no warning', () => {
+    assert.equal(dangerOnTheWay({ stops }), '');
 });

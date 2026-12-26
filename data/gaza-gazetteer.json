@@ -156,8 +156,10 @@
     "lat": 31.4650,
     "lng": 34.4250,
     "type": "junction",
-    "status": "warning",
-    "status_checked_on": "2026-12-25"
+    "status": "closed",
+    "closed_because": "near_danger",
+    "status_checked_on": "2026-12-26",
+    "status_changed_at": "2026-12-26 20:01:05"
   },
   {
     "id": "gaza_kuwait_roundabout",
@@ -169,8 +171,10 @@
     "lat": 31.4920,
     "lng": 34.4550,
     "type": "roundabout",
-    "status": "warning",
-    "status_checked_on": "2026-12-25"
+    "status": "closed",
+    "closed_because": "near_danger",
+    "status_checked_on": "2026-12-26",
+    "status_changed_at": "2026-12-26 20:01:05"
   },
   {
     "id": "gaza_al_shujaia",
@@ -183,8 +187,10 @@
     "lng": 34.4679,
     "osm": "node/9238077013",
     "type": "junction",
-    "status": "warning",
-    "status_checked_on": "2026-12-25"
+    "status": "closed",
+    "closed_because": "near_danger",
+    "status_checked_on": "2026-12-26",
+    "status_changed_at": "2026-12-26 20:01:05"
   },
   {
     "id": "gaza_palestine_square",
@@ -627,8 +633,10 @@
     "lat": 31.5280,
     "lng": 34.4950,
     "type": "roundabout",
-    "status": "warning",
-    "status_checked_on": "2026-12-25"
+    "status": "closed",
+    "closed_because": "near_danger",
+    "status_checked_on": "2026-12-26",
+    "status_changed_at": "2026-12-26 20:01:05"
   },
   {
     "id": "north_al_falouja",
@@ -639,8 +647,10 @@
     "lat": 31.5380,
     "lng": 34.4980,
     "type": "junction",
-    "status": "warning",
-    "status_checked_on": "2026-12-25"
+    "status": "closed",
+    "closed_because": "near_danger",
+    "status_checked_on": "2026-12-26",
+    "status_changed_at": "2026-12-26 20:01:05"
   },
   {
     "id": "north_beit_lahia",

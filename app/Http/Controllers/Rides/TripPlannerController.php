@@ -120,7 +120,7 @@ class TripPlannerController extends Controller
                 'type_arabic' => $vehicle->type_arabic,
                 'driver_name' => $vehicle->driver->name,
             ],
-            'stops' => array_map(fn (array $stop): array => Arr::only($stop, ['name', 'status', 'fare_from_start']), $route->stops),
+            'stops' => array_map(fn (array $stop): array => Arr::only($stop, ['name', 'status', 'fare_from_start', 'closed_on_the_way']), $route->stopsWithDanger()),
             'today' => null,
             'week' => array_fill(0, 7, null),
         ];

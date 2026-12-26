@@ -34,6 +34,9 @@
                         <b x-text="itin.transfers === 0 ? 'مركبة واحدة' : 'مركبتان، تبدّل في ' + itin.transfer_junction"></b>
                         <b class="shrink-0" :class="itin.total_fare_ils > 0 && 'text-xl font-extrabold'" x-text="fareText(itin.total_fare_ils)"></b>
                     </p>
+                    <template x-if="dangerOnTheWay(itin)">
+                        <p class="notice-warn flex items-start gap-2 font-bold"><x-icon name="warn" /> <span x-text="dangerOnTheWay(itin)"></span></p>
+                    </template>
                     <template x-if="itin.transfers === 0">
                         <div class="flex flex-col gap-1">
                                 <p class="font-bold" x-text="itin.route_name"></p>

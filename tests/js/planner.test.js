@@ -168,3 +168,17 @@ test('unknown fare does not count as the cheapest', async () => {
 
     assert.deepEqual(Array.from(planner.plan('أ', 'ب', SATURDAY).itineraries, (trip) => trip.route_name), ['خط 2', 'خط 1']);
 });
+
+test('closed stops on the way come with the trip, but not those before its first stop', async () => {
+    const road = route(1, ['أ', 'ب', 'ج']);
+    road.stops[1].closed_on_the_way = ['قبل ب'];
+    road.stops[2].closed_on_the_way = ['قبل ج'];
+    const planner = await phone({ graph: graphOf(road) });
+    const closed = (from, to) => Array.from(planner.plan(from, to, SATURDAY).itineraries[0].stops).flatMap((stop) => Array.from(stop.closed_on_the_way ?? []));
+
+    assert.deepEqual(closed('أ', 'ج'), ['قبل ب', 'قبل ج']);
+    assert.deepEqual(closed('ج', 'أ'), ['قبل ج', 'قبل ب']);
+    assert.deepEqual(closed('ب', 'ج'), ['قبل ج']);
+    assert.deepEqual(closed('ب', 'أ'), ['قبل ب']);
+    assert.deepEqual(closed('أ', 'ج'), ['قبل ب', 'قبل ج'], 'the saved route itself stays as it was');
+});
