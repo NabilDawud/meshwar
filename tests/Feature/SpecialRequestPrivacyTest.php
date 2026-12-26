@@ -140,4 +140,62 @@ class SpecialRequestPrivacyTest extends TestCase
 
         return [$rider, $chosenDriver, $otherDriver, $this->createOffer($request, $chosenDriver), $this->createOffer($request, $otherDriver)];
     }
+
+    #[TestWith(['pending'])]
+    #[TestWith(['rejected'])]
+    public function test_rider_does_not_see_the_number_of_a_driver_whose_offer_is_not_accepted(string $offerStatus): void
+    {
+        $rider = $this->createRider();
+        $driver = $this->driverWithNumber('0599111222');
+        $request = $this->createSpecialRequest($rider);
+        $offer = $this->createOffer($request, $driver, $offerStatus);
+
+        $page = $this->actingAs($rider)->getJson("/api/requests/{$request->id}");
+        $list = $this->actingAs($rider)->getJson('/api/requests');
+        $chat = $this->actingAs($rider)->getJson("/api/chat/{$offer->id}");
+
+        $page->assertOk()->assertJsonPath('request.offers.0.driver.phone', null)->assertJsonPath('request.offers.0.driver.can_call', false);
+        $chat->assertOk()->assertJsonPath('other_party.phone', null)->assertJsonPath('other_party.can_call', false);
+        foreach ([$page, $list, $chat] as $answer) {
+            $this->assertStringNotContainsString('599111222', $answer->assertOk()->content());
+        }
+    }
+
+    public function test_accepting_an_offer_shows_the_number_of_that_driver_only(): void
+    {
+        $rider = $this->createRider();
+        $chosen = $this->driverWithNumber('0599111222');
+        $other = $this->driverWithNumber('0599333444');
+        $request = $this->createSpecialRequest($rider);
+        $offer = $this->createOffer($request, $chosen);
+        $this->createOffer($request, $other);
+
+        $answer = $this->actingAs($rider)->postJson("/api/requests/{$request->id}/offers/{$offer->id}/accept", ['price_ils' => $offer->price_ils]);
+        $chat = $this->actingAs($rider)->getJson("/api/chat/{$offer->id}");
+
+        $phones = collect($answer->assertOk()->json('request.offers'))->pluck('driver.phone', 'driver.id')->all();
+        $this->assertSame(['0599111222', null], [$phones[$chosen->id], $phones[$other->id]]);
+        $chat->assertOk()->assertJsonPath('other_party.phone', '0599111222')->assertJsonPath('other_party.can_call', true);
+    }
+
+    public function test_cancelling_an_agreed_trip_hides_the_number_of_the_driver_again(): void
+    {
+        $rider = $this->createRider();
+        $request = $this->createSpecialRequest($rider);
+        $offer = $this->createOffer($request, $this->driverWithNumber('0599111222'), 'accepted');
+
+        $answer = $this->actingAs($rider)->postJson("/api/requests/{$request->id}/cancel");
+        $chat = $this->actingAs($rider)->getJson("/api/chat/{$offer->id}");
+
+        $answer->assertOk()->assertJsonPath('request.offers.0.driver.phone', null);
+        $chat->assertOk()->assertJsonPath('other_party.phone', null);
+    }
+
+    private function driverWithNumber(string $phone): User
+    {
+        $driver = $this->createDriver();
+        $driver->update(['phone' => $phone]);
+
+        return $driver;
+    }
 }

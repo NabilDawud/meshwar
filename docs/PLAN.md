@@ -46,7 +46,7 @@
 7. **Route Drift Alerts**:
    - If a vehicle with active bookings drifts off its designated corridor stops beyond a reasonable buffer, riders with bookings receive an instant banner: *"المركبة غيرت مسارها حالياً — اضغط للاتصال بالسائق"* with a direct `tel:` button.
 8. **Privacy Standards**:
-   - Rider phone number is revealed to the driver *only* after booking confirmation or an accepted private offer. Driver phone is shown on active offers and confirmed bookings.
+   - Rider phone number is revealed to the driver *only* after booking confirmation or an accepted private offer. The driver's phone follows the same rule: the rider sees it after a confirmed booking or once they accept the offer.
    - Rider live location is shared only after explicit per-request consent, and tracking records are purged once a ride concludes.
 
 ---

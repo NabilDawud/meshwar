@@ -84,10 +84,14 @@ class SpecialOffer extends Model
     }
 
     /**
-     * Driver phone number for the rider to view and tap-to-call.
+     * The same rule the other way round: the rider sees the driver's phone once they accept this offer.
      */
     public function getDriverPhoneForRiderAttribute(): ?string
     {
+        if ($this->status !== 'accepted') {
+            return null;
+        }
+
         return $this->driver?->phone;
     }
 }

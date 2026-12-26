@@ -40,6 +40,8 @@
         <p class="px-4">لا عروض بعد. نخبر السائقين الذين يمر خطهم بالمكانين، ويرى كل السائقين طلبك في صفحتهم. تظهر العروض هنا وحدها.</p>
     </template>
 
+    <p x-show="requestData && requestData.status === 'open' && requestData.offers.length > 0" class="px-4 pb-3">يظهر رقم السائق بعد أن تقبل عرضه. قبل ذلك، اتفقا في المحادثة.</p>
+
     <div x-show="requestData && requestData.offers.length > 0" class="border-t border-edge">
         <template x-for="offer in requestData ? requestData.offers : []" :key="offer.id">
             <article class="part flex flex-col gap-3" :class="offer.status === 'rejected' && 'bg-ground'">
@@ -67,7 +69,7 @@
 
                 <p x-show="offer.notes" class="notice bg-ground" x-text="offer.notes"></p>
 
-                <p x-show="offer.status === 'accepted'" class="font-bold text-road">قبلت هذا العرض، ويرى السائق رقمك الآن.</p>
+                <p x-show="offer.status === 'accepted'" class="font-bold text-road">قبلت هذا العرض. يرى كل منكما رقم الآخر الآن.</p>
                 <p x-show="offer.status === 'rejected'" class="text-soft" x-text="requestData.accepted_offer_id ? 'اخترت عرض سائق آخر.' : 'هذا العرض لم يعد متاحاً.'"></p>
 
                 <template x-if="requestData.status === 'open' && offer.status === 'pending'">
@@ -178,7 +180,7 @@ function requestDetailState(requestId) {
 
         // The price goes along, so the server can say no when the driver has changed it since
         async acceptOffer({ id, price_ils, driver }) {
-            if (!confirm(`هل تقبل عرض السائق ${driver.name} بسعر ${price_ils} ₪؟ سنخبر السائق ونشاركه رقم هاتفك للتنسيق.`)) {
+            if (!confirm(`هل تقبل عرض السائق ${driver.name} بسعر ${price_ils} ₪؟ سنخبر السائق، ويرى كل منكما رقم الآخر.`)) {
                 return;
             }
 
@@ -188,7 +190,7 @@ function requestDetailState(requestId) {
 
             if (ok) {
                 this.show(data.request);
-                this.actionMessage = 'تم قبول العرض وتأكيد المشوار بنجاح! تم فتح بيانات التواصل مع السائق.';
+                this.actionMessage = 'قبلت العرض وتأكد المشوار. رقم السائق ظاهر لك الآن.';
             } else {
                 alert('لم يتأكد قبول العرض. ' + problem);
                 this.fetchDetails();
