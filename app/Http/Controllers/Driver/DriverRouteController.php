@@ -70,6 +70,7 @@ class DriverRouteController extends Controller
         }
 
         $validated = $request->validate([
+            'id' => ['nullable', 'integer'],
             'name' => ['required', 'string', 'max:150'],
             'first_trip_time' => ['required', 'string', 'regex:/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/'],
             'status' => ['nullable', 'string', 'in:on_route,temporary_route,off_route,skip_work'],
@@ -92,7 +93,7 @@ class DriverRouteController extends Controller
         $validated['stops'] = $this->stopsFromOurList($validated['stops'], $gazetteer);
         $validated['start_point'] = $validated['stops'][0]['name'];
 
-        $routeId = $request->input('id');
+        $routeId = $validated['id'] ?? null;
         $isNewRoute = $request->boolean('new_route', false);
 
         if (! $routeId && $isNewRoute && $user->driverRoutes()->count() >= DriverRoute::MAX_PER_DRIVER) {

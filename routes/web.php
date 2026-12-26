@@ -205,7 +205,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
         }
 
         return view('rides.request_detail', compact('id'));
-    })->whereNumber('id')->name('rides.request_detail');
+    })->name('rides.request_detail');
 
     Route::get('/driver/offers', function () {
         /** @var User $user */
@@ -220,7 +220,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
 
     Route::get('/chat/{offer_id}', function ($offer_id) {
         return view('chat.thread', compact('offer_id'));
-    })->whereNumber('offer_id')->name('chat.thread');
+    })->name('chat.thread');
 
     // Special Requests & Offers APIs
     Route::get('/api/requests', [SpecialRequestController::class, 'index'])->name('api.requests.index');
@@ -264,7 +264,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
 
     // Notification APIs
     Route::get('/api/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
-    Route::post('/api/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('api.notifications.read');
+    Route::post('/api/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->whereUuid('id')->name('api.notifications.read');
     Route::post('/api/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('api.notifications.read_all');
     Route::post('/api/requests/{id}/complete', [SpecialRequestController::class, 'complete'])->name('api.requests.complete');
 });

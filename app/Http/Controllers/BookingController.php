@@ -45,7 +45,7 @@ class BookingController extends Controller
         }
 
         $validated = $request->validate([
-            'route_id' => ['required', Rule::exists('driver_routes', 'id')->withoutTrashed()],
+            'route_id' => ['bail', 'required', 'integer', Rule::exists('driver_routes', 'id')->withoutTrashed()],
             'travel_date' => ['nullable', 'date', 'after_or_equal:'.GazaTime::today()->toDateString(), 'before_or_equal:'.GazaTime::today()->addDays(Booking::MAX_DAYS_AHEAD)->toDateString()],
             'seats' => ['nullable', 'integer', 'min:1', 'max:10'],
             'pickup_stop' => ['nullable', 'string', 'max:150'],
@@ -385,7 +385,7 @@ class BookingController extends Controller
             return response()->json(['error' => 'غير مصرح لك بإلغاء هذا الحجز'], 403);
         }
 
-        $reason = $request->input('reason', 'تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة');
+        $reason = $request->validate(['reason' => ['nullable', 'string', 'max:500']])['reason'] ?? 'تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة';
 
         if (! $booking->moveOn('confirmed', ['status' => 'cancelled_by_driver', 'cancellation_reason' => $reason])) {
             return $this->refuseStep($booking, 'لا يمكن إلغاء هذا الحجز.');
