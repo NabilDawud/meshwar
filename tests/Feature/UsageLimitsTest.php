@@ -282,8 +282,8 @@ class UsageLimitsTest extends TestCase
         $route = DriverRoute::sole();
         $this->assertSame('ميناء غزة - شارع الرشيد', $route->start_point);
         $this->assertSame(['ميناء غزة - شارع الرشيد', 'بحر دير البلح - شارع الرشيد'], array_column($route->stops, 'name'));
-        $this->assertSame([31.527, 31.412], array_column($route->stops, 'lat'));
-        $this->assertSame([34.433, 34.341], array_column($route->stops, 'lng'));
+        $this->assertSame([31.5262, 31.412], array_column($route->stops, 'lat'));
+        $this->assertSame([34.4304, 34.341], array_column($route->stops, 'lng'));
     }
 
     public function test_older_stop_without_an_id_is_found_by_its_name(): void

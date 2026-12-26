@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\DriverRoute;
+use App\Models\Vehicle;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 class TripPlannerService
@@ -14,19 +16,21 @@ class TripPlannerService
     }
 
     /**
-     * Plan a transit trip from origin to destination.
-     * Supports direct corridor routes, 1-transfer connections, and "no route".
+     * Plan a trip with one vehicle, or with one change between two. Only vehicles that run on that day are offered, and
+     * at that time when the rider chose one.
      *
      * @param  string  $from  Origin stop name
      * @param  string  $to  Destination stop name
-     * @param  string|null  $preferredTime  Optional departure time (HH:MM)
+     * @param  string|null  $preferredTime  Optional time (HH:MM)
      * @param  Collection|null  $networkRoutes  Optional fixed routes collection for deterministic unit testing
+     * @param  CarbonInterface|null  $day  The day of the trip, or today
      * @return array<string, mixed>
      */
-    public function plan(string $from, string $to, ?string $preferredTime = null, ?Collection $networkRoutes = null): array
+    public function plan(string $from, string $to, ?string $preferredTime = null, ?Collection $networkRoutes = null, ?CarbonInterface $day = null): array
     {
         $from = trim($from);
         $to = trim($to);
+        $day ??= GazaTime::today();
 
         if ($from === '' || $to === '' || $from === $to) {
             return [
@@ -37,36 +41,32 @@ class TripPlannerService
             ];
         }
 
-        // Use supplied routes or query active database routes with their active vehicles
-        $routes = $networkRoutes ?? DriverRoute::query()
-            ->openToRiders()
-            ->with(['driver.vehicle'])
-            ->get();
+        $routes = ($networkRoutes ?? $this->routesOn($day))
+            ->filter(fn (DriverRoute $route): bool => $preferredTime === null || $route->runsAt($day->dayOfWeek, $preferredTime));
 
-        $directItineraries = $this->findDirectRoutes($routes, $from, $to, $preferredTime);
-        $transferItineraries = $this->findTransferRoutes($routes, $from, $to, $preferredTime);
+        // Each route with its stops, and where on it the trip starts and ends
+        $lines = $routes->map(fn (DriverRoute $route): array => [
+            'route' => $route,
+            'stops' => $route->stops,
+            'from' => $route->findStopMatch($from)['index'] ?? null,
+            'to' => $route->findStopMatch($to)['index'] ?? null,
+        ]);
 
-        $itineraries = array_merge($directItineraries, $transferItineraries);
+        $itineraries = [...$this->findDirectRoutes($lines, $day), ...$this->findTransferRoutes($lines, $day)];
 
         if (empty($itineraries)) {
             return [
                 'ok' => true,
                 'found' => false,
-                'message' => 'لا يوجد مسار متاح بين هاتين النقطتين في شبكة المواصلات الحالية',
+                'message' => 'لا يوجد مسار متاح بين هاتين النقطتين في هذا الموعد. جرّب يوماً أو وقتاً آخر.',
                 'from' => $from,
                 'to' => $to,
                 'itineraries' => [],
             ];
         }
 
-        // Sort: direct routes first, then by earliest departure time / lowest fare
-        usort($itineraries, function ($a, $b) {
-            if ($a['transfers'] !== $b['transfers']) {
-                return $a['transfers'] <=> $b['transfers'];
-            }
-
-            return $a['total_fare_ils'] <=> $b['total_fare_ils'];
-        });
+        // Direct trips first, then the cheapest. An unknown fare is not a cheap one.
+        usort($itineraries, fn (array $a, array $b): int => [$a['transfers'], $a['total_fare_ils'] ?: INF] <=> [$b['transfers'], $b['total_fare_ils'] ?: INF]);
 
         // Add optional AI advice to top itinerary if enabled. It gets the names of our stops, never the visitor's own text.
         $topItinerary = $itineraries[0];
@@ -88,41 +88,95 @@ class TripPlannerService
     }
 
     /**
+     * The route of every vehicle that runs on a day.
+     *
+     * @return Collection<int, DriverRoute>
+     */
+    private function routesOn(CarbonInterface $day): Collection
+    {
+        return Vehicle::runningOn($day)->toBase()->map(
+            fn (Vehicle $vehicle): DriverRoute => $vehicle->resolved_route->setRelation('driver', $vehicle->driver->setRelation('vehicle', $vehicle)),
+        );
+    }
+
+    /**
      * Find direct non-transfer routes between origin and destination.
      *
+     * @param  Collection<int, array{route: DriverRoute, stops: list<array<string, mixed>>, from: ?int, to: ?int}>  $lines
      * @return array<int, array<string, mixed>>
      */
-    protected function findDirectRoutes(Collection $routes, string $from, string $to, ?string $preferredTime): array
+    protected function findDirectRoutes(Collection $lines, CarbonInterface $day): array
     {
         $results = [];
 
-        foreach ($routes as $route) {
-            $stops = $route->stops ?? [];
-            if (count($stops) < 2) {
+        foreach ($lines as $line) {
+            $route = $line['route'];
+            $stops = $this->ride($line, $line['from'], $line['to']);
+
+            if ($stops === null) {
                 continue;
             }
 
-            $fromIndex = $this->findStopIndex($stops, $from);
-            $toIndex = $this->findStopIndex($stops, $to);
+            $results[] = [
+                'id' => 'direct_'.$route->id,
+                'type' => 'direct',
+                'transfers' => 0,
+                'total_fare_ils' => SegmentFares::between($stops[0], end($stops)),
+                'route_id' => $route->id,
+                'route_name' => $route->name,
+                'vehicle' => $this->formatVehicleData($route, $day),
+                ...$this->hours($route, $day),
+                'from_stop' => $stops[0]['name'],
+                'to_stop' => end($stops)['name'],
+                'intermediate_stops_count' => count($stops) - 2,
+                'stops' => $stops,
+            ];
+        }
 
-            // Forward direction
-            if ($fromIndex !== null && $toIndex !== null && $fromIndex < $toIndex) {
-                $segmentStops = array_slice($stops, $fromIndex, ($toIndex - $fromIndex) + 1);
-                $fare = SegmentFares::between($segmentStops[0], end($segmentStops));
+        return $results;
+    }
+
+    /**
+     * Find trips with one change between two vehicles that run at the same time. A pair is left out when one of the two
+     * goes all the way.
+     *
+     * @param  Collection<int, array{route: DriverRoute, stops: list<array<string, mixed>>, from: ?int, to: ?int}>  $lines
+     * @return array<int, array<string, mixed>>
+     */
+    protected function findTransferRoutes(Collection $lines, CarbonInterface $day): array
+    {
+        $results = [];
+        $goesAllTheWay = fn (array $line): bool => $this->ride($line, $line['from'], $line['to']) !== null;
+        $firsts = $lines->whereNotNull('from')->reject($goesAllTheWay);
+        $seconds = $lines->whereNotNull('to')->reject($goesAllTheWay);
+
+        foreach ($firsts as $first) {
+            foreach ($seconds as $second) {
+                [$route1, $route2] = [$first['route'], $second['route']];
+
+                if ($route1 === $route2 || ! $this->runTogether($route1, $route2, $day)) {
+                    continue;
+                }
+
+                $legs = $this->shortestChange($first, $second);
+
+                if ($legs === null) {
+                    continue;
+                }
+
+                [$leg1, $leg2] = [$this->formatLeg($route1, $legs[0], $day), $this->formatLeg($route2, $legs[1], $day)];
 
                 $results[] = [
-                    'id' => 'direct_'.$route->id,
-                    'type' => 'direct',
-                    'transfers' => 0,
-                    'total_fare_ils' => $fare,
-                    'route_id' => $route->id,
-                    'route_name' => $route->name,
-                    'vehicle' => $this->formatVehicleData($route),
-                    'departure_time' => $route->first_trip_time,
-                    'from_stop' => $stops[$fromIndex]['name'],
-                    'to_stop' => $stops[$toIndex]['name'],
-                    'intermediate_stops_count' => count($segmentStops) - 2,
-                    'stops' => $segmentStops,
+                    'id' => 'transfer_'.$route1->id.'_'.$route2->id,
+                    'type' => 'one_transfer',
+                    'transfers' => 1,
+                    // With one leg unknown, so is the whole trip
+                    'total_fare_ils' => $leg1['fare_ils'] > 0 && $leg2['fare_ils'] > 0 ? round($leg1['fare_ils'] + $leg2['fare_ils'], 2) : 0.0,
+                    'transfer_junction' => $leg1['to'],
+                    // Drivers only say when their first and last trip leave, never when they reach a stop on the way
+                    'transfer_wait_arabic' => 'مدة الانتظار غير معروفة',
+                    'leg_1' => $leg1,
+                    'leg_2' => $leg2,
                 ];
             }
         }
@@ -131,154 +185,101 @@ class TripPlannerService
     }
 
     /**
-     * Find 2-vehicle / 1-transfer routes connecting origin and destination via a shared junction stop.
+     * The stops of both rides, with the change that passes the fewest stops, or null when the two routes don't meet.
      *
-     * @return array<int, array<string, mixed>>
+     * @param  array{route: DriverRoute, stops: list<array<string, mixed>>, from: ?int, to: ?int}  $first
+     * @param  array{route: DriverRoute, stops: list<array<string, mixed>>, from: ?int, to: ?int}  $second
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}|null
      */
-    protected function findTransferRoutes(Collection $routes, string $from, string $to, ?string $preferredTime): array
+    private function shortestChange(array $first, array $second): ?array
     {
-        $results = [];
+        $best = null;
 
-        foreach ($routes as $route1) {
-            $stops1 = $route1->stops ?? [];
-            $fromIdx = $this->findStopIndex($stops1, $from);
+        foreach (array_intersect(array_column($first['stops'], 'name'), array_column($second['stops'], 'name')) as $index => $name) {
+            $leg1 = $this->ride($first, $first['from'], $index);
+            $leg2 = $this->ride($second, array_search($name, array_column($second['stops'], 'name'), true), $second['to']);
 
-            if ($fromIdx === null) {
-                continue;
-            }
-
-            foreach ($routes as $route2) {
-                if ($route1 === $route2 || ($route1->id && $route2->id && $route1->id === $route2->id)) {
-                    continue;
-                }
-
-                $stops2 = $route2->stops ?? [];
-                $toIdx = $this->findStopIndex($stops2, $to);
-
-                if ($toIdx === null) {
-                    continue;
-                }
-
-                // Find a common transfer stop T where T is after from in Route 1 and before to in Route 2
-                for ($t1 = $fromIdx + 1; $t1 < count($stops1); $t1++) {
-                    $transferCandidate = $stops1[$t1];
-                    $t2 = $this->findStopIndex($stops2, $transferCandidate['name']);
-
-                    if ($t2 !== null && $t2 < $toIdx) {
-                        // Found a valid 1-transfer connection!
-                        $leg1Stops = array_slice($stops1, $fromIdx, ($t1 - $fromIdx) + 1);
-                        $leg2Stops = array_slice($stops2, $t2, ($toIdx - $t2) + 1);
-
-                        $fare1 = SegmentFares::between($leg1Stops[0], end($leg1Stops));
-                        $fare2 = SegmentFares::between($leg2Stops[0], end($leg2Stops));
-                        // With one leg unknown, so is the whole trip
-                        $totalFare = $fare1 > 0 && $fare2 > 0 ? round($fare1 + $fare2, 2) : 0.0;
-
-                        // Calculate realistic transfer wait duration in minutes
-                        $waitMinutes = $this->calculateTransferWait($route1->first_trip_time, $route2->first_trip_time);
-
-                        $results[] = [
-                            'id' => 'transfer_'.$route1->id.'_'.$route2->id.'_'.$t1,
-                            'type' => 'one_transfer',
-                            'transfers' => 1,
-                            'total_fare_ils' => $totalFare,
-                            'transfer_junction' => $transferCandidate['name'],
-                            'transfer_wait_minutes' => $waitMinutes,
-                            'transfer_wait_arabic' => "انتظار {$waitMinutes} دقيقة للتبديل",
-                            'leg_1' => [
-                                'route_id' => $route1->id,
-                                'route_name' => $route1->name,
-                                'vehicle' => $this->formatVehicleData($route1),
-                                'departure_time' => $route1->first_trip_time,
-                                'from' => $stops1[$fromIdx]['name'],
-                                'to' => $transferCandidate['name'],
-                                'fare_ils' => $fare1,
-                                'stops' => $leg1Stops,
-                            ],
-                            'leg_2' => [
-                                'route_id' => $route2->id,
-                                'route_name' => $route2->name,
-                                'vehicle' => $this->formatVehicleData($route2),
-                                'departure_time' => $route2->first_trip_time,
-                                'from' => $transferCandidate['name'],
-                                'to' => $stops2[$toIdx]['name'],
-                                'fare_ils' => $fare2,
-                                'stops' => $leg2Stops,
-                            ],
-                        ];
-
-                        // Keep best transfer junction for this route pair
-                        break;
-                    }
-                }
+            if ($leg1 && $leg2 && ($best === null || count($leg1) + count($leg2) < count($best[0]) + count($best[1]))) {
+                $best = [$leg1, $leg2];
             }
         }
 
-        return $results;
+        return $best;
     }
 
     /**
-     * Find index of a stop by name or ID.
+     * The stops from one place on a route to another, in the order the rider passes them, or null when the vehicle
+     * doesn't go that way.
+     *
+     * @param  array{route: DriverRoute, stops: list<array<string, mixed>>, from: ?int, to: ?int}  $line
+     * @return list<array<string, mixed>>|null
      */
-    protected function findStopIndex(array $stops, string $nameOrId): ?int
+    private function ride(array $line, ?int $from, ?int $to): ?array
     {
-        $search = mb_strtolower(trim($nameOrId));
-
-        foreach ($stops as $idx => $stop) {
-            $stopName = mb_strtolower(trim($stop['name'] ?? ''));
-            $stopId = mb_strtolower(trim($stop['id'] ?? ''));
-
-            if ($stopName === $search || $stopId === $search || str_contains($stopName, $search) || str_contains($search, $stopName)) {
-                return $idx;
-            }
-        }
-
-        return null;
+        return match (true) {
+            $from === null || $to === null || $from === $to => null,
+            $from < $to => array_slice($line['stops'], $from, $to - $from + 1),
+            $line['route']->isTwoWay() => array_reverse(array_slice($line['stops'], $to, $from - $to + 1)),
+            default => null,
+        };
     }
 
     /**
-     * Calculate minutes of wait time between two connecting vehicles.
+     * Whether both vehicles are on the road at some moment of the day: one of them already is when the other one starts.
      */
-    protected function calculateTransferWait(string $time1, string $time2): int
+    private function runTogether(DriverRoute $route1, DriverRoute $route2, CarbonInterface $day): bool
     {
-        $t1Minutes = $this->timeToMinutes($time1);
-        $t2Minutes = $this->timeToMinutes($time2);
+        $weekday = $day->dayOfWeek;
 
-        $diff = $t2Minutes - $t1Minutes;
-
-        // If transfer vehicle departs later in morning, wait difference; otherwise default realistic buffer 15-20 min
-        if ($diff >= 10 && $diff <= 120) {
-            return $diff;
-        }
-
-        return 15;
-    }
-
-    protected function timeToMinutes(string $timeStr): int
-    {
-        $parts = explode(':', $timeStr);
-        if (count($parts) >= 2) {
-            return ((int) $parts[0] * 60) + (int) $parts[1];
-        }
-
-        return 420; // 07:00 AM default
+        return $route1->runsAt($weekday, $route2->hoursOn($weekday)['start_time'])
+            || $route2->runsAt($weekday, $route1->hoursOn($weekday)['start_time']);
     }
 
     /**
-     * Format minimal vehicle summary for the itinerary.
+     * @param  list<array<string, mixed>>  $stops
+     * @return array<string, mixed>
      */
-    protected function formatVehicleData(DriverRoute $route): array
+    private function formatLeg(DriverRoute $route, array $stops, CarbonInterface $day): array
     {
-        $vehicle = $route->driver?->vehicle;
-        $isLive = $route->hasLivePosition();
+        return [
+            'route_id' => $route->id,
+            'route_name' => $route->name,
+            'vehicle' => $this->formatVehicleData($route, $day),
+            ...$this->hours($route, $day),
+            'from' => $stops[0]['name'],
+            'to' => end($stops)['name'],
+            'fare_ils' => SegmentFares::between($stops[0], end($stops)),
+            'stops' => $stops,
+        ];
+    }
+
+    /**
+     * @return array{departure_time: string, last_trip_time: ?string}
+     */
+    private function hours(DriverRoute $route, CarbonInterface $day): array
+    {
+        $hours = $route->hoursOn($day->dayOfWeek);
+
+        return ['departure_time' => $hours['start_time'], 'last_trip_time' => $hours['end_time']];
+    }
+
+    /**
+     * What riders see of the vehicle. A detail the driver never gave stays empty.
+     *
+     * @return array<string, mixed>
+     */
+    protected function formatVehicleData(DriverRoute $route, CarbonInterface $day): array
+    {
+        $vehicle = $route->driver->vehicle;
+        $isLive = GazaTime::isToday($day) && $route->hasLivePosition();
 
         return [
-            'type' => $vehicle?->type ?? 'ajala',
-            'type_arabic' => $vehicle?->type_arabic ?? 'عجلة',
-            'seat_count' => $vehicle?->seat_count ?? 10,
-            'photo' => $vehicle?->photos[0] ?? '/images/sample-ajala.svg',
-            'license_plate' => $vehicle?->license_plate ?? 'غزة',
-            'driver_name' => $route->driver?->name ?? 'سائق مشوار',
+            'type' => $vehicle->type,
+            'type_arabic' => $vehicle->type_arabic,
+            'seat_count' => $vehicle->seat_count,
+            'photo' => $vehicle->photos[0] ?? null,
+            'license_plate' => $vehicle->license_plate,
+            'driver_name' => $route->driver->name,
             'is_trip_active' => $isLive,
             'last_landmark' => $isLive ? $route->last_landmark : null,
             'position_age_arabic' => $isLive ? $route->position_age_arabic : null,

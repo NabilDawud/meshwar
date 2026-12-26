@@ -4,8 +4,10 @@
  */
 class OfflineTripPlanner {
     constructor() {
-        this.routes = [];
+        // Nothing, until this phone has routes from the server or from last time
+        this.routes = null;
         this.demoRoutes = [];
+        this.savedDay = null;
         this.init();
     }
 
@@ -16,16 +18,20 @@ class OfflineTripPlanner {
             const data = await res.json();
             if (data.ok && data.routes) {
                 this.routes = data.routes;
+                this.savedDay = data.day;
                 this.demoRoutes = data.demo_routes ?? [];
-                localStorage.setItem('mishwar_route_graph', JSON.stringify(this.routes));
+                localStorage.setItem('mishwar_route_graph', JSON.stringify({ day: data.day, routes: data.routes }));
             }
         } catch (e) {
             // No connection, or no answer the app can read
         }
 
         try {
-            if (this.routes.length === 0) {
-                this.routes = JSON.parse(localStorage.getItem('mishwar_route_graph')) ?? [];
+            if (this.routes === null) {
+                // An older copy is a plain list without hours, so nobody can tell from it who is running
+                const saved = JSON.parse(localStorage.getItem('mishwar_route_graph'));
+                this.routes = saved?.routes ?? null;
+                this.savedDay = saved?.day ?? null;
             }
         } catch (e) {
             // Storage is blocked or holds something else
@@ -33,8 +39,8 @@ class OfflineTripPlanner {
     }
 
     // Nothing at all when this phone has no saved routes, because that does not mean that there is no route
-    plan(from, to) {
-        if (this.routes.length === 0 && this.demoRoutes.length === 0) {
+    plan(from, to, day, time = '') {
+        if (this.routes === null) {
             return null;
         }
 
@@ -50,36 +56,70 @@ class OfflineTripPlanner {
             };
         }
 
-        const direct = this.findDirect(from, to);
-        const transfer = this.findTransfer(from, to);
-        const itineraries = [...direct, ...transfer];
+        // Each route that runs then, with where on it the trip starts and ends
+        const lines = this.routes
+            .map(route => ({
+                route,
+                hours: this.hoursOn(route, day),
+                stops: route.stops,
+                from: this.findIdx(route.stops, from),
+                to: this.findIdx(route.stops, to)
+            }))
+            .filter(line => line.hours && (!time || this.runsAt(line.hours, time)));
+        const itineraries = [...this.findDirect(lines), ...this.findTransfer(lines)];
 
         if (itineraries.length === 0) {
             return {
                 ok: true,
                 found: false,
-                message: 'لا يوجد مسار متاح بين هاتين النقطتين حالياً في وضع عدم الاتصال',
+                offline: true,
+                saved_on: this.savedDay,
+                message: 'لا يوجد مسار متاح في هذا الموعد بين هاتين النقطتين، حسب الخطوط المحفوظة على هاتفك.',
                 itineraries: [],
                 demo_trips: this.findDemo(from, to)
             };
         }
 
-        itineraries.sort((a, b) => a.transfers - b.transfers || a.total_fare_ils - b.total_fare_ils);
+        // An unknown fare is not a cheap one
+        const price = trip => trip.total_fare_ils || Infinity;
+        itineraries.sort((a, b) => a.transfers - b.transfers || (price(a) === price(b) ? 0 : price(a) - price(b)));
 
         return {
             ok: true,
             found: true,
             offline: true,
+            saved_on: this.savedDay,
             count: itineraries.length,
             ai_advice: {
                 enabled: false,
                 provider: 'offline_engine',
                 tip: itineraries[0].transfers > 0
-                    ? `نصيحة مشوار: التبديل عند ${itineraries[0].transfer_junction}، يرجى تجهيز الأجرة نقداً مسبقاً.`
-                    : `نصيحة مشوار: رحلة مباشرة على الخط، يفضل التواجد قبل موعد الرحلة بـ 10 دقائق.`
+                    ? `الرحلة تتطلب تبديل مركبة عند ${itineraries[0].transfer_junction}. جهّز الأجرة نقداً لكل مركبة، واسأل السائق الأول عن موعد الثانية.`
+                    : 'رحلة مباشرة على الخط. كن عند نقطة الركوب مبكراً، وجهّز الأجرة نقداً.'
             },
             itineraries
         };
+    }
+
+    // The first and the last trip of a day, or nothing when the vehicle doesn't run or its last trip of today has left
+    hoursOn(route, day) {
+        const hours = day === this.savedDay ? route.today : route.week[new Date(day).getUTCDay()];
+
+        if (!hours) {
+            return null;
+        }
+
+        const [start, end] = hours;
+        const hasLeft = day === window.gazaDay() && end !== null && start <= end && window.gazaClock(Date.now()) > end;
+
+        return hasLeft ? null : hours;
+    }
+
+    // The same as DriverRoute::runsAt on the server
+    runsAt([start, end], time) {
+        if (end === null) return time >= start;
+
+        return start <= end ? time >= start && time <= end : time >= start || time <= end;
     }
 
     // Demo cars never mix with real trips, so they come in a list of their own, like the server's answer
@@ -99,102 +139,100 @@ class OfflineTripPlanner {
         });
     }
 
-    findDirect(from, to) {
-        const results = [];
-        for (const route of this.routes) {
-            const stops = route.stops || [];
-            const fromIdx = this.findIdx(stops, from);
-            const toIdx = this.findIdx(stops, to);
+    findDirect(lines) {
+        return lines.flatMap(line => {
+            const stops = this.ride(line, line.from, line.to);
 
-            if (fromIdx !== -1 && toIdx !== -1 && fromIdx < toIdx) {
-                const segment = stops.slice(fromIdx, toIdx + 1);
-                const fare = this.calcFare(segment);
+            return !stops ? [] : [{
+                id: 'direct_' + line.route.id,
+                type: 'direct',
+                transfers: 0,
+                total_fare_ils: this.calcFare(stops),
+                route_name: line.route.name,
+                departure_time: line.hours[0],
+                last_trip_time: line.hours[1],
+                vehicle: line.route.vehicle,
+                from_stop: stops[0].name,
+                to_stop: stops.at(-1).name,
+                stops
+            }];
+        });
+    }
+
+    // One change between two vehicles that run at the same time, when neither of them goes all the way
+    findTransfer(lines) {
+        const results = [];
+        const others = lines.filter(line => !this.ride(line, line.from, line.to));
+
+        for (const first of others.filter(line => line.from !== -1)) {
+            for (const second of others.filter(line => line.to !== -1)) {
+                const together = this.runsAt(first.hours, second.hours[0]) || this.runsAt(second.hours, first.hours[0]);
+                const legs = first !== second && together ? this.shortestChange(first, second) : null;
+
+                if (!legs) continue;
+
+                const [leg1, leg2] = [this.formatLeg(first, legs[0]), this.formatLeg(second, legs[1])];
 
                 results.push({
-                    id: 'direct_' + route.id,
-                    type: 'direct',
-                    transfers: 0,
-                    total_fare_ils: fare,
-                    route_name: route.name,
-                    departure_time: route.departure_time,
-                    vehicle: route.vehicle,
-                    from_stop: stops[fromIdx].name,
-                    to_stop: stops[toIdx].name,
-                    stops: segment
+                    id: `transfer_${first.route.id}_${second.route.id}`,
+                    type: 'one_transfer',
+                    transfers: 1,
+                    // With one leg unknown, so is the whole trip
+                    total_fare_ils: leg1.fare_ils && leg2.fare_ils ? Math.round((leg1.fare_ils + leg2.fare_ils) * 100) / 100 : 0,
+                    transfer_junction: leg1.to,
+                    transfer_wait_arabic: 'مدة الانتظار غير معروفة',
+                    leg_1: leg1,
+                    leg_2: leg2
                 });
             }
         }
+
         return results;
     }
 
-    findTransfer(from, to) {
-        const results = [];
-        for (const r1 of this.routes) {
-            const s1 = r1.stops || [];
-            const fromIdx = this.findIdx(s1, from);
-            if (fromIdx === -1) continue;
+    // The stops of both rides, with the change that passes the fewest stops
+    shortestChange(first, second) {
+        let best = null;
 
-            for (const r2 of this.routes) {
-                if (r1.id === r2.id) continue;
-                const s2 = r2.stops || [];
-                const toIdx = this.findIdx(s2, to);
-                if (toIdx === -1) continue;
+        first.stops.forEach((stop, index) => {
+            const leg1 = this.ride(first, first.from, index);
+            const leg2 = this.ride(second, second.stops.findIndex(other => other.name === stop.name), second.to);
 
-                for (let t1 = fromIdx + 1; t1 < s1.length; t1++) {
-                    const candidate = s1[t1];
-                    const t2 = this.findIdx(s2, candidate.name);
-
-                    if (t2 !== -1 && t2 < toIdx) {
-                        const leg1Stops = s1.slice(fromIdx, t1 + 1);
-                        const leg2Stops = s2.slice(t2, toIdx + 1);
-                        const fare1 = this.calcFare(leg1Stops);
-                        const fare2 = this.calcFare(leg2Stops);
-
-                        results.push({
-                            id: `transfer_${r1.id}_${r2.id}`,
-                            type: 'one_transfer',
-                            transfers: 1,
-                            // With one leg unknown, so is the whole trip
-                            total_fare_ils: fare1 && fare2 ? Math.round((fare1 + fare2) * 100) / 100 : 0,
-                            transfer_junction: candidate.name,
-                            transfer_wait_minutes: 15,
-                            leg_1: {
-                                route_name: r1.name,
-                                departure_time: r1.departure_time,
-                                from: s1[fromIdx].name,
-                                to: candidate.name,
-                                fare_ils: fare1,
-                                vehicle: r1.vehicle,
-                                stops: leg1Stops
-                            },
-                            leg_2: {
-                                route_name: r2.name,
-                                departure_time: r2.departure_time,
-                                from: candidate.name,
-                                to: s2[toIdx].name,
-                                fare_ils: fare2,
-                                vehicle: r2.vehicle,
-                                stops: leg2Stops
-                            }
-                        });
-                        break;
-                    }
-                }
+            if (leg1 && leg2 && (!best || leg1.length + leg2.length < best[0].length + best[1].length)) {
+                best = [leg1, leg2];
             }
-        }
-        return results;
+        });
+
+        return best;
     }
 
+    // The stops in the order the rider passes them, or nothing when the vehicle doesn't go that way
+    ride({ route, stops }, from, to) {
+        if (from === -1 || to === -1 || from === to) return null;
+        if (from < to) return stops.slice(from, to + 1);
+
+        return route.is_two_way ? stops.slice(to, from + 1).reverse() : null;
+    }
+
+    formatLeg({ route, hours }, stops) {
+        return {
+            route_name: route.name,
+            departure_time: hours[0],
+            last_trip_time: hours[1],
+            from: stops[0].name,
+            to: stops.at(-1).name,
+            fare_ils: this.calcFare(stops),
+            vehicle: route.vehicle,
+            stops
+        };
+    }
+
+    // A stop with exactly this name, or else one whose name looks like it
     findIdx(stops, query) {
-        const q = query.toLowerCase();
-        for (let i = 0; i < stops.length; i++) {
-            const name = (stops[i].name || '').toLowerCase();
-            const id = (stops[i].id || '').toLowerCase();
-            if (name === q || id === q || name.includes(q) || q.includes(name)) {
-                return i;
-            }
-        }
-        return -1;
+        const names = stops.map(stop => (stop.name || '').toLowerCase());
+        const exact = names.indexOf(query);
+
+        return exact !== -1 ? exact : names.findIndex(name => name !== '' && (name.includes(query) || query.includes(name)));
     }
 
     // The same as SegmentFares::between on the server. 0 means that nobody knows the fare.

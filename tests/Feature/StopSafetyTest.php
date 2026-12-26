@@ -318,7 +318,7 @@ class StopSafetyTest extends TestCase
      */
     public function test_every_status_in_the_real_stop_list_is_known_and_dated(): void
     {
-        $keys = ['id', 'name_ar', 'name_en', 'corridor', 'municipality', 'lat', 'lng', 'type', 'status', 'status_checked_on'];
+        $keys = ['id', 'name_ar', 'name_en', 'corridor', 'municipality', 'lat', 'lng', 'osm', 'type', 'status', 'status_checked_on'];
 
         foreach (File::json(base_path('data/gaza-gazetteer.json')) as $stop) {
             $this->assertSame([], array_diff(array_keys($stop), $keys), $stop['id']);

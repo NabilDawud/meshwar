@@ -86,7 +86,8 @@ class GazetteerService
     }
 
     /**
-     * A route's stops as people may use them now: closed ones are left out, and those near danger are marked.
+     * A route's stops as people may use them now: closed ones are left out, those near danger are marked, and each one is
+     * where the list has it now, so that a corrected place reaches routes saved earlier.
      *
      * @param  array<int, mixed>  $stops
      * @return list<mixed>
@@ -96,12 +97,16 @@ class GazetteerService
         $usable = [];
 
         foreach ($stops as $stop) {
-            $status = $this->find($stop['id'] ?? null, null)['status']
-                ?? $this->find(null, $stop['name'] ?? null)['status']
-                ?? null;
+            $byId = $this->find($stop['id'] ?? null, null);
+            $byName = $this->find(null, $stop['name'] ?? null);
+            $status = $byId['status'] ?? $byName['status'] ?? null;
 
             if ($status !== 'closed') {
-                $usable[] = $status === null ? $stop : [...$stop, 'status' => $status];
+                $usable[] = [
+                    ...$stop,
+                    ...Arr::only($byId ?? $byName ?? [], ['lat', 'lng']),
+                    ...($status === null ? [] : ['status' => $status]),
+                ];
             }
         }
 

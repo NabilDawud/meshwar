@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Rides;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\DriverRoute;
+use App\Models\Vehicle;
 use App\Services\DemoCars;
+use App\Services\GazaTime;
 use App\Services\GazetteerService;
 use App\Services\TripPlannerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 
 class TripPlannerController extends Controller
 {
@@ -21,7 +26,13 @@ class TripPlannerController extends Controller
         $question = $request->validate([
             'from' => ['nullable', 'string', 'max:150'],
             'to' => ['nullable', 'string', 'max:150'],
-            'time' => ['nullable', 'string', 'max:5'],
+            'date' => ['bail', 'nullable', 'date_format:Y-m-d', 'after_or_equal:'.GazaTime::today()->toDateString(), 'before_or_equal:'.GazaTime::today()->addDays(Booking::MAX_DAYS_AHEAD)->toDateString()],
+            'time' => ['nullable', 'date_format:H:i'],
+        ], [
+            'date.date_format' => 'اختر يوماً صحيحاً.',
+            'date.after_or_equal' => 'مضى هذا اليوم. اختر اليوم أو يوماً بعده.',
+            'date.before_or_equal' => 'يمكنك التخطيط حتى '.Booking::MAX_DAYS_AHEAD.' يوماً من اليوم. اختر يوماً أقرب.',
+            'time.date_format' => 'اختر وقتاً صحيحاً، مثل 14:30.',
         ]);
 
         $from = $question['from'] ?? '';
@@ -29,7 +40,7 @@ class TripPlannerController extends Controller
         $closed = $gazetteer->closedReason($from, $to);
 
         $result = $closed === null
-            ? $planner->plan($from, $to, $question['time'] ?? null)
+            ? $planner->plan($from, $to, $question['time'] ?? null, day: isset($question['date']) ? Carbon::parse($question['date']) : null)
             : ['ok' => true, 'found' => false, 'message' => "{$closed} اختر محطة أخرى.", 'itineraries' => []];
 
         if (! $result['found']) {
@@ -48,33 +59,42 @@ class TripPlannerController extends Controller
      */
     public function graph(DemoCars $demo): JsonResponse
     {
-        $routes = DriverRoute::query()
-            ->openToRiders()
-            ->with(['driver.vehicle'])
-            ->get()
-            ->map(function ($route) {
-                $vehicle = $route->driver?->vehicle;
+        $today = GazaTime::today();
+        $routes = [];
 
-                return [
-                    'id' => $route->id,
-                    'name' => $route->name,
-                    'departure_time' => $route->first_trip_time,
-                    'status' => $route->status,
-                    'vehicle' => [
-                        'type' => $vehicle?->type ?? 'ajala',
-                        'type_arabic' => $vehicle?->type_arabic ?? 'عجلة',
-                        'seat_count' => $vehicle?->seat_count ?? 10,
-                        'photo' => $vehicle?->photos[0] ?? '/images/sample-ajala.svg',
-                        'driver_name' => $route->driver?->name ?? 'سائق مشوار',
-                    ],
-                    'stops' => $route->stops ?? [],
-                ];
-            });
+        foreach (Vehicle::query()->openToRiders()->with(['driver.driverRoutes', 'driver.schedules'])->orderBy('id')->get() as $vehicle) {
+            foreach (range(0, 6) as $dayOfWeek) {
+                $route = $vehicle->driver->routeOn($dayOfWeek)?->setRelation('driver', $vehicle->driver);
+
+                if (! $route?->hasTrip()) {
+                    continue;
+                }
+
+                $hours = array_values($route->hoursOn($dayOfWeek));
+                $runsToday = $dayOfWeek === $today->dayOfWeek && $vehicle->whyNotRunning($route, $today) === null;
+                $runsWeekly = $vehicle->driver->worksOn($dayOfWeek);
+
+                if (! $runsToday && ! $runsWeekly) {
+                    continue;
+                }
+
+                $routes[$route->id] ??= $this->forPhone($route, $vehicle);
+
+                if ($runsWeekly) {
+                    $routes[$route->id]['week'][$dayOfWeek] = $hours;
+                }
+
+                if ($runsToday) {
+                    $routes[$route->id]['today'] = $hours;
+                }
+            }
+        }
 
         $payload = [
             'ok' => true,
-            'count' => $routes->count(),
-            'routes' => $routes,
+            'day' => $today->toDateString(),
+            'count' => count($routes),
+            'routes' => collect($routes)->sortKeys()->values(),
             'demo_routes' => $demo->forRiders(),
         ];
 
@@ -82,5 +102,27 @@ class TripPlannerController extends Controller
         $response = response()->json($payload, options: JSON_UNESCAPED_UNICODE);
 
         return $response->header('X-Payload-Bytes', (string) strlen((string) $response->getContent()));
+    }
+
+    /**
+     * A route as the planner on the phone needs it. The hours are a first and a last trip: `today` for the day the phone
+     * saves it, and `week` for every other day, from Sunday on. An empty day means that the vehicle doesn't run.
+     *
+     * @return array<string, mixed>
+     */
+    private function forPhone(DriverRoute $route, Vehicle $vehicle): array
+    {
+        return [
+            'id' => $route->id,
+            'name' => $route->name,
+            'is_two_way' => $route->isTwoWay(),
+            'vehicle' => [
+                'type_arabic' => $vehicle->type_arabic,
+                'driver_name' => $vehicle->driver->name,
+            ],
+            'stops' => array_map(fn (array $stop): array => Arr::only($stop, ['name', 'status', 'fare_from_start']), $route->stops),
+            'today' => null,
+            'week' => array_fill(0, 7, null),
+        ];
     }
 }

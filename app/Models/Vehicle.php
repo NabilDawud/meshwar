@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\GazaTime;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +59,26 @@ class Vehicle extends Model
     {
         $query->where('status', 'active')
             ->whereHas('driver', fn (Builder $driver) => $driver->whereNull('suspended_at'));
+    }
+
+    /**
+     * The cars riders can travel with on a day, each with the route it takes then as `resolved_route`. The list of
+     * vehicles and the trip planner both start from here, so they always offer the same cars.
+     *
+     * @return EloquentCollection<int, Vehicle>
+     */
+    public static function runningOn(CarbonInterface $day): EloquentCollection
+    {
+        return static::query()
+            ->openToRiders()
+            ->with(['driver.driverRoutes', 'driver.schedules'])
+            ->orderBy('id')
+            ->get()
+            ->filter(function (Vehicle $vehicle) use ($day): bool {
+                $vehicle->resolved_route = $vehicle->driver->routeOn($day->dayOfWeek);
+
+                return $vehicle->resolved_route !== null && $vehicle->whyNotRunning($vehicle->resolved_route, $day) === null;
+            });
     }
 
     /**
