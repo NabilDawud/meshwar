@@ -241,16 +241,16 @@ class Milestone6Test extends TestCase
         // Verify Driver 1 Offer
         $offer1 = collect($offers)->firstWhere('driver.name', 'أبو أحمد السائق');
         $this->assertEquals(70.0, $offer1['price_ils']);
-        $this->assertEquals('0599123456', $offer1['driver']['phone']);
-        $this->assertTrue($offer1['driver']['can_call']);
+        $this->assertNull($offer1['driver']['phone']); // Shown only after the rider accepts
+        $this->assertFalse($offer1['driver']['can_call']);
         $this->assertEquals('عجلة', $offer1['vehicle']['type_arabic']);
         $this->assertEquals('/images/sample-ajala.svg', $offer1['vehicle']['photo']);
 
         // Verify Driver 2 Offer
         $offer2 = collect($offers)->firstWhere('driver.name', 'خالد السائق');
         $this->assertEquals(85.0, $offer2['price_ils']);
-        $this->assertEquals('0599654321', $offer2['driver']['phone']);
-        $this->assertTrue($offer2['driver']['can_call']);
+        $this->assertNull($offer2['driver']['phone']);
+        $this->assertFalse($offer2['driver']['can_call']);
         $this->assertEquals('سيارة', $offer2['vehicle']['type_arabic']);
         $this->assertEquals('/images/sample-car.svg', $offer2['vehicle']['photo']);
     }

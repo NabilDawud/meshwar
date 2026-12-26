@@ -51,18 +51,8 @@ class ChatController extends Controller
                 'time_arabic' => GazaTime::at($m->created_at)->format('H:i'),
             ]);
 
-        // Privacy rule on phone number
         $isDriver = $user->id === $offer->driver_id;
-        $otherPartyPhone = null;
-        if ($isDriver) {
-            // Driver can see rider's phone ONLY if accepted
-            if ($offer->status === 'accepted') {
-                $otherPartyPhone = $offer->request->rider->phone;
-            }
-        } else {
-            // Rider can see driver's phone on offers
-            $otherPartyPhone = $offer->driver->phone;
-        }
+        $otherPartyPhone = $isDriver ? $offer->rider_phone_for_driver : $offer->driver_phone_for_rider;
 
         return response()->json([
             'ok' => true,

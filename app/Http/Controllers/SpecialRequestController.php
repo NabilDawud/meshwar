@@ -337,7 +337,7 @@ class SpecialRequestController extends Controller
      * - Closes the request
      * - Marks accepted offer as 'accepted'
      * - Rejects other offers
-     * - Unlocks rider phone to the chosen driver
+     * - Lets the rider and the chosen driver see each other's phone
      */
     public function acceptOffer(Request $request, int $requestId, int $offerId): JsonResponse
     {
@@ -575,8 +575,8 @@ class SpecialRequestController extends Controller
                 'driver' => [
                     'id' => $driver->id,
                     'name' => $driver->name,
-                    'phone' => $driver->phone, // Visible to rider on offers for tap-to-call
-                    'can_call' => ! empty($driver->phone),
+                    'phone' => $offer->driver_phone_for_rider,
+                    'can_call' => ! empty($offer->driver_phone_for_rider),
                     'rating' => (float) $driver->average_rating,
                     'ratings_count' => (int) $driver->ratings_count,
                 ],

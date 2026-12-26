@@ -50,7 +50,7 @@ Built to handle unstable power, low bandwidth (2G/EDGE), network outages, and mo
 - Drivers submit binding quotes in shekels (₪ / ILS) with direct chat negotiations and instant offer acceptance.
 
 ### 4. 🔒 Privacy-Gated Communication & Tap-to-Call
-- **Strict Privacy Rule:** Rider phone numbers remain completely hidden until a booking is confirmed or an offer is accepted.
+- **Strict Privacy Rule:** The phone numbers of riders and drivers remain completely hidden from each other until a booking is confirmed or an offer is accepted.
 - Instant `tel:` dialer integration for rapid coordination in low-signal environments.
 
 ### 5. 🛡️ Gaza-Adaptive Profile Security
