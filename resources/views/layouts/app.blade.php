@@ -345,16 +345,16 @@
             open: false,
             unreadCount: 0,
             notifications: [],
-            pollTimer: null,
+            news: new News(),
 
             init() {
                 this.fetchNotifications();
                 // Periodic background poll every 20s
-                this.pollTimer = setInterval(() => {
+                repeatEvery(20000, async () => {
                     if (navigator.onLine) {
-                        this.fetchNotifications();
+                        await this.fetchNotifications();
                     }
-                }, 20000);
+                });
             },
 
             toggle() {
@@ -368,13 +368,12 @@
                 const { ok, data } = await server.get('{{ route('api.notifications.index') }}');
                 if (!ok) return;
 
-                const previousCount = this.unreadCount;
                 this.unreadCount = data.unread_count;
                 this.notifications = data.notifications;
 
-                // New notification alert (audio / haptic / web notification)
-                if (data.unread_count > previousCount && previousCount > 0) {
-                    this.notifyArrival(data.notifications[0]);
+                const arrived = this.news.arrived(data.notifications);
+                if (arrived.length > 0) {
+                    this.notifyArrival(arrived);
                 }
             },
 
@@ -399,29 +398,33 @@
                 }
             },
 
-            notifyArrival(item) {
-                if ('vibrate' in navigator) {
-                    navigator.vibrate([100, 50, 100]);
-                }
-                if ('Notification' in window && Notification.permission === 'granted' && item) {
-                    new Notification(item.title, {
-                        body: item.message,
-                        icon: '/favicon.ico'
-                    });
+            async notifyArrival(items) {
+                navigator.vibrate?.([100, 50, 100]);
+
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    const registration = await navigator.serviceWorker.ready;
+                    for (const item of items) {
+                        await showAlert(item, registration);
+                    }
                 }
             },
 
-            requestWebNotifications() {
-                if ('Notification' in window) {
-                    Notification.requestPermission().then(permission => {
-                        if (permission === 'granted') {
-                            new Notification('تم تفعيل التنبيهات في مشوار ✅', {
-                                body: 'ستصلك تنبيهات الحجوزات والعروض والرسائل مباشرة.',
-                                icon: '/favicon.ico'
-                            });
-                        }
-                    });
+            async requestWebNotifications() {
+                if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+                    alert('هذا المتصفح لا يعرض التنبيهات. ستجد إشعاراتك هنا.');
+                    return;
                 }
+
+                if (await Notification.requestPermission() !== 'granted') {
+                    alert('التنبيهات ممنوعة في هذا المتصفح. اسمح بها لموقع مشوار من إعداداته.');
+                    return;
+                }
+
+                await showAlert({
+                    id: 'alerts-on',
+                    title: 'تم تفعيل التنبيهات في مشوار ✅',
+                    message: 'ستصلك تنبيهات الحجوزات والعروض والرسائل ما دام مشوار مفتوحاً.',
+                }, await navigator.serviceWorker.ready);
             }
         };
     }

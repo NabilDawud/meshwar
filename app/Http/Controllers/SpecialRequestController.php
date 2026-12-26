@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 class SpecialRequestController extends Controller
 {
@@ -29,13 +30,7 @@ class SpecialRequestController extends Controller
             $query = SpecialRequest::query();
 
             if ($tab === 'accepted') {
-                $query->where(function ($q) use ($user) {
-                    $q->whereHas('offers', fn ($sub) => $sub->where('driver_id', $user->id)->where('status', 'accepted'))
-                        ->orWhere(function ($sub) use ($user) {
-                            $sub->where('status', 'accepted')
-                                ->whereHas('offers', fn ($o) => $o->where('driver_id', $user->id));
-                        });
-                });
+                $query->acceptedFrom($user);
             } elseif ($tab === 'open') {
                 $query->awaitingOffers();
             } else {
@@ -51,7 +46,7 @@ class SpecialRequestController extends Controller
                 ->withCount('offers')
                 ->orderBy('id', 'desc');
 
-            $acceptedTotal = SpecialRequest::whereHas('offers', fn ($sub) => $sub->where('driver_id', $user->id)->where('status', 'accepted'))->count();
+            $acceptedTotal = SpecialRequest::acceptedFrom($user)->count();
             $openTotal = SpecialRequest::awaitingOffers()->count();
 
             if ($request->has('page')) {
@@ -237,6 +232,8 @@ class SpecialRequestController extends Controller
             'client_mutation_id' => $mutationId,
         ]);
 
+        $this->tellDrivers($specialRequest);
+
         $specialRequest->load(['offers.driver.vehicle']);
 
         return response()->json([
@@ -244,6 +241,28 @@ class SpecialRequestController extends Controller
             'message' => 'تم نشر طلب المشوار الخاص بنجاح، ستصلك عروض السائقين قريباً',
             'request' => $this->formatRequestForRider($specialRequest),
         ], 201);
+    }
+
+    /**
+     * Drivers whose route passes both places hear about a new request. Someone who keeps posting and cancelling can't
+     * flood them: after a few requests within an hour, the next ones are only in the list.
+     */
+    private function tellDrivers(SpecialRequest $specialRequest): void
+    {
+        $madeThisHour = SpecialRequest::where('rider_id', $specialRequest->rider_id)->where('created_at', '>', now()->subHour())->count();
+
+        if ($madeThisHour > SpecialRequest::MAX_OPEN_PER_RIDER) {
+            return;
+        }
+
+        Notification::send($specialRequest->driversOnTheWay(), new MishwarNotification(
+            title: 'طلب مشوار خاص على خطك 🚕',
+            message: "من {$specialRequest->origin_name} إلى {$specialRequest->destination_name}، يوم {$specialRequest->departure_date->toDateString()}. المقاعد المطلوبة: {$specialRequest->seats_needed}.",
+            type: 'offer',
+            icon: '🚕',
+            actionUrl: route('driver.offers'),
+            extra: ['request_id' => $specialRequest->id],
+        ));
     }
 
     /**
@@ -307,14 +326,14 @@ class SpecialRequestController extends Controller
     }
 
     /**
-     * Rider accepts one driver's offer:
+     * Rider accepts one driver's offer, at the price they read:
      * - Books the trip
      * - Closes the request
      * - Marks accepted offer as 'accepted'
      * - Rejects other offers
      * - Unlocks rider phone to the chosen driver
      */
-    public function acceptOffer(int $requestId, int $offerId): JsonResponse
+    public function acceptOffer(Request $request, int $requestId, int $offerId): JsonResponse
     {
         $user = Auth::user();
 
@@ -325,27 +344,33 @@ class SpecialRequestController extends Controller
             return response()->json(['error' => 'غير مصرح لك بقبول عروض هذا الطلب'], 403);
         }
 
-        if ($specialRequest->status !== 'open') {
-            return response()->json(['error' => 'هذا الطلب غير متاح لقبول العروض حالياً'], 422);
-        }
-
         /** @var SpecialOffer $chosenOffer */
         $chosenOffer = SpecialOffer::where('request_id', $specialRequest->id)->findOrFail($offerId);
 
-        if ($chosenOffer->status !== 'pending') {
-            return response()->json(['error' => 'هذا العرض لم يعد متاحاً. اختر عرضاً آخر.'], 422);
-        }
+        $seenPrice = (float) $request->validate([
+            'price_ils' => ['required', 'numeric'],
+        ], [
+            'price_ils' => 'حدّث الصفحة لترى سعر العرض الآن، ثم اقبله.',
+        ])['price_ils'];
 
-        $isAccepted = DB::transaction(function () use ($specialRequest, $chosenOffer): bool {
-            // 1. Close request and record accepted offer, unless it was cancelled a moment ago
-            $isStillOpen = SpecialRequest::query()
-                ->whereKey($specialRequest->id)
-                ->where('status', 'open')
-                ->update(['status' => 'accepted', 'accepted_offer_id' => $chosenOffer->id]) === 1;
+        $problem = DB::transaction(function () use ($specialRequest, $chosenOffer, $seenPrice): ?string {
+            // Drivers change their offers under the same lock, so the price can't change after it is read here
+            $status = SpecialRequest::query()->whereKey($specialRequest->id)->lockForUpdate()->value('status');
+            $chosenOffer->refresh();
 
-            if (! $isStillOpen) {
-                return false;
+            $problem = match (true) {
+                $status !== 'open' => 'هذا الطلب غير متاح لقبول العروض حالياً',
+                $chosenOffer->status !== 'pending' => 'هذا العرض لم يعد متاحاً. اختر عرضاً آخر.',
+                (float) $chosenOffer->price_ils !== $seenPrice => 'تغيّر سعر هذا العرض. السعر الآن '.(float) $chosenOffer->price_ils." ₪، وكان {$seenPrice} ₪ عندما قرأته.",
+                default => null,
+            };
+
+            if ($problem !== null) {
+                return $problem;
             }
+
+            // 1. Close request and record accepted offer
+            $specialRequest->update(['status' => 'accepted', 'accepted_offer_id' => $chosenOffer->id]);
 
             // 2. Mark chosen offer as accepted
             $chosenOffer->update([
@@ -359,11 +384,11 @@ class SpecialRequestController extends Controller
                     'status' => 'rejected',
                 ]);
 
-            return true;
+            return null;
         });
 
-        if (! $isAccepted) {
-            return response()->json(['error' => 'هذا الطلب غير متاح لقبول العروض حالياً'], 422);
+        if ($problem !== null) {
+            return response()->json(['error' => $problem], 422);
         }
 
         $specialRequest->refresh()->load(['offers.driver.vehicle', 'offers.messages']);

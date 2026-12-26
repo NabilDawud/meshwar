@@ -101,7 +101,7 @@
         <div class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-2">
             <span class="text-3xl">⏳</span>
             <p class="font-bold text-xs text-slate-700 dark:text-slate-200">في انتظار عروض السائقين الأولى</p>
-            <p class="text-[11px] text-slate-400 max-w-xs">يتم إشعار السائقين المتواجدين على خط السير حالياً، وستظهر عروضهم هنا فور تقديمها.</p>
+            <p class="text-[11px] text-slate-400 max-w-xs">نخبر السائقين الذين يمر خطهم بالمكانين، ويرى كل السائقين طلبك في صفحتهم. تظهر العروض هنا تلقائياً.</p>
         </div>
     </template>
 
@@ -214,7 +214,7 @@
 
                     <!-- Accept Offer Button (Shown only when request is still open) -->
                     <template x-if="requestData.status === 'open' && offer.status === 'pending'">
-                        <button @click="acceptOffer(offer.id)" :disabled="submitting" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-black rounded-xl shadow-sm transition active:scale-95 flex items-center gap-1">
+                        <button @click="acceptOffer(offer)" :disabled="submitting" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-black rounded-xl shadow-sm transition active:scale-95 flex items-center gap-1">
                             <span>✓</span>
                             <span>قبول العرض</span>
                         </button>
@@ -266,6 +266,13 @@ function requestDetailState(requestId) {
 
             this.fetchDetails();
 
+            // A new offer or a changed price shows up without a reload
+            repeatEvery(10000, async () => {
+                if (navigator.onLine && !this.submitting && ['open', 'accepted'].includes(this.requestData?.status)) {
+                    await this.fetchDetails();
+                }
+            });
+
             window.addEventListener('online', () => this.fetchDetails());
             window.addEventListener('offline', () => this.fetchDetails());
         },
@@ -311,13 +318,14 @@ function requestDetailState(requestId) {
             }
         },
 
-        async acceptOffer(offerId) {
-            if (!confirm('هل أنت متأكد من قبول هذا العرض وتأكيد المشوار الخاص؟ سيتم إشعار السائق ومشاركة رقم هاتفك معه للتنسيق.')) {
+        // The price goes along, so the server can say no when the driver has changed it since
+        async acceptOffer({ id, price_ils, driver }) {
+            if (!confirm(`هل تقبل عرض السائق ${driver.name} بسعر ${price_ils} ₪؟ سنخبر السائق ونشاركه رقم هاتفك للتنسيق.`)) {
                 return;
             }
 
             this.submitting = true;
-            const { ok, data, problem } = await server.post(`/api/requests/${this.requestId}/offers/${offerId}/accept`);
+            const { ok, data, problem } = await server.post(`/api/requests/${this.requestId}/offers/${id}/accept`, { price_ils });
             this.submitting = false;
 
             if (ok) {
@@ -325,6 +333,7 @@ function requestDetailState(requestId) {
                 this.actionMessage = '🎉 تم قبول العرض وتأكيد المشوار بنجاح! تم فتح بيانات التواصل مع السائق.';
             } else {
                 alert('لم يتأكد قبول العرض. ' + problem);
+                this.fetchDetails();
             }
         }
     };

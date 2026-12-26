@@ -256,7 +256,7 @@ class NotificationsAndPaginationTest extends TestCase
 
         // 4. Rider accepts Driver 1's offer
         $this->actingAs($this->rider);
-        $acceptRes = $this->postJson(route('api.offers.accept', ['id' => $specialRequest->id, 'offerId' => $offer1Id]));
+        $acceptRes = $this->postJson(route('api.offers.accept', ['id' => $specialRequest->id, 'offerId' => $offer1Id]), ['price_ils' => $offer1Res->json('offer.price_ils')]);
         $acceptRes->assertStatus(200);
 
         // Winning driver (Driver 1) must receive congratulations notification

@@ -134,12 +134,21 @@
             <form @submit.prevent="submitRequest" class="flex flex-col gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نقطة الانطلاق (من)</label>
-                    <input type="text" x-model="form.origin_name" required placeholder="مثال: دوار البركة - دير البلح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                    <input type="text" x-model="form.origin_name" list="known-places" autocomplete="off" required placeholder="مثال: دوار البركة - دير البلح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الوجهة (إلى)</label>
-                    <input type="text" x-model="form.destination_name" required placeholder="مثال: ميدان فلسطين - غزة" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                    <input type="text" x-model="form.destination_name" list="known-places" autocomplete="off" required placeholder="مثال: ميدان فلسطين - غزة" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                </div>
+
+                <div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">اختر من الأماكن المقترحة ليصل طلبك إلى السائقين على هذا الخط. المكان الذي عليه ⚠️ قرب منطقة عسكرية خطرة.</p>
+                    <datalist id="known-places">
+                        @foreach ($stops as $stop)
+                            <option value="{{ $stop['name_ar'] }}"@if (($stop['status'] ?? null) === 'warning') label="⚠️ {{ $stop['name_ar'] }}، قرب منطقة خطرة"@endif></option>
+                        @endforeach
+                    </datalist>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">

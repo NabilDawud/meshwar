@@ -16,10 +16,11 @@ test('a waiting message shows on other pages, but not in its own chat, which alr
     assert.deepEqual(itemsToShow([message], '/chat/4'), []);
 });
 
-test('a refused message shows in its own chat too, because only the panel says why', () => {
+test('a refused message shows on other pages, but not in its own chat, which says why and can send it again', () => {
     const message = item({ url: '/api/chat/4', isRefused: true });
 
-    assert.deepEqual(itemsToShow([message], '/chat/4'), [message]);
+    assert.deepEqual(itemsToShow([message], '/driver'), [message]);
+    assert.deepEqual(itemsToShow([message], '/chat/4'), []);
 });
 
 test('a booking shows on the bookings page', () => {

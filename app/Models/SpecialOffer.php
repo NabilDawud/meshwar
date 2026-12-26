@@ -12,6 +12,13 @@ class SpecialOffer extends Model
     use HasFactory;
 
     /**
+     * What a whole trip can cost, in shekels.
+     */
+    public const int MIN_PRICE = 5;
+
+    public const int MAX_PRICE = 5000;
+
+    /**
      * @var list<string>
      */
     protected $fillable = [

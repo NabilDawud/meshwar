@@ -7,10 +7,13 @@ use App\Models\DriverRoute;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\CreatesTransitData;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
+    use CreatesTransitData;
     use RefreshDatabase;
 
     public function test_guest_cannot_access_profile_page(): void
@@ -188,5 +191,60 @@ class ProfileTest extends TestCase
         $user->refresh();
         $this->assertEquals('تعديل الاسم رقم 4', $user->name);
         $this->assertEquals('0599000000', $user->phone);
+    }
+
+    #[TestWith(['rider', 'لديك مشوار خاص اليوم من دير البلح إلى ميناء غزة. عدّل بياناتك بعد أن يؤكد السائق انتهاءه، أو بعد أن تلغيه.'])]
+    #[TestWith(['driver', 'لديك مشوار خاص اليوم من دير البلح إلى ميناء غزة. اضغط «إنهاء المشوار بعد الوصول» في صفحة المشاوير الخاصة، ثم عدّل بياناتك.'])]
+    public function test_special_trip_of_today_blocks_the_profile_and_the_message_says_how_to_finish_it(string $role, string $message): void
+    {
+        $offer = $this->createOffer($this->createSpecialRequest($this->createRider()), $this->createDriver(), 'accepted');
+        $person = $role === 'rider' ? $offer->request->rider : $offer->driver;
+
+        $response = $this->actingAs($person)->postJson('/profile', ['name' => 'اسم جديد', 'phone' => '0599000009']);
+
+        $response->assertUnprocessable()->assertJsonPath('errors.profile.0', $message);
+        $this->assertNotSame('اسم جديد', $person->fresh()->name);
+    }
+
+    #[TestWith(['rider', -1])]
+    #[TestWith(['driver', -1])]
+    #[TestWith(['rider', 1])]
+    #[TestWith(['driver', 1])]
+    public function test_special_trip_of_another_day_does_not_block_the_profile(string $role, int $daysFromToday): void
+    {
+        $request = $this->createSpecialRequest($this->createRider(), ['departure_date' => today()->addDays($daysFromToday)]);
+        $offer = $this->createOffer($request, $this->createDriver(), 'accepted');
+        $person = $role === 'rider' ? $request->rider : $offer->driver;
+
+        $response = $this->actingAs($person)->postJson('/profile', ['name' => 'اسم جديد', 'phone' => '0599000009']);
+
+        $response->assertOk();
+        $this->assertSame('اسم جديد', $person->fresh()->name);
+    }
+
+    #[TestWith(['rider', 'أنت الآن في رحلة من دير البلح إلى ميناء غزة. عدّل بياناتك بعد أن يؤكد السائق وصولك.'])]
+    #[TestWith(['driver', 'معك الآن راكب من دير البلح إلى ميناء غزة. أكّد وصوله في كشف الركاب، ثم عدّل بياناتك.'])]
+    public function test_boarded_trip_of_today_blocks_the_profile_and_the_message_says_how_to_finish_it(string $role, string $message): void
+    {
+        [$rider, $driver] = [$this->createRider(), $this->createDriver()];
+        $this->createBooking($rider, $this->createRoute($driver), ['status' => 'boarded']);
+
+        $response = $this->actingAs($role === 'rider' ? $rider : $driver)->postJson('/profile', ['name' => 'اسم جديد', 'phone' => '0599000009']);
+
+        $response->assertUnprocessable()->assertJsonPath('errors.profile.0', $message);
+    }
+
+    #[TestWith(['rider'])]
+    #[TestWith(['driver'])]
+    public function test_boarded_trip_that_nobody_finished_on_an_earlier_day_does_not_block_the_profile(string $role): void
+    {
+        [$rider, $driver] = [$this->createRider(), $this->createDriver()];
+        $this->createBooking($rider, $this->createRoute($driver), ['status' => 'boarded', 'travel_date' => today()->subDay()]);
+        $person = $role === 'rider' ? $rider : $driver;
+
+        $response = $this->actingAs($person)->postJson('/profile', ['name' => 'اسم جديد', 'phone' => '0599000009']);
+
+        $response->assertOk();
+        $this->assertSame('اسم جديد', $person->fresh()->name);
     }
 }

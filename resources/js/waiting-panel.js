@@ -1,8 +1,9 @@
 /**
- * An item shows up once its first try did not work. A chat shows its own waiting messages, so there the panel leaves them out.
+ * An item shows up once its first try did not work. A chat shows its own messages with their state, so there the panel leaves
+ * them out.
  */
 export function itemsToShow(items, page) {
-    return items.filter((item) => item.problem && (item.isRefused || !isInItsChat(item, page)));
+    return items.filter((item) => item.problem && !isInItsChat(item, page));
 }
 
 function isInItsChat(item, page) {

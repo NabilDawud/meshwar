@@ -32,7 +32,7 @@
                 وافق الراكب على عرض السعر المقدم من طرفك. تم فك قفل رقم هاتف الراكب للتنسيق المباشر والبدء في تنفيذ المشوار.
             </p>
             <div class="flex items-center gap-2 pt-1">
-                <button @click="activeTab = 'accepted'" class="px-3.5 py-1.5 bg-white text-emerald-800 font-bold text-xs rounded-xl hover:bg-emerald-50 transition shadow-sm flex items-center gap-1">
+                <button @click="setTab('accepted')" class="px-3.5 py-1.5 bg-white text-emerald-800 font-bold text-xs rounded-xl hover:bg-emerald-50 transition shadow-sm flex items-center gap-1">
                     <span>عرض المشاوير المقبولة للتنفيذ</span>
                     <span>➔</span>
                 </button>
@@ -267,7 +267,8 @@
                         <input type="text" inputmode="decimal" x-model="offerForm.price_ils" pattern="\d+(\.\d{1,2})?" title="اكتب السعر بالأرقام، مثل 70" required placeholder="مثال: 70" class="w-full h-11 px-3 pe-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-base font-mono font-bold focus:ring-2 focus:ring-teal-500 outline-none">
                         <span class="absolute end-3 top-3 text-xs font-bold text-slate-400">₪</span>
                     </div>
-                    <span class="text-[10px] text-slate-400 mt-1 block">السعر شامل كامل المشوار لجميع المقاعد المطلوبة</span>
+                    <span class="text-xs text-slate-500 dark:text-slate-400 mt-1 block">من {{ \App\Models\SpecialOffer::MIN_PRICE }} إلى {{ \App\Models\SpecialOffer::MAX_PRICE }} ₪. السعر شامل كامل المشوار لجميع المقاعد المطلوبة</span>
+                    <p x-show="priceProblem" x-text="priceProblem" role="alert" class="mt-1 text-sm font-bold text-rose-700 dark:text-rose-300"></p>
                 </div>
 
                 <div>
@@ -294,7 +295,7 @@ function driverOffersState() {
     return {
         requests: [],
         activeTab: 'all',
-        acceptedJobsCount: 0,
+        acceptedJobsCount: null,
         openOpportunitiesCount: 0,
         loading: true,
         submitting: false,
@@ -305,9 +306,10 @@ function driverOffersState() {
         showOfferModal: false,
         activeRequest: null,
         offerForm: {
-            price_ils: 70,
+            price_ils: '',
             notes: ''
         },
+        priceProblem: null,
         pagination: {
             current_page: 1,
             last_page: 1,
@@ -380,8 +382,8 @@ function driverOffersState() {
                 to: data.to || data.count
             };
 
-            // If a new offer was accepted while driver was browsing
-            if (this.acceptedJobsCount > prevCount && prevCount >= 0) {
+            // Only an offer that was accepted while the page is open. Older ones are in the banner.
+            if (prevCount !== null && this.acceptedJobsCount > prevCount) {
                 this.notification = '🎉 تنبيه جديد: وافق الراكب على عرض السعر المقدم من طرفك!';
             }
         },
@@ -389,13 +391,22 @@ function driverOffersState() {
         openOfferModal(request) {
             this.activeRequest = request;
             const offer = this.waitingOffer(request) ?? request.my_offer;
-            this.offerForm.price_ils = offer ? offer.price_ils : 70;
+            this.offerForm.price_ils = offer?.price_ils ?? '';
+            this.priceProblem = null;
             this.offerForm.notes = offer?.notes || '';
             this.showOfferModal = true;
         },
 
         async submitOffer() {
             if (!this.activeRequest || this.submitting) return;
+
+            const price = readAmount(this.offerForm.price_ils);
+            if (price === null || price < {{ \App\Models\SpecialOffer::MIN_PRICE }} || price > {{ \App\Models\SpecialOffer::MAX_PRICE }}) {
+                this.priceProblem = 'اكتب سعراً من {{ \App\Models\SpecialOffer::MIN_PRICE }} إلى {{ \App\Models\SpecialOffer::MAX_PRICE }} ₪.';
+                return;
+            }
+
+            this.priceProblem = null;
             this.submitting = true;
 
             const { ok, isRefused, problem } = await outbox.add({

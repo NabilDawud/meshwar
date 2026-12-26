@@ -396,7 +396,7 @@ class Milestone6Test extends TestCase
         $acceptResponse = $this->actingAs($rider)->postJson(route('api.offers.accept', [
             'id' => $specialRequest->id,
             'offerId' => $offer1->id,
-        ]));
+        ]), ['price_ils' => 70]);
 
         $acceptResponse->assertStatus(200)
             ->assertJsonPath('ok', true)
