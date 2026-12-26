@@ -8,6 +8,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -30,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Anything else is not found. A longer number would be too large for the database.
+        Route::patterns(array_fill_keys(['id', 'offer_id', 'offerId', 'account'], '[0-9]{1,18}'));
+
         if (
             $this->app->environment('production') ||
             str_starts_with((string) config('app.url'), 'https://') ||

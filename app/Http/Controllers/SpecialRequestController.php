@@ -6,6 +6,8 @@ use App\Models\SpecialOffer;
 use App\Models\SpecialRequest;
 use App\Notifications\MishwarNotification;
 use App\Services\GazaTime;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -137,7 +139,11 @@ class SpecialRequestController extends Controller
 
         // Rider's own requests
         $query = SpecialRequest::where('rider_id', $user->id)
-            ->with(['offers.driver.vehicle'])
+            ->with([
+                'offers' => fn (HasMany $offers): HasMany => $offers->withCount('messages'),
+                'offers.driver' => fn (BelongsTo $driver): BelongsTo => $driver->withRatingSummary(),
+                'offers.driver.vehicle',
+            ])
             ->orderBy('id', 'desc');
 
         if ($request->has('page')) {
@@ -565,7 +571,7 @@ class SpecialRequestController extends Controller
                 'status' => $offer->status,
                 'status_arabic' => $offer->status_arabic,
                 'created_at' => $offer->created_at->toISOString(),
-                'messages_count' => $offer->messages ? $offer->messages->count() : 0,
+                'messages_count' => $offer->messages_count ?? $offer->messages()->count(),
                 'driver' => [
                     'id' => $driver->id,
                     'name' => $driver->name,

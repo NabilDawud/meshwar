@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureRoleSelected;
+use App\Http\Middleware\RefuseListsInTheAddress;
 use App\Http\Middleware\RequireAdmin;
 use App\Http\Middleware\SignOutSuspendedAccount;
 use Illuminate\Foundation\Application;
@@ -11,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -27,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->web(append: [
+            RefuseListsInTheAddress::class,
             SignOutSuspendedAccount::class,
             EnsureRoleSelected::class,
         ]);
@@ -47,6 +50,17 @@ return Application::configure(basePath: dirname(__DIR__))
             $reason = 'محاولات كثيرة في وقت قصير. انتظر دقيقة ثم حاول مرة أخرى.';
 
             return response()->json(['ok' => false, 'error' => $reason, 'message' => $reason], 429, $exception->getHeaders());
+        });
+
+        // Laravel's own words are English, and name the parts of the app
+        $exceptions->render(function (NotFoundHttpException $exception, Request $request): ?JsonResponse {
+            if (! $request->is('api/*') || preg_match('/\p{Arabic}/u', $exception->getMessage()) === 1) {
+                return null;
+            }
+
+            $reason = 'لم نجد ما تطلبه. ربما حُذف أو تغيّر عنوانه.';
+
+            return response()->json(['ok' => false, 'error' => $reason, 'message' => $reason], 404);
         });
 
         // While developing, the answer keeps the details of what went wrong

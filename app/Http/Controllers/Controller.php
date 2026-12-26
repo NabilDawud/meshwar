@@ -12,9 +12,19 @@ abstract class Controller
      */
     protected const int MAX_PAGE_SIZE = 50;
 
+    /**
+     * No list is ever this long. A larger number would be too large for the database.
+     */
+    protected const int MAX_PAGE_NUMBER = 1_000_000;
+
     protected function pageSize(Request $request, int $default): int
     {
         return min(self::MAX_PAGE_SIZE, max(1, (int) $request->query('per_page', $default)));
+    }
+
+    protected function pageNumber(Request $request): int
+    {
+        return min(self::MAX_PAGE_NUMBER, max(1, (int) $request->query('page', 1)));
     }
 
     /**

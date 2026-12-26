@@ -8,6 +8,7 @@ use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -136,11 +137,23 @@ class User extends Authenticatable
     }
 
     /**
+     * Reads the average and the number of ratings together with the drivers, so that a list doesn't ask for each driver again.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWithRatingSummary(Builder $query): void
+    {
+        $query->withAvg('ratingsReceived', 'rating')->withCount('ratingsReceived');
+    }
+
+    /**
      * Dynamic average 1-5 rating for driver based on completed trip ratings.
      */
     public function getAverageRatingAttribute(): float
     {
-        $avg = $this->ratingsReceived()->avg('rating');
+        $avg = array_key_exists('ratings_received_avg_rating', $this->attributes)
+            ? $this->attributes['ratings_received_avg_rating']
+            : $this->ratingsReceived()->avg('rating');
 
         return $avg !== null ? round((float) $avg, 1) : 0.0;
     }
@@ -150,7 +163,7 @@ class User extends Authenticatable
      */
     public function getRatingsCountAttribute(): int
     {
-        return $this->ratingsReceived()->count();
+        return (int) ($this->attributes['ratings_received_count'] ?? $this->ratingsReceived()->count());
     }
 
     /**

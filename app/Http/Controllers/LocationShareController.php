@@ -20,7 +20,7 @@ class LocationShareController extends Controller
         $user = Auth::user();
 
         $validated = $request->validate([
-            'booking_id' => ['required', 'exists:bookings,id'],
+            'booking_id' => ['bail', 'required', 'integer', 'exists:bookings,id'],
         ]);
 
         /** @var Booking $booking */
