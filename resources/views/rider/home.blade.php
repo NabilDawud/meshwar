@@ -187,6 +187,7 @@ function riderHome() {
     let mapTools = null;
     let map = null;
     let markers = [];
+    let hasChosenView = false;
 
     // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
     const [today, tomorrow, dayAfter] = @js($isSavedCopy ? null : array_map(fn (int $days): string => \App\Services\GazaTime::today()->addDays($days)->toDateString(), [0, 1, 2]))
@@ -499,10 +500,17 @@ function riderHome() {
                     .setPopup(new mapTools.Popup({ offset: 22 }).setDOMContent(popup))
                     .addTo(map));
             });
+
+            // Only the first time, so that the map never moves away from what somebody is looking at
+            if (!hasChosenView && markers.length > 0) {
+                hasChosenView = true;
+                mapTools.showAll(map, markers.map(marker => marker.getLngLat()));
+            }
         },
 
         async showOnMap(vehicle) {
             this.selectedVehicleId = vehicle.vehicle_id;
+            hasChosenView = true;
             if (!this.isMapOpen) {
                 await this.toggleMap();
             }
