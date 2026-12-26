@@ -16,7 +16,7 @@ const place = ({ lng, lat }) => ({ lng, lat });
 /**
  * The script of the home page itself. `moves` lists the places that the map was asked to show, each time it moved.
  * `vehicles` says what the map shows now, `tapVehicle` opens the small window of the first one, and `openWindows` gives the
- * words in the windows that are still open. The server gives `answer`.
+ * words in the windows that are still open. `shownWindows` names the routes whose window was moved into view. The server gives `answer`.
  */
 function homePage(data, answer = { ok: false }) {
     const blade = readFileSync(new URL('../../resources/views/rider/home.blade.php', import.meta.url), 'utf8');
@@ -69,7 +69,11 @@ function homePage(data, answer = { ok: false }) {
         }
         words = () => this.popup.content.children.map(({ textContent }) => textContent);
     }
+    const shown = [];
     class Popup {
+        on(event, listener) {
+            this.listener = listener;
+        }
         setDOMContent(content) {
             this.content = content;
 
@@ -88,6 +92,7 @@ function homePage(data, answer = { ok: false }) {
             Marker,
             Popup,
             gazaMap: () => ({ flyTo: ({ center: [lng, lat] }) => moves.push([{ lng, lat }]) }),
+            showWindow: (map, popup) => shown.push(popup.content.children.map(({ textContent }) => textContent)[1]),
             showAll: (map, places) => moves.push(places.map(place)),
         }),
     });
@@ -102,8 +107,10 @@ function homePage(data, answer = { ok: false }) {
         tapVehicle: () => {
             const [marker] = onMap;
             marker.popup.isOpen = true;
+            marker.popup.listener?.();
             marker.drawing.click();
         },
+        shownWindows: () => [...shown],
         openWindows: () => [...onMap].filter(({ popup }) => popup.isOpen).map((marker) => [...marker.words()]),
     };
 }
@@ -221,6 +228,17 @@ test('a vehicle tapped on the map is marked in the list', async () => {
     tapVehicle();
 
     assert.equal(page.selectedVehicleId, port.vehicle_id);
+});
+
+test('the map brings the whole window of a tapped vehicle into view, and does not move again when it refreshes', async () => {
+    const pin = { ...port, route_name: 'ميناء ⇄ ساحة' };
+    const { page, tapVehicle, shownWindows } = homePage({ mapPins: [pin] }, { ok: true, data: { pins: [pin] } });
+    await page.toggleMap();
+    tapVehicle();
+
+    await page.fetchMapPins();
+
+    assert.deepEqual(shownWindows(), ['ميناء ⇄ ساحة']);
 });
 
 test('a vehicle leaves the map when its trip ends', async () => {

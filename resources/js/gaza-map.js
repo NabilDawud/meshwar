@@ -1,5 +1,6 @@
 import { LngLatBounds, Map as MapLibre, Marker, NavigationControl, Popup } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { wayIntoView } from './map-window.js';
 
 export { Marker, Popup };
 
@@ -55,4 +56,19 @@ export function showAll(map, places) {
     const bounds = places.reduce((all, { lng, lat }) => all.extend([lng, lat]), new LngLatBounds());
 
     map.fitBounds(bounds, { padding: 40, maxZoom: 13, animate: false });
+}
+
+/**
+ * Moves the map just enough to show the whole small window, clear of the zoom buttons and of the line that names the source.
+ */
+export function showWindow(map, popup) {
+    const edges = (element) => element.getBoundingClientRect();
+    const container = map.getContainer();
+    const { left, top, right } = edges(container);
+    const room = { left: left + 8, top: top + 8, right: right - 8, bottom: edges(container.querySelector('.maplibregl-ctrl-attrib')).top - 8 };
+    const buttons = edges(container.querySelector('.maplibregl-ctrl-top-left .maplibregl-ctrl-group'));
+
+    const { x, y } = wayIntoView(edges(popup.getElement()), room, { right: buttons.right + 8, bottom: buttons.bottom + 8 });
+
+    if (x !== 0 || y !== 0) map.panBy([-x, -y]);
 }
