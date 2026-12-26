@@ -39,7 +39,7 @@
                             <span class="text-slate-400 text-xs">➔</span>
                             <span class="font-black text-base text-slate-800 dark:text-slate-100" x-text="requestData.destination_name"></span>
                         </div>
-                        <span class="text-[11px] text-slate-400" x-text="'تاريخ النشر: ' + (requestData.created_at ? new Date(requestData.created_at).toLocaleDateString('ar-EG') : '')"></span>
+                        <span class="text-[11px] text-slate-400" x-text="'تاريخ النشر: ' + gazaDay(0, requestData.created_at)"></span>
                     </div>
                 </div>
 
@@ -72,6 +72,17 @@
             <template x-if="requestData.notes">
                 <p class="text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800" x-text="'ملاحظاتك: ' + requestData.notes"></p>
             </template>
+
+            <template x-if="requestData.can_cancel && !isCancelWaiting">
+                <button type="button" @click="cancelRequest()" :disabled="submitting" class="min-h-[44px] w-full rounded-2xl border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm font-bold disabled:opacity-50">
+                    إلغاء الطلب
+                </button>
+            </template>
+            <template x-if="requestData.can_cancel && isCancelWaiting">
+                <p class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
+                    طلب الإلغاء محفوظ على هاتفك، ولم يصل إلى السائقين بعد. سنرسله عند عودة الإنترنت.
+                </p>
+            </template>
         </div>
     </template>
 
@@ -86,7 +97,7 @@
     </div>
 
     <!-- Empty Offers State -->
-    <template x-if="requestData && requestData.offers.length === 0">
+    <template x-if="requestData && requestData.status === 'open' && requestData.offers.length === 0">
         <div class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-2">
             <span class="text-3xl">⏳</span>
             <p class="font-bold text-xs text-slate-700 dark:text-slate-200">في انتظار عروض السائقين الأولى</p>
@@ -125,7 +136,7 @@
                                     </span>
                                 </template>
                             </div>
-                            <span class="text-[11px] text-slate-400 font-mono" x-text="'عرض مقدم: ' + (offer.created_at ? new Date(offer.created_at).toLocaleTimeString('ar-EG', {hour: '2-digit', minute:'2-digit'}) : '')"></span>
+                            <span class="text-[11px] text-slate-400 font-mono" x-text="'عرض مقدم: ' + gazaClock(offer.created_at)"></span>
                         </div>
                     </div>
 
@@ -236,8 +247,16 @@ function requestDetailState(requestId) {
         savedAt: null,
         actionMessage: null,
         selectedPhoto: null,
+        isCancelWaiting: false,
 
         init() {
+            const readWaiting = () => {
+                this.isCancelWaiting = outbox.find(`request-cancel-${this.requestId}`)?.isRefused === false;
+            };
+            outbox.addEventListener('change', readWaiting);
+            outbox.addEventListener('sent', () => this.fetchDetails());
+            readWaiting();
+
             const saved = savedCopies.find('request_' + this.requestId);
             if (saved) {
                 this.requestData = saved.value;
@@ -263,6 +282,32 @@ function requestDetailState(requestId) {
             this.loadProblem = problem;
             if (ok) {
                 this.show(data.request);
+            }
+        },
+
+        async cancelRequest() {
+            const warning = this.requestData.status === 'accepted'
+                ? 'اتفقت مع سائق على هذا المشوار. هل تريد إلغاءه؟ سنخبر السائق.'
+                : 'هل تريد إلغاء هذا الطلب؟ سنخبر السائقين الذين قدموا عروضاً.';
+            if (!confirm(warning)) return;
+
+            this.submitting = true;
+            const { ok, isRefused, problem, data } = await outbox.add({
+                id: `request-cancel-${this.requestId}`,
+                label: 'إلغاء طلب مشوار',
+                details: `${this.requestData.origin_name} إلى ${this.requestData.destination_name}`,
+                url: `/api/requests/${this.requestId}/cancel`,
+                body: {},
+                whenRefused: { text: 'افتح الطلب', url: `/requests/${this.requestId}` }
+            });
+            this.submitting = false;
+
+            if (ok) {
+                this.show(data.request);
+                this.actionMessage = data.message;
+            } else if (isRefused) {
+                alert('لم يُلغَ الطلب. ' + problem);
+                this.fetchDetails();
             }
         },
 

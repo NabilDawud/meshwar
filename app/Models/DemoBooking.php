@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\GazaTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\MassPrunable;
 use Illuminate\Database\Eloquent\Model;
@@ -53,6 +54,6 @@ class DemoBooking extends Model
 
     private function startOfTodayInGaza(): Carbon
     {
-        return now('Asia/Gaza')->startOfDay()->utc();
+        return GazaTime::now()->startOfDay()->utc();
     }
 }

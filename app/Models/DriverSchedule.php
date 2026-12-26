@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\GazaTime;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -35,6 +36,34 @@ class DriverSchedule extends Model
             'day_of_week' => 'integer',
             'is_day_off' => 'boolean',
         ];
+    }
+
+    /**
+     * The end is when the last trip leaves. Before the start means after midnight, or a mistake.
+     */
+    public function endsBeforeItStarts(): bool
+    {
+        return $this->start_time !== null
+            && $this->end_time !== null
+            && self::clock($this->end_time) < self::clock($this->start_time);
+    }
+
+    /**
+     * Whether the last trip of today has left. Nobody knows that when the driver never said when it leaves.
+     */
+    public function lastTripHasLeft(): bool
+    {
+        return $this->end_time !== null
+            && ! $this->endsBeforeItStarts()
+            && GazaTime::now()->format('H:i') > self::clock($this->end_time);
+    }
+
+    /**
+     * Some hours were saved as 7:00 instead of 07:00, which sorts wrongly and leaves a time field empty.
+     */
+    public static function clock(?string $time): ?string
+    {
+        return $time === null ? null : str_pad($time, 5, '0', STR_PAD_LEFT);
     }
 
     /**

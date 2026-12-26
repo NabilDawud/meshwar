@@ -7,6 +7,7 @@ use App\Models\AdminAction;
 use App\Models\Booking;
 use App\Models\DriverRoute;
 use App\Models\StopStatus;
+use App\Services\GazaTime;
 use App\Services\GazetteerService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,8 +46,8 @@ class StopController extends Controller
             'isSameStatus' => ($stop['status'] ?? 'open') === $status,
             'opensDanger' => $opensDanger,
             // A stop in the danger area needs a date the admin chose, not one that was already filled in
-            'suggestedDate' => $opensDanger ? null : $this->todayInGaza(),
-            'today' => $this->todayInGaza(),
+            'suggestedDate' => $opensDanger ? null : GazaTime::today()->toDateString(),
+            'today' => GazaTime::today()->toDateString(),
             'driversAffected' => $this->driversUsing($stop),
             'ridersAffected' => Booking::query()
                 ->upcoming()
@@ -61,7 +62,7 @@ class StopController extends Controller
         $stop = $gazetteer->find($stop, null) ?? abort(404);
 
         $checkedOn = $request->validate([
-            'checked_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.($stop['status_checked_on'] ?? '2026-01-01'), 'before_or_equal:'.$this->todayInGaza()],
+            'checked_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.($stop['status_checked_on'] ?? '2026-01-01'), 'before_or_equal:'.GazaTime::today()->toDateString()],
             'danger_checked' => $this->opensDanger($gazetteer, $stop, $status) ? ['accepted'] : [],
         ], [
             'checked_on.required' => 'اكتب تاريخ فحص المحطة.',
@@ -114,10 +115,5 @@ class StopController extends Controller
     private function describe(string $status, ?string $checkedOn): string
     {
         return StopStatus::LABELS[$status].($checkedOn ? "، فحص {$checkedOn}" : '');
-    }
-
-    private function todayInGaza(): string
-    {
-        return now('Asia/Gaza')->toDateString();
     }
 }

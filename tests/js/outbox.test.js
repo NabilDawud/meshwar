@@ -243,3 +243,38 @@ test('when the phone blocks its storage, things wait as long as the page is open
 
     assert.deepEqual(page.items, []);
 });
+
+const question = { ok: false, status: 409, isRefused: true, problem: '2 riders are booked. Go on?', data: { needs_confirmation: true } };
+const dayOff = { id: 'weekly_schedule', label: 'plan', url: '/api/driver/schedules', body: { schedules: [] } };
+
+test('a change the server asks about is sent again with the yes of the person', async () => {
+    const { openPage, requests } = phone(question, saved);
+    const page = openPage();
+    const asked = [];
+
+    const answer = await page.addOrAsk(dayOff, (text) => asked.push(text));
+
+    assert.equal(answer.ok, true);
+    assert.deepEqual(asked, ['2 riders are booked. Go on?']);
+    assert.deepEqual(requests.map((request) => request.confirmed), [undefined, true]);
+    assert.equal(page.items.length, 0);
+});
+
+test('nothing is sent again and nothing waits when the person says no', async () => {
+    const { openPage, requests } = phone(question);
+    const page = openPage();
+
+    const answer = await page.addOrAsk(dayOff, () => false);
+
+    assert.equal(answer.isDeclined, true);
+    assert.equal(requests.length, 1);
+    assert.equal(page.items.length, 0);
+});
+
+test('a refusal without a question is not asked about', async () => {
+    const page = phone(full).openPage();
+
+    const answer = await page.addOrAsk(dayOff, () => assert.fail('asked'));
+
+    assert.equal(answer.isRefused, true);
+});

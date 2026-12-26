@@ -11,6 +11,7 @@ use App\Models\SpecialRequest;
 use App\Models\TripRating;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\GazaTime;
 use App\Services\GazetteerService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -277,7 +278,7 @@ class SimulateMishwarCommand extends Command
                         'rider_id' => $rider->id,
                         'origin_name' => $startLm['name_ar'],
                         'destination_name' => $destLm['name_ar'],
-                        'departure_date' => now()->addDays(rand(0, 2))->format('Y-m-d'),
+                        'departure_date' => GazaTime::today()->addDays(rand(0, 2))->toDateString(),
                         'departure_window' => sprintf('%02d:00', rand(7, 18)),
                         'seats_needed' => rand(2, 5),
                         'notes' => 'مشوار خاص مع حقائب وأمتعة',

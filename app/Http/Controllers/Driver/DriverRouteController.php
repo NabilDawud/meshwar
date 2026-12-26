@@ -3,12 +3,16 @@
 namespace App\Http\Controllers\Driver;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\DriverRoute;
+use App\Services\BookingCancellation;
+use App\Services\GazaTime;
 use App\Services\GazetteerService;
 use App\Services\RouteDriftService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class DriverRouteController extends Controller
@@ -102,7 +106,7 @@ class DriverRouteController extends Controller
                 'name' => $validated['name'],
                 'start_point' => $validated['start_point'],
                 'first_trip_time' => $validated['first_trip_time'],
-                'status' => $validated['status'] ?? 'on_route',
+                'status' => $validated['status'] ?? $route->status,
                 'is_two_way' => $request->has('is_two_way') ? $request->boolean('is_two_way') : true,
                 'stops' => $validated['stops'],
             ]);
@@ -124,7 +128,7 @@ class DriverRouteController extends Controller
                     'name' => $validated['name'],
                     'start_point' => $validated['start_point'],
                     'first_trip_time' => $validated['first_trip_time'],
-                    'status' => $validated['status'] ?? 'on_route',
+                    'status' => $validated['status'] ?? $route->status,
                     'is_two_way' => $request->has('is_two_way') ? $request->boolean('is_two_way') : true,
                     'stops' => $validated['stops'],
                 ]);
@@ -189,7 +193,7 @@ class DriverRouteController extends Controller
     /**
      * Update operational status (on_route, temporary_route, off_route, skip_work).
      */
-    public function updateStatus(Request $request): JsonResponse
+    public function updateStatus(Request $request, BookingCancellation $cancellation): JsonResponse
     {
         $user = Auth::user();
 
@@ -199,6 +203,7 @@ class DriverRouteController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', 'string', 'in:on_route,temporary_route,off_route,skip_work'],
+            'confirmed' => ['nullable', 'boolean'],
         ]);
 
         $route = $user->todaysRoute();
@@ -206,14 +211,29 @@ class DriverRouteController extends Controller
             return response()->json(['error' => 'لا يوجد خط سير مسجل بعد'], 404);
         }
 
-        $route->update(['status' => $validated['status']]);
+        return DB::transaction(function () use ($user, $route, $validated, $cancellation): JsonResponse {
+            // A booking locks its route first too, so nobody can book while the driver takes the day off
+            $user->driverRoutes()->lockForUpdate()->get();
 
-        return response()->json([
-            'ok' => true,
-            'message' => 'تم تحديث حالة المسار التشغيلية',
-            'status' => $route->status,
-            'status_arabic' => $route->status_arabic,
-        ]);
+            if ($validated['status'] === 'skip_work') {
+                $bookings = $cancellation->bookingsAhead($user)->filter(fn (Booking $booking): bool => GazaTime::isToday($booking->day()));
+
+                if ($bookings->isNotEmpty() && ! ($validated['confirmed'] ?? false)) {
+                    return $this->askFirst($cancellation->question($bookings, 'اليوم'), $cancellation->riders($bookings));
+                }
+
+                $cancellation->cancel($bookings, Booking::DAY_OFF);
+            }
+
+            $route->update(['status' => $validated['status']]);
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'تم تحديث حالة المسار التشغيلية',
+                'status' => $route->status,
+                'status_arabic' => $route->status_arabic,
+            ]);
+        });
     }
 
     /**
@@ -330,9 +350,10 @@ class DriverRouteController extends Controller
     }
 
     /**
-     * Delete a saved route if the driver has more than one route.
+     * Delete a saved route if the driver has more than one. A route with bookings only disappears from view, because its
+     * past trips belong to the history of its riders too.
      */
-    public function destroy(int $id): JsonResponse
+    public function destroy(Request $request, int $id, BookingCancellation $cancellation): JsonResponse
     {
         $user = Auth::user();
 
@@ -340,25 +361,54 @@ class DriverRouteController extends Controller
             return response()->json(['error' => 'حساب السائق مطلوب'], 403);
         }
 
-        $route = DriverRoute::where('driver_id', $user->id)->findOrFail($id);
+        return DB::transaction(function () use ($request, $user, $id, $cancellation): JsonResponse {
+            // A booking locks its route first too, so nobody can book a route while it is being deleted
+            $routes = $user->driverRoutes()->lockForUpdate()->get();
+            /** @var DriverRoute $route */
+            $route = $routes->find($id) ?? abort(404);
 
-        if ($user->driverRoutes()->count() <= 1) {
+            if ($routes->count() <= 1) {
+                return response()->json([
+                    'ok' => false,
+                    'error' => 'لا يمكنك حذف مسارك الوحيد المتبقي. يجب أن تمتلك مساراً واحداً على الأقل.',
+                ], 422);
+            }
+
+            if ($route->bookings()->where('status', 'boarded')->onDay(GazaTime::today())->exists()) {
+                return response()->json(['ok' => false, 'error' => 'معك راكب على هذا الخط الآن. أنهِ رحلته أولاً ثم احذف الخط.'], 422);
+            }
+
+            $bookings = $cancellation->bookingsAhead($user)->where('route_id', $route->id);
+
+            if ($bookings->isNotEmpty() && ! $request->boolean('confirmed')) {
+                return $this->askFirst($cancellation->question($bookings, 'على هذا الخط'), $cancellation->riders($bookings));
+            }
+
+            $cancellation->cancel($bookings, Booking::ROUTE_GONE);
+            $wasTodaysRoute = $user->todaysRoute()?->is($route);
+            $user->schedules()->where('route_id', $route->id)->update(['route_id' => null]);
+
+            if ($route->bookings()->exists()) {
+                $route->update([...DriverRoute::NO_LIVE_TRIP, 'is_active' => false]);
+                $route->delete();
+            } else {
+                $route->forceDelete();
+            }
+
+            if ($user->driverRoutes()->where('is_active', true)->doesntExist()) {
+                $user->driverRoutes()->oldest('id')->first()->update(['is_active' => true]);
+            }
+
+            // A driver who is off today stays off when another route takes the place of the deleted one
+            if ($wasTodaysRoute) {
+                $user->load(['driverRoutes', 'schedules'])->todaysRoute()->update(['status' => $route->status]);
+            }
+
             return response()->json([
-                'ok' => false,
-                'error' => 'لا يمكنك حذف مسارك الوحيد المتبقي. يجب أن تمتلك مساراً واحداً على الأقل.',
-            ], 422);
-        }
-
-        $route->delete();
-
-        if ($user->driverRoutes()->where('is_active', true)->doesntExist()) {
-            $user->driverRoutes()->oldest('id')->first()->update(['is_active' => true]);
-        }
-
-        return response()->json([
-            'ok' => true,
-            'message' => 'تم حذف المسار بنجاح',
-        ]);
+                'ok' => true,
+                'message' => 'تم حذف المسار بنجاح',
+            ]);
+        });
     }
 
     /**

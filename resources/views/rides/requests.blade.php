@@ -84,7 +84,7 @@
 
                 <!-- Action Button: Compare Offers -->
                 <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center justify-between">
-                    <span class="text-xs text-slate-400 font-mono" x-text="r.created_at ? new Date(r.created_at).toLocaleDateString('ar-EG') : ''"></span>
+                    <span class="text-xs text-slate-400 font-mono" x-text="gazaDay(0, r.created_at)"></span>
                     <a :href="'/requests/' + r.id" class="px-4 py-2 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 text-xs font-bold rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-sm">
                         <span>🔍 مقارنة عروض السائقين (<span x-text="r.offers_count"></span>)</span>
                         <span>➔</span>
@@ -201,7 +201,7 @@ function specialRequestsState() {
         form: {
             origin_name: '',
             destination_name: '',
-            departure_date: new Date().toISOString().split('T')[0],
+            departure_date: gazaDay(),
             departure_window: '08:00 - 09:00 صباحاً',
             seats_needed: 1,
             notes: ''

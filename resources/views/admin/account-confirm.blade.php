@@ -23,7 +23,7 @@
         </div>
         <div class="flex justify-between gap-3">
             <dt class="text-slate-500 dark:text-slate-400">مسجّل منذ</dt>
-            <dd dir="ltr" class="font-bold tabular-nums">{{ $account->created_at?->toDateString() ?? '-' }}</dd>
+            <dd dir="ltr" class="font-bold tabular-nums">{{ $account->created_at?->timezone('Asia/Gaza')->toDateString() ?? '-' }}</dd>
         </div>
     </dl>
 

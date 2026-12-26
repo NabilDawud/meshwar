@@ -8,6 +8,7 @@ use App\Models\DriverRoute;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\MishwarNotification;
+use App\Services\GazaTime;
 use App\Services\GazetteerService;
 use App\Services\RouteDriftService;
 use Carbon\Carbon;
@@ -18,6 +19,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class BookingController extends Controller
 {
@@ -42,8 +44,8 @@ class BookingController extends Controller
         }
 
         $validated = $request->validate([
-            'route_id' => ['required', 'exists:driver_routes,id'],
-            'travel_date' => ['nullable', 'date', 'after_or_equal:today', 'before_or_equal:'.today()->addDays(Booking::MAX_DAYS_AHEAD)->toDateString()],
+            'route_id' => ['required', Rule::exists('driver_routes', 'id')->withoutTrashed()],
+            'travel_date' => ['nullable', 'date', 'after_or_equal:'.GazaTime::today()->toDateString(), 'before_or_equal:'.GazaTime::today()->addDays(Booking::MAX_DAYS_AHEAD)->toDateString()],
             'seats' => ['nullable', 'integer', 'min:1', 'max:10'],
             'pickup_stop' => ['nullable', 'string', 'max:150'],
             'dropoff_stop' => ['nullable', 'string', 'max:150'],
@@ -58,8 +60,8 @@ class BookingController extends Controller
         $mutationId = $validated['client_mutation_id'] ?? null;
         $travelDate = ! empty($validated['travel_date'])
             ? Carbon::parse($validated['travel_date'])->toDateString()
-            : today()->toDateString();
-        $isToday = ($travelDate === today()->toDateString());
+            : GazaTime::today()->toDateString();
+        $isToday = ($travelDate === GazaTime::today()->toDateString());
 
         // Offline idempotency: If this mutation was already processed, return existing booking
         if ($mutationId) {
@@ -80,7 +82,7 @@ class BookingController extends Controller
 
         $upcomingBookings = Booking::where('rider_id', $user->id)
             ->where('status', 'confirmed')
-            ->whereDate('travel_date', '>=', today())
+            ->whereDate('travel_date', '>=', GazaTime::today())
             ->count();
 
         if ($upcomingBookings >= Booking::MAX_UPCOMING_PER_RIDER) {
@@ -246,16 +248,16 @@ class BookingController extends Controller
         }
 
         $dateParam = trim((string) $request->query('date', ''));
-        $targetDate = $dateParam !== '' ? $dateParam : today()->toDateString();
+        $targetDate = $dateParam !== '' ? $dateParam : GazaTime::today()->toDateString();
         try {
             $parsedDate = Carbon::parse($targetDate);
         } catch (\Exception $e) {
-            $parsedDate = today();
+            $parsedDate = GazaTime::today();
             $targetDate = $parsedDate->toDateString();
         }
 
         $dayOfWeek = $parsedDate->dayOfWeek;
-        $isToday = $parsedDate->isToday();
+        $isToday = GazaTime::isToday($parsedDate);
 
         $route = $user->routeOn($dayOfWeek);
 
@@ -285,7 +287,7 @@ class BookingController extends Controller
                     'rider_phone' => $canCall ? $b->rider->phone : null,
                     'can_call' => $canCall,
                     'seats' => $b->seats,
-                    'travel_date' => $b->travel_date ? Carbon::parse($b->travel_date)->toDateString() : $b->created_at->toDateString(),
+                    'travel_date' => $b->travel_date ? Carbon::parse($b->travel_date)->toDateString() : GazaTime::at($b->created_at)->toDateString(),
                     'route_name' => $b->route->name,
                     'pickup_stop' => $b->pickup_stop,
                     'dropoff_stop' => $b->dropoff_stop,
@@ -315,12 +317,51 @@ class BookingController extends Controller
             'route_name' => $route->name,
             'target_date' => $targetDate,
             'is_today' => $isToday,
-            'today_count' => (clone $onThisVehicle)->takingSeats()->onDay(today())->count(),
-            'tomorrow_count' => (clone $onThisVehicle)->takingSeats()->onDay(today()->addDay())->count(),
+            'today_count' => (clone $onThisVehicle)->takingSeats()->onDay(GazaTime::today())->count(),
+            'tomorrow_count' => (clone $onThisVehicle)->takingSeats()->onDay(GazaTime::today()->addDay())->count(),
             'is_trip_active' => (bool) $route->is_trip_active,
             'booked_seats' => $takenByRoute->sum(),
             'free_seats' => $user->vehicle?->freeSeats($takenByRoute) ?? 0,
             'manifest' => $bookings,
+        ]);
+    }
+
+    /**
+     * The rider cancels their own booking. The phone may ask twice when the first answer was lost.
+     */
+    public function cancelByRider(int $id): JsonResponse
+    {
+        $user = Auth::user();
+
+        /** @var Booking $booking */
+        $booking = Booking::with('route.driver.vehicle')->findOrFail($id);
+
+        if ($booking->rider_id !== $user->id) {
+            return response()->json(['error' => 'غير مصرح لك بإلغاء هذا الحجز'], 403);
+        }
+
+        if ($booking->status !== 'cancelled_by_rider') {
+            $problem = $booking->whyNotCancellable();
+
+            if ($problem !== null || ! $booking->moveOn('confirmed', ['status' => 'cancelled_by_rider'])) {
+                return response()->json(['ok' => false, 'error' => $problem ?? $booking->whyNotCancellable()], 422);
+            }
+
+            $day = $booking->day()->toDateString();
+            $booking->route->driver->notify(new MishwarNotification(
+                title: 'ألغى راكب حجزه ⚠️',
+                message: "ألغى الراكب {$user->name} حجزه ليوم {$day} ({$booking->pickup_stop} إلى {$booking->dropoff_stop}). المقاعد التي عادت متاحة: {$booking->seats}.",
+                type: 'booking',
+                icon: '⚠️',
+                actionUrl: route('driver.manifest', ['date' => $day]),
+                extra: ['booking_id' => $booking->id, 'status' => $booking->status],
+            ));
+        }
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'أُلغي حجزك وأخبرنا السائق.',
+            'booking' => $this->formatBookingForRider($booking),
         ]);
     }
 
@@ -338,24 +379,10 @@ class BookingController extends Controller
             return response()->json(['error' => 'غير مصرح لك بإلغاء هذا الحجز'], 403);
         }
 
-        if ($booking->status !== 'confirmed') {
-            return $this->refuseStep($booking, 'لا يمكن إلغاء هذا الحجز.');
-        }
-
         $reason = $request->input('reason', 'تم إلغاء حجزك من قِبل السائق لعدم الجاهزية عند بدء الرحلة');
 
-        $booking->update([
-            'status' => 'cancelled_by_driver',
-            'cancellation_reason' => $reason,
-        ]);
-
-        // Automatically end any active location sharing
-        if ($booking->locationShare) {
-            $booking->locationShare->update([
-                'status' => 'ended',
-                'last_latitude' => null,
-                'last_longitude' => null,
-            ]);
+        if (! $booking->moveOn('confirmed', ['status' => 'cancelled_by_driver', 'cancellation_reason' => $reason])) {
+            return $this->refuseStep($booking, 'لا يمكن إلغاء هذا الحجز.');
         }
 
         // Notify rider of cancellation
@@ -398,22 +425,12 @@ class BookingController extends Controller
         }
 
         // Bookings saved before travel dates existed have none and count as today's
-        if ($booking->travel_date && ! $booking->travel_date->isToday()) {
+        if ($booking->travel_date && ! GazaTime::isToday($booking->travel_date)) {
             return response()->json(['ok' => false, 'error' => 'يمكنك تأكيد الصعود في يوم الرحلة فقط.'], 422);
         }
 
-        // Transition booking to boarded status
-        $booking->update([
-            'status' => 'boarded',
-        ]);
-
-        // When boarded, end location sharing as rider is now in the vehicle
-        if ($booking->locationShare) {
-            $booking->locationShare->update([
-                'status' => 'ended',
-                'last_latitude' => null,
-                'last_longitude' => null,
-            ]);
+        if (! $booking->moveOn('confirmed', ['status' => 'boarded'])) {
+            return $this->refuseStep($booking, 'لا يمكن تأكيد الصعود.');
         }
 
         // Notify rider of confirmed boarding
@@ -473,14 +490,8 @@ class BookingController extends Controller
             );
         }
 
-        $booking->update($updates);
-
-        if ($booking->locationShare) {
-            $booking->locationShare->update([
-                'status' => 'ended',
-                'last_latitude' => null,
-                'last_longitude' => null,
-            ]);
+        if (! $booking->moveOn('boarded', $updates)) {
+            return $this->refuseStep($booking, 'لا يمكن إنهاء هذه الرحلة قبل تأكيد صعود الراكب.');
         }
 
         // Notify rider to rate the trip
@@ -550,10 +561,11 @@ class BookingController extends Controller
 
         return [
             'id' => $booking->id,
-            'travel_date' => $booking->travel_date ? Carbon::parse($booking->travel_date)->toDateString() : $booking->created_at->toDateString(),
+            'travel_date' => $booking->travel_date ? Carbon::parse($booking->travel_date)->toDateString() : GazaTime::at($booking->created_at)->toDateString(),
             'status' => $booking->status,
             'status_arabic' => $booking->status_arabic,
             'cancellation_reason' => $booking->cancellation_reason,
+            'can_cancel' => $booking->whyNotCancellable() === null,
             'seats' => $booking->seats,
             'pickup_stop' => $booking->pickup_stop,
             'dropoff_stop' => $booking->dropoff_stop,

@@ -67,6 +67,22 @@ export class Outbox extends EventTarget {
         return answer;
     }
 
+    /**
+     * The same, for a change that the server may ask about first, such as a day off with riders booked on it.
+     * With isDeclined nothing was saved, because the person said no.
+     */
+    async addOrAsk(item, agrees = (question) => confirm(question)) {
+        const answer = await this.add(item);
+
+        if (!answer.data?.needs_confirmation) {
+            return answer;
+        }
+
+        return agrees(answer.problem)
+            ? this.add({ ...item, body: { ...item.body, confirmed: true } })
+            : { ...answer, isDeclined: true };
+    }
+
     remove(id) {
         this.#update((items) => items.filter((item) => item.id !== id));
     }

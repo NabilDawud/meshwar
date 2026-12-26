@@ -111,7 +111,7 @@ class AccountSuspensionService
                 'cancellation_reason' => $driverIsGone ? Booking::DRIVER_GONE : null,
             ]);
 
-            $date = ($booking->travel_date ?? today())->toDateString();
+            $date = $booking->day()->toDateString();
 
             $this->otherPersonOnBooking($booking, $account)?->notify(new MishwarNotification(
                 title: 'أُلغي الحجز ⚠️',
@@ -177,7 +177,7 @@ class AccountSuspensionService
     {
         return SpecialRequest::query()
             ->where('status', 'accepted')
-            ->whereDate('departure_date', '>=', today())
+            ->whereDate('departure_date', '>=', GazaTime::today())
             ->where(fn (Builder $trip) => $trip
                 ->where('rider_id', $account->id)
                 ->orWhereHas('acceptedOffer', fn (Builder $offer) => $offer->where('driver_id', $account->id)))

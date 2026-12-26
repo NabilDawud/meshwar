@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\ChatMessage;
 use App\Models\SpecialOffer;
 use App\Notifications\MishwarNotification;
+use App\Services\GazaTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,7 +40,7 @@ class ChatController extends Controller
                 'is_me' => $m->sender_id === $user->id,
                 'message' => $m->message,
                 'created_at' => $m->created_at->toISOString(),
-                'time_arabic' => $m->created_at->format('H:i'),
+                'time_arabic' => GazaTime::at($m->created_at)->format('H:i'),
             ]);
 
         // Privacy rule on phone number
@@ -115,7 +116,7 @@ class ChatController extends Controller
                         'is_me' => true,
                         'message' => $existing->message,
                         'created_at' => $existing->created_at->toISOString(),
-                        'time_arabic' => $existing->created_at->format('H:i'),
+                        'time_arabic' => GazaTime::at($existing->created_at)->format('H:i'),
                     ],
                 ]);
             }
@@ -158,7 +159,7 @@ class ChatController extends Controller
                 'is_me' => true,
                 'message' => $chatMessage->message,
                 'created_at' => $chatMessage->created_at->toISOString(),
-                'time_arabic' => $chatMessage->created_at->format('H:i'),
+                'time_arabic' => GazaTime::at($chatMessage->created_at)->format('H:i'),
             ],
         ], 201);
     }

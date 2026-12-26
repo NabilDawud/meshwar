@@ -26,6 +26,7 @@ use App\Http\Controllers\TripRatingController;
 use App\Http\Controllers\VehiclePhotoController;
 use App\Http\Middleware\RequireAdmin;
 use App\Models\User;
+use App\Services\GazaTime;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -81,8 +82,8 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
         $vehicle = $user->vehicle;
         $driverRoutes = $user->driverRoutes;
         $schedules = DriverScheduleController::getDriverWeeklySchedule($user, $user->schedules);
-        $todaySchedule = collect($schedules)->firstWhere('day_of_week', now()->dayOfWeek);
-        $currentDayName = $todaySchedule['day_name_arabic'] ?? DriverScheduleController::DAYS_ORDER[now()->dayOfWeek] ?? 'اليوم';
+        $todaySchedule = collect($schedules)->firstWhere('day_of_week', GazaTime::today()->dayOfWeek);
+        $currentDayName = $todaySchedule['day_name_arabic'] ?? DriverScheduleController::DAYS_ORDER[GazaTime::today()->dayOfWeek] ?? 'اليوم';
         $route = $user->todaysRoute();
 
         return view('driver.dashboard', compact('vehicle', 'route', 'driverRoutes', 'schedules', 'todaySchedule', 'currentDayName'));
@@ -170,6 +171,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
     })->name('rider.bookings');
     Route::get('/api/rider/bookings', [BookingController::class, 'riderBookings'])->name('api.rider.bookings');
     Route::post('/api/bookings', [BookingController::class, 'store'])->name('api.bookings.store');
+    Route::post('/api/bookings/{id}/cancel', [BookingController::class, 'cancelByRider'])->name('api.bookings.cancel');
     Route::post('/api/demo-bookings', [DemoBookingController::class, 'store'])->name('api.demo_bookings.store');
 
     // Live Location Sharing APIs
@@ -220,6 +222,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
     Route::get('/api/requests', [SpecialRequestController::class, 'index'])->name('api.requests.index');
     Route::post('/api/requests', [SpecialRequestController::class, 'store'])->name('api.requests.store');
     Route::get('/api/requests/{id}', [SpecialRequestController::class, 'show'])->name('api.requests.show');
+    Route::post('/api/requests/{id}/cancel', [SpecialRequestController::class, 'cancel'])->name('api.requests.cancel');
     Route::post('/api/requests/{id}/offers', [SpecialOfferController::class, 'store'])->name('api.offers.store');
     Route::post('/api/requests/{id}/offers/{offerId}/accept', [SpecialRequestController::class, 'acceptOffer'])->name('api.offers.accept');
 

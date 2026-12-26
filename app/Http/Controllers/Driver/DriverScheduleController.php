@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Driver;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booking;
 use App\Models\DriverRoute;
 use App\Models\DriverSchedule;
 use App\Models\User;
+use App\Services\BookingCancellation;
+use App\Services\GazaTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class DriverScheduleController extends Controller
@@ -59,7 +63,7 @@ class DriverScheduleController extends Controller
      *
      * @param  Collection|null  $preloadedSchedules
      * @param  DriverRoute|null  $preloadedRoute
-     * @return array<int, array{id: ?int, day_of_week: int, day_name_arabic: string, day_short_name: string, day_abbr: string, route_id: ?int, route_name: ?string, start_time: string, end_time: string, is_day_off: bool}>
+     * @return array<int, array{id: ?int, day_of_week: int, day_name_arabic: string, day_short_name: string, day_abbr: string, route_id: ?int, route_name: ?string, start_time: ?string, end_time: ?string, is_day_off: bool}>
      */
     public static function getDriverWeeklySchedule(User $user, $preloadedSchedules = null, $preloadedRoute = null): array
     {
@@ -86,8 +90,8 @@ class DriverScheduleController extends Controller
                     'day_abbr' => $abbr,
                     'route_id' => $sched->route_id,
                     'route_name' => $sched->route?->name,
-                    'start_time' => $sched->start_time ?? '07:00',
-                    'end_time' => $sched->end_time ?? '16:00',
+                    'start_time' => DriverSchedule::clock($sched->start_time),
+                    'end_time' => DriverSchedule::clock($sched->end_time),
                     'is_day_off' => (bool) $sched->is_day_off,
                 ];
             } else {
@@ -101,8 +105,8 @@ class DriverScheduleController extends Controller
                     'day_abbr' => $abbr,
                     'route_id' => $isFriday ? null : $activeRoute?->id,
                     'route_name' => $isFriday ? null : $activeRoute?->name,
-                    'start_time' => '07:00',
-                    'end_time' => '16:00',
+                    'start_time' => DriverSchedule::clock($activeRoute?->first_trip_time),
+                    'end_time' => null,
                     'is_day_off' => $isFriday,
                 ];
             }
@@ -151,7 +155,7 @@ class DriverScheduleController extends Controller
     /**
      * Bulk save or update the driver's weekly schedule matrix.
      */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, BookingCancellation $cancellation): JsonResponse
     {
         $user = Auth::user();
 
@@ -164,33 +168,72 @@ class DriverScheduleController extends Controller
             'schedules.*.day_of_week' => ['required', 'integer', 'between:0,6'],
             'schedules.*.route_id' => [
                 'nullable',
-                Rule::exists('driver_routes', 'id')->where(fn ($query) => $query->where('driver_id', $user->id)),
+                Rule::exists('driver_routes', 'id')->where(fn ($query) => $query->where('driver_id', $user->id))->withoutTrashed(),
             ],
             'schedules.*.start_time' => ['nullable', 'string', 'regex:/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/'],
             'schedules.*.end_time' => ['nullable', 'string', 'regex:/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/'],
             'schedules.*.is_day_off' => ['nullable', 'boolean'],
+            'confirmed' => ['nullable', 'boolean'],
         ]);
 
-        foreach ($validated['schedules'] as $item) {
-            DriverSchedule::updateOrCreate(
-                [
-                    'driver_id' => $user->id,
-                    'day_of_week' => $item['day_of_week'],
-                ],
-                [
-                    'route_id' => ! empty($item['is_day_off']) ? null : ($item['route_id'] ?? null),
-                    'start_time' => $item['start_time'] ?? '07:00',
-                    'end_time' => $item['end_time'] ?? '16:00',
-                    'is_day_off' => (bool) ($item['is_day_off'] ?? false),
-                ]
-            );
+        return DB::transaction(function () use ($user, $validated, $cancellation): JsonResponse {
+            // A booking locks its route first too, so nobody can book a day while it becomes a day off
+            $routes = $user->driverRoutes()->lockForUpdate()->get();
+            $user->load('schedules');
+            $plans = collect($validated['schedules'])->keyBy('day_of_week')->map(fn (array $item): DriverSchedule => $this->planFrom($item, $user));
+
+            $newDaysOff = $plans->filter(fn (DriverSchedule $plan): bool => $plan->is_day_off && $user->worksOn($plan->day_of_week));
+            $isOnTheRoad = $routes->contains(fn (DriverRoute $route): bool => $route->hasLivePosition());
+            $bookings = $cancellation->bookingsAhead($user)
+                ->filter(fn (Booking $booking): bool => $newDaysOff->has($booking->day()->dayOfWeek))
+                // Someone who is driving now still takes today's riders
+                ->reject(fn (Booking $booking): bool => $isOnTheRoad && GazaTime::isToday($booking->day()));
+            $pastMidnight = $plans->filter(fn (DriverSchedule $plan): bool => ! $plan->is_day_off
+                && $plan->endsBeforeItStarts()
+                && $plan->isDirty(['start_time', 'end_time', 'is_day_off']));
+
+            if (! ($validated['confirmed'] ?? false) && ($bookings->isNotEmpty() || $pastMidnight->isNotEmpty())) {
+                return $this->askFirst(implode("\n\n", array_filter([
+                    $bookings->isEmpty() ? null : $cancellation->question($bookings, "في أيام الإجازة الجديدة ({$this->namesOf($newDaysOff)})"),
+                    $pastMidnight->isEmpty() ? null : "آخر رحلة تنطلق قبل بداية الدوام ({$this->namesOf($pastMidnight)}). هل تعمل إلى ما بعد منتصف الليل؟ إن لم يكن كذلك فصحّح الساعات.",
+                ])), $cancellation->riders($bookings));
+            }
+
+            $plans->each->save();
+            $cancellation->cancel($bookings, Booking::DAY_OFF);
+            $user->endTripsOnOtherRoutes();
+
+            return response()->json([
+                'ok' => true,
+                'message' => 'تم حفظ جدول مواعيد ومسارات الأسبوع بنجاح',
+            ]);
+        });
+    }
+
+    /**
+     * A day off keeps the route and the hours it had, for when the driver works on that day again.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function planFrom(array $item, User $driver): DriverSchedule
+    {
+        $plan = $driver->planOn((int) $item['day_of_week']) ?? new DriverSchedule(['driver_id' => $driver->id, 'day_of_week' => (int) $item['day_of_week']]);
+        $isDayOff = (bool) ($item['is_day_off'] ?? false);
+
+        foreach (['route_id', 'start_time', 'end_time'] as $field) {
+            $plan->$field = $item[$field] ?? ($isDayOff ? $plan->$field : null);
         }
 
-        $user->endTripsOnOtherRoutes();
+        $plan->is_day_off = $isDayOff;
 
-        return response()->json([
-            'ok' => true,
-            'message' => 'تم حفظ جدول مواعيد ومسارات الأسبوع بنجاح',
-        ]);
+        return $plan;
+    }
+
+    /**
+     * @param  Collection<int, DriverSchedule>  $plans
+     */
+    private function namesOf(Collection $plans): string
+    {
+        return $plans->map(fn (DriverSchedule $plan): string => self::DAYS_ORDER[$plan->day_of_week])->implode('، ');
     }
 }

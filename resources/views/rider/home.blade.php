@@ -221,8 +221,11 @@
                             <template x-if="vehicle.operating_window">
                                 <span class="text-[11px] px-2 py-0.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 font-mono font-bold flex items-center gap-1">
                                     <span>⏰</span>
-                                    <span x-text="vehicle.operating_window.start_time + ' - ' + vehicle.operating_window.end_time"></span>
+                                    <span x-text="[vehicle.operating_window.start_time, vehicle.operating_window.end_time].filter(Boolean).join(' - ')"></span>
                                 </span>
+                            </template>
+                            <template x-if="vehicle.operating_window && !vehicle.operating_window.end_time">
+                                <span class="text-xs text-slate-500 dark:text-slate-400">آخر رحلة: غير معروفة</span>
                             </template>
                             <template x-if="!vehicle.operating_window">
                                 <span class="text-xs px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-mono font-bold">
@@ -532,8 +535,8 @@ function riderHome() {
     let markers = [];
 
     // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
-    const [today, tomorrow, dayAfter, lastDay] = @js($isSavedCopy ? null : array_map(fn (int $days): string => today()->addDays($days)->toDateString(), [0, 1, 2, \App\Models\Booking::MAX_DAYS_AHEAD]))
-        ?? [0, 1, 2, @js(\App\Models\Booking::MAX_DAYS_AHEAD)].map(days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10));
+    const [today, tomorrow, dayAfter, lastDay] = @js($isSavedCopy ? null : array_map(fn (int $days): string => \App\Services\GazaTime::today()->addDays($days)->toDateString(), [0, 1, 2, \App\Models\Booking::MAX_DAYS_AHEAD]))
+        ?? [0, 1, 2, @js(\App\Models\Booking::MAX_DAYS_AHEAD)].map(days => gazaDay(days));
 
     return {
         landmarks: [],

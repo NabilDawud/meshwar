@@ -105,7 +105,7 @@
                                 </template>
                                 <span class="font-mono font-bold text-xs text-amber-700 dark:text-amber-300 ms-1" x-text="trip.rating.rating + '/5'"></span>
                             </div>
-                            <span class="text-[10px] text-slate-400 font-mono" x-text="trip.rating.created_at ? new Date(trip.rating.created_at).toLocaleDateString('ar-EG') : ''"></span>
+                            <span class="text-[10px] text-slate-400 font-mono" x-text="gazaDay(0, trip.rating.created_at)"></span>
                         </div>
                         <template x-if="trip.rating.comment">
                             <p class="text-slate-600 dark:text-slate-300 italic text-[11px]" x-text="'تعليق الراكب: ' + trip.rating.comment"></p>
