@@ -97,6 +97,23 @@ jobs:
           php artisan route:clear
           php artisan view:clear
 
+  # On its own, because a problem can be found in a package any day, without a change of ours
+  package-security:
+    name: Known Security Problems in Packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Check PHP Packages
+        run: composer audit --locked --abandoned=report
+
+      - name: Check JavaScript Packages
+        if: ${{ !cancelled() }}
+        run: npm audit
+
   deploy-dokku:
     name: Continuous Deployment to Dokku
     needs: quality-gate

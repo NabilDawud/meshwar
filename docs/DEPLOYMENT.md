@@ -14,6 +14,7 @@ Every `push` and `pull_request` to `main` triggers `.github/workflows/ci-cd.yml`
 4. **Automated Test Suite:** `php artisan test --compact` (All 82 tests must pass)
 5. **Production Caching Gate:** `config:cache`, `route:cache`, `view:cache`
 6. **Automatic Dokku Deploy (on `main` push):** Pushes the verified code to the Dokku production container.
+7. **Package Security:** `composer audit` and `npm audit`, as a check of their own
 
 ---
 
