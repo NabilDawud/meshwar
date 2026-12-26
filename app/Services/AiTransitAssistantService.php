@@ -4,6 +4,7 @@ namespace App\Services;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class AiTransitAssistantService
@@ -112,22 +113,25 @@ class AiTransitAssistantService
                     ];
                 }
             }
+
+            $this->logFailure('google_gemini', $response->status(), 'no tip in the answer');
         } catch (Throwable $e) {
-            // Graceful fallback on network timeout or DNS failure
+            $this->logFailure('google_gemini', null, $e->getMessage());
         }
 
         return null;
     }
 
     /**
-     * Call Anthropic Claude API.
+     * Call Anthropic Claude API. The model thinks before it answers, and that counts as part of the tokens. So the
+     * limit is far above the length of a tip, and the tip is the text part of the answer, wherever it stands.
      *
      * @return array<string, mixed>|null
      */
     protected function queryAnthropic(string $apiKey, string $prompt): ?array
     {
         try {
-            $response = Http::timeout(4)
+            $response = Http::timeout(6)
                 ->withOptions([
                     'force_ip_resolve' => 'v4',
                 ])
@@ -138,29 +142,40 @@ class AiTransitAssistantService
                     'Expect' => '',
                 ])
                 ->post('https://api.anthropic.com/v1/messages', [
-                    'model' => 'claude-3-5-haiku-20241022',
-                    'max_tokens' => 100,
+                    'model' => config('services.anthropic.model'),
+                    'max_tokens' => 1024,
+                    'output_config' => ['effort' => 'low'],
                     'messages' => [
                         ['role' => 'user', 'content' => $prompt],
                     ],
                 ]);
 
-            if ($response->successful()) {
-                $data = $response->json();
-                $text = $data['content'][0]['text'] ?? null;
-                if ($text) {
-                    return [
-                        'enabled' => true,
-                        'provider' => 'anthropic_claude',
-                        'tip' => trim($text),
-                    ];
-                }
+            $stopReason = $response->json('stop_reason');
+            $text = collect($response->json('content'))->pluck('text')->filter()->first();
+
+            // A refusal is no tip, and neither is half a sentence
+            if ($response->successful() && $text && ! in_array($stopReason, ['refusal', 'max_tokens'], true)) {
+                return [
+                    'enabled' => true,
+                    'provider' => 'anthropic_claude',
+                    'tip' => trim($text),
+                ];
             }
+
+            $this->logFailure('anthropic_claude', $response->status(), $response->json('error.type') ?? $stopReason ?? 'no tip in the answer');
         } catch (Throwable $e) {
-            // Graceful fallback
+            $this->logFailure('anthropic_claude', null, $e->getMessage());
         }
 
         return null;
+    }
+
+    /**
+     * Riders get the fixed tip instead, so without this nobody would know that the AI never answers.
+     */
+    private function logFailure(string $provider, ?int $status, string $reason): void
+    {
+        Log::warning('The AI gave no trip tip', ['provider' => $provider, 'status' => $status, 'reason' => $reason]);
     }
 
     /**
@@ -190,13 +205,10 @@ class AiTransitAssistantService
     {
         if (($itinerary['transfers'] ?? 0) > 0) {
             $junction = $itinerary['transfer_junction'] ?? 'نقطة التبديل';
-            $wait = $itinerary['transfer_wait_minutes'] ?? 15;
 
-            return "نصيحة مشوار: الرحلة تتطلب تبديل مركبة عند {$junction} (متوقع انتظار حوالي {$wait} دقيقة)، يفضل تجهيز الأجرة نقداً مسبقاً.";
+            return "نصيحة مشوار: الرحلة تتطلب تبديل مركبة عند {$junction}. جهّز الأجرة نقداً لكل مركبة، واسأل السائق الأول عن موعد الثانية.";
         }
 
-        $time = $itinerary['departure_time'] ?? 'الموعد المحدد';
-
-        return "نصيحة مشوار: رحلة مباشرة على الخط، يفضل التواجد عند نقطة الركوب قبل موعد أول رحلة ({$time}) بـ 5 إلى 10 دقائق.";
+        return 'نصيحة مشوار: رحلة مباشرة على الخط. كن عند نقطة الركوب مبكراً، وجهّز الأجرة نقداً.';
     }
 }

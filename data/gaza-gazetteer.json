@@ -7,6 +7,7 @@
     "municipality": "رفح",
     "lat": 31.2500,
     "lng": 34.2605,
+    "osm": "way/41313250",
     "type": "terminal",
     "status": "closed",
     "status_checked_on": "2026-12-25"
@@ -43,6 +44,7 @@
     "municipality": "خان يونس",
     "lat": 31.2952,
     "lng": 34.3154,
+    "osm": "way/41315741",
     "type": "junction",
     "status": "closed",
     "status_checked_on": "2026-12-25"
@@ -55,6 +57,7 @@
     "municipality": "خان يونس",
     "lat": 31.3427,
     "lng": 34.3252,
+    "osm": "way/41318435",
     "type": "roundabout",
     "status": "closed",
     "status_checked_on": "2026-12-25"
@@ -65,9 +68,12 @@
     "name_en": "Jalal Street, Khan Younis",
     "corridor": "cross",
     "municipality": "خان يونس",
-    "lat": 31.3440,
-    "lng": 34.3030,
-    "type": "transit_hub"
+    "lat": 31.34442,
+    "lng": 34.30669,
+    "osm": "way/1226871317",
+    "type": "transit_hub",
+    "status": "warning",
+    "status_checked_on": "2026-12-26"
   },
   {
     "id": "khan_younis_al_matahen",
@@ -75,8 +81,9 @@
     "name_en": "Al-Matahen Junction",
     "corridor": "salah_al_din",
     "municipality": "خان يونس",
-    "lat": 31.3850,
-    "lng": 34.3312,
+    "lat": 31.3848,
+    "lng": 34.34088,
+    "osm": "node/12497581001",
     "type": "junction"
   },
   {
@@ -171,6 +178,7 @@
     "municipality": "غزة",
     "lat": 31.5025,
     "lng": 34.4679,
+    "osm": "node/9238077013",
     "type": "junction",
     "status": "warning",
     "status_checked_on": "2026-12-25"
@@ -181,8 +189,9 @@
     "name_en": "Palestine Square (Al-Saha)",
     "corridor": "cross",
     "municipality": "غزة",
-    "lat": 31.5080,
-    "lng": 34.4630,
+    "lat": 31.50626,
+    "lng": 34.4616,
+    "osm": "node/14189516474",
     "type": "transit_hub"
   },
   {
@@ -191,8 +200,9 @@
     "name_en": "Al-Saraya Junction",
     "corridor": "cross",
     "municipality": "غزة",
-    "lat": 31.5160,
-    "lng": 34.4520,
+    "lat": 31.51447,
+    "lng": 34.45081,
+    "osm": "node/9238527542",
     "type": "junction"
   },
   {
@@ -201,8 +211,9 @@
     "name_en": "Unknown Soldier Roundabout, Rimal",
     "corridor": "cross",
     "municipality": "غزة",
-    "lat": 31.5190,
-    "lng": 34.4470,
+    "lat": 31.51979,
+    "lng": 34.44414,
+    "osm": "node/5907842586",
     "type": "roundabout"
   },
   {
@@ -211,8 +222,9 @@
     "name_en": "Al-Shifa Hospital Area",
     "corridor": "cross",
     "municipality": "غزة",
-    "lat": 31.5230,
-    "lng": 34.4430,
+    "lat": 31.5241,
+    "lng": 34.44347,
+    "osm": "way/41253979",
     "type": "landmark"
   },
   {
@@ -221,8 +233,9 @@
     "name_en": "Gaza Seaport, Al-Rashid St",
     "corridor": "al_rashid",
     "municipality": "غزة",
-    "lat": 31.5270,
-    "lng": 34.4330,
+    "lat": 31.5262,
+    "lng": 34.4304,
+    "osm": "node/2678815041",
     "type": "seaport"
   },
   {

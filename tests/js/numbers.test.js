@@ -51,13 +51,14 @@ test('unknown fare is never shown as a price', () => {
 });
 
 test('planner without internet gives the same fares as the server', async () => {
-    const route = (id, stops) => ({ id, name: `خط ${id}`, stops: Object.entries(stops).map(([name, fare]) => ({ name, fare_ils: 99, fare_from_start: fare })) });
+    const route = (id, stops) => ({ id, name: `خط ${id}`, today: ['07:00', null], stops: Object.entries(stops).map(([name, fare]) => ({ name, fare_ils: 99, fare_from_start: fare })) });
     const graph = {
         ok: true,
+        day: '2027-01-02',
         routes: [route(1, { 'محطة أولى': 0, 'محطة ثانية': 3, 'محطة ثالثة': 7 }), route(2, { 'محطة ثالثة': 0, 'محطة رابعة': 6 }), route(3, { 'محطة ثالثة': 0, 'محطة خامسة': 0 })],
         demo_routes: [{ id: 1, stops: [{ name: 'تجربة أولى', fare_from_start: 4 }, { name: 'تجربة ثانية', fare_from_start: 9 }] }],
     };
-    const window = {};
+    const window = { gazaDay: () => '2027-01-02', gazaClock: () => '11:00' };
     vm.runInNewContext(readFileSync('public/js/offline-planner.js', 'utf8'), {
         window,
         fetch: async () => ({ json: async () => graph }),
@@ -66,10 +67,10 @@ test('planner without internet gives the same fares as the server', async () => 
     await new Promise((done) => setTimeout(done));
     const { offlinePlanner: planner } = window;
 
-    assert.equal(planner.plan('محطة ثانية', 'محطة ثالثة').itineraries[0].total_fare_ils, 4);
-    assert.equal(planner.plan('محطة أولى', 'محطة رابعة').itineraries[0].total_fare_ils, 13);
-    assert.equal(planner.plan('محطة أولى', 'محطة خامسة').itineraries[0].total_fare_ils, 0);
-    assert.equal(planner.plan('تجربة أولى', 'تجربة ثانية').demo_trips[0].fare_ils, 5);
+    assert.equal(planner.plan('محطة ثانية', 'محطة ثالثة', '2027-01-02').itineraries[0].total_fare_ils, 4);
+    assert.equal(planner.plan('محطة أولى', 'محطة رابعة', '2027-01-02').itineraries[0].total_fare_ils, 13);
+    assert.equal(planner.plan('محطة أولى', 'محطة خامسة', '2027-01-02').itineraries[0].total_fare_ils, 0);
+    assert.equal(planner.plan('تجربة أولى', 'تجربة ثانية', '2027-01-02').demo_trips[0].fare_ils, 5);
 });
 
 test('typed fares add up to an amount that can be read again', () => {

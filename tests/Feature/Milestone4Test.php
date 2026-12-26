@@ -128,9 +128,8 @@ class Milestone4Test extends TestCase
         $this->assertEquals(15, $transferItin['leg_1']['fare_ils']);
         $this->assertEquals(10, $transferItin['leg_2']['fare_ils']);
 
-        // Wait time: 07:00 to 07:30 = 30 minutes
-        $this->assertEquals(30, $transferItin['transfer_wait_minutes']);
-        $this->assertStringContainsString('30', $transferItin['transfer_wait_arabic']);
+        // Drivers never say when they reach the junction, so nobody knows the wait
+        $this->assertSame('مدة الانتظار غير معروفة', $transferItin['transfer_wait_arabic']);
     }
 
     /**
@@ -277,7 +276,7 @@ class Milestone4Test extends TestCase
                 'ok',
                 'count',
                 'routes' => [
-                    '*' => ['id', 'name', 'departure_time', 'vehicle', 'stops'],
+                    '*' => ['id', 'name', 'is_two_way', 'today', 'week', 'vehicle', 'stops'],
                 ],
             ]);
 

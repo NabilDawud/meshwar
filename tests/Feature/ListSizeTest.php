@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\CreatesTransitData;
 use Tests\TestCase;
 
@@ -49,6 +51,28 @@ class ListSizeTest extends TestCase
         ], array_keys($refresh->json('vehicles.0')));
     }
 
+    #[TestWith(['/api/rides/active-vehicles'])]
+    #[TestWith(['/api/rides/plan?from=مفترق دير البلح رقم 1&to=مفترق دير البلح رقم 8'])]
+    #[TestWith(['/api/routes/graph'])]
+    public function test_more_vehicles_need_no_more_database_queries(string $address): void
+    {
+        $count = function () use ($address): int {
+            DB::flushQueryLog();
+            $this->get($address)->assertOk();
+
+            return count(DB::getQueryLog());
+        };
+        DB::enableQueryLog();
+        $this->createVehiclesWithPhotos(1);
+        // The first request also reads what the app keeps for all later ones
+        $count();
+        $withOne = $count();
+
+        $this->createVehiclesWithPhotos(4);
+
+        $this->assertSame($withOne, $count());
+    }
+
     public function test_no_list_carries_a_photo_as_text(): void
     {
         $driver = $this->createVehiclesWithPhotos(1);
@@ -72,6 +96,8 @@ class ListSizeTest extends TestCase
             'order' => $order, 'name' => "مفترق دير البلح رقم {$order}", 'lat' => 31.41702, 'lng' => 34.35013, 'fare_ils' => $order,
         ], range(1, 8));
 
+        $before = Vehicle::query()->count();
+
         foreach (range(1, $count) as $number) {
             $driver = User::factory()->create(['role' => 'driver', 'name' => "السائق محمد عبد الله {$number}"]);
             $photos = array_map(fn (int $photo): string => 'data:image/png;base64,'.base64_encode($this->picture($number * 10 + $photo)), range(1, 4));
@@ -82,7 +108,7 @@ class ListSizeTest extends TestCase
             ]);
         }
 
-        $this->assertSame($count, Vehicle::query()->count());
+        $this->assertSame($before + $count, Vehicle::query()->count());
 
         return $driver;
     }

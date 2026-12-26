@@ -13,15 +13,15 @@
                 <span>🧭</span>
                 <span>مخطط الرحلات والتبديل (غزة)</span>
             </h1>
-            <p class="text-[11px] text-slate-400">حساب أفضل مسار (مباشر أو بتبديل واحد)، الأجرة، ووقت الانتظار — يعمل بدون إنترنت</p>
+            <p class="text-[11px] text-slate-400">مسار مباشر أو بتبديل واحد، مع الأجرة وساعات عمل المركبة. يعمل بدون إنترنت.</p>
         </div>
         <a href="{{ route('home') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400">
             الخريطة الحية ←
         </a>
     </div>
 
-    <!-- Search / Plan Form -->
-    <div class="p-4 rounded-3xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
+    <!-- Search / Plan Form. An answer to another question disappears as soon as the question changes. -->
+    <div @change="planResult = null" class="p-4 rounded-3xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
         <!-- Origin -->
         <div class="flex flex-col gap-1">
             <label class="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
@@ -56,13 +56,37 @@
             </select>
         </div>
 
+        <!-- Day and time -->
+        <div class="grid grid-cols-2 gap-3">
+            <div class="flex flex-col gap-1 min-w-0">
+                <label for="plan-day" class="text-xs font-bold text-slate-700 dark:text-slate-200">يوم السفر:</label>
+                <input 
+                    id="plan-day" 
+                    type="date" 
+                    x-model="day" 
+                    :min="today" 
+                    :max="lastDay" 
+                    class="h-11 w-full min-w-0 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
+                >
+            </div>
+            <div class="flex flex-col gap-1 min-w-0">
+                <label for="plan-time" class="text-xs font-bold text-slate-700 dark:text-slate-200">الوقت (اختياري):</label>
+                <input 
+                    id="plan-time" 
+                    type="time" 
+                    x-model="time" 
+                    class="h-11 w-full min-w-0 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-base text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
+                >
+            </div>
+        </div>
+
         @include('rides.near-danger-note')
 
         <!-- Plan Button -->
         <button 
             type="button" 
             @click="planTrip" 
-            :disabled="!from || !to || isPlanning"
+            :disabled="!from || !to || !day || isPlanning"
             class="mt-1 h-12 bg-teal-600 hover:bg-teal-700 active:scale-[0.98] disabled:opacity-40 text-white font-bold rounded-2xl text-xs sm:text-sm transition shadow-sm flex items-center justify-center gap-2"
         >
             <span x-show="!isPlanning">تخطيط المسار وعرض الخيارات</span>
@@ -83,19 +107,24 @@
 
     <!-- Results Container -->
     <div x-show="planResult">
+        <p 
+            x-show="planResult?.offline" 
+            x-text="'بدون إنترنت: هذه النتيجة من خطوط حفظها هاتفك يوم ' + planResult?.saved_on + '. قد تكون تغيرت بعده.'"
+            class="mb-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300"
+        ></p>
+
         <!-- Found Itineraries -->
         <div x-show="planResult && planResult.found && planResult.itineraries.length > 0" class="flex flex-col gap-3">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-slate-700 dark:text-slate-300">
                     الخيارات المتاحة للرحلة (<span x-text="planResult?.itineraries?.length"></span>):
                 </span>
-                <span class="text-[10px] text-slate-400" x-show="planResult?.offline">محسوب محلياً بدون إنترنت ⚡</span>
             </div>
 
             <template x-for="(itin, idx) in planResult?.itineraries" :key="itin.id || idx">
                 <div class="p-4 rounded-3xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-3">
                     <!-- Itinerary Header -->
-                    <div class="flex items-center justify-between">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <!-- Direct vs Transfer Badge -->
                         <span 
                             class="text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1"
@@ -105,7 +134,7 @@
                         </span>
 
                         <!-- Total Fare -->
-                        <div class="flex items-center gap-1 font-mono font-black text-sm text-teal-600 dark:text-teal-400">
+                        <div class="flex items-center gap-1 whitespace-nowrap font-black text-sm text-teal-600 dark:text-teal-400">
                             <span>إجمالي الأجرة:</span>
                             <span class="text-base" x-text="fareText(itin.total_fare_ils)"></span>
                         </div>
@@ -120,10 +149,8 @@
 
                     <!-- Direct Trip Details -->
                     <div x-show="itin.transfers === 0" class="flex flex-col gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs">
-                        <div class="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100">
-                            <span x-text="itin.route_name"></span>
-                            <span class="text-slate-500 font-mono">⏰ انطلاق: <span x-text="itin.departure_time"></span></span>
-                        </div>
+                        <p class="font-bold text-slate-800 dark:text-slate-100" x-text="itin.route_name"></p>
+                        <p class="text-slate-600 dark:text-slate-300 leading-relaxed" x-text="hoursText(itin)"></p>
                         <div class="flex items-center gap-2 text-slate-600 dark:text-slate-400">
                             <span>🚗 المركبة: <span class="font-bold" x-text="itin.vehicle?.type_arabic"></span></span>
                             <span>•</span>
@@ -139,25 +166,27 @@
                                 <span>🔄</span>
                                 <span>محطة التبديل: <strong x-text="itin.transfer_junction"></strong></span>
                             </div>
-                            <span class="font-bold text-[11px] text-amber-700 dark:text-amber-300" x-text="itin.transfer_wait_arabic || ('انتظار ' + itin.transfer_wait_minutes + ' دقيقة')"></span>
+                            <span class="font-bold text-[11px] text-amber-700 dark:text-amber-300" x-text="itin.transfer_wait_arabic"></span>
                         </div>
 
                         <!-- Leg 1 -->
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-1">
                             <div class="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100">
                                 <span>1️⃣ المرحلة الأولى: <span x-text="itin.leg_1?.from + ' ← ' + itin.leg_1?.to"></span></span>
-                                <span class="font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_1?.fare_ils)"></span>
+                                <span class="shrink-0 whitespace-nowrap text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_1?.fare_ils)"></span>
                             </div>
                             <span class="text-slate-500 text-[11px]" x-text="'عبر: ' + itin.leg_1?.route_name + ' (' + itin.leg_1?.vehicle?.type_arabic + ')'"></span>
+                            <p class="text-slate-600 dark:text-slate-300 leading-relaxed" x-text="hoursText(itin.leg_1)"></p>
                         </div>
 
                         <!-- Leg 2 -->
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-1">
                             <div class="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100">
                                 <span>2️⃣ المرحلة الثانية: <span x-text="itin.leg_2?.from + ' ← ' + itin.leg_2?.to"></span></span>
-                                <span class="font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_2?.fare_ils)"></span>
+                                <span class="shrink-0 whitespace-nowrap text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_2?.fare_ils)"></span>
                             </div>
                             <span class="text-slate-500 text-[11px]" x-text="'عبر: ' + itin.leg_2?.route_name + ' (' + itin.leg_2?.vehicle?.type_arabic + ')'"></span>
+                            <p class="text-slate-600 dark:text-slate-300 leading-relaxed" x-text="hoursText(itin.leg_2)"></p>
                         </div>
                     </div>
                 </div>
@@ -167,7 +196,7 @@
         <!-- No Route Found State -->
         <div x-show="planResult && !planResult.found" class="p-8 rounded-3xl border-2 border-dashed border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-950/20 text-center flex flex-col items-center gap-2 text-xs">
             <span class="text-3xl">🚫</span>
-            <span class="font-bold text-rose-800 dark:text-rose-300">لا يوجد مسار متاح حالياً</span>
+            <span class="font-bold text-rose-800 dark:text-rose-300">لا يوجد مسار متاح</span>
             <p class="text-rose-600 dark:text-rose-400 text-[11px] leading-relaxed max-w-xs" x-text="planResult?.message"></p>
         </div>
 
@@ -194,7 +223,15 @@
 @push('scripts')
 <script>
 function tripPlannerView() {
+    // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
+    const [today, lastDay] = @js($isSavedCopy ? null : array_map(fn (int $days): string => \App\Services\GazaTime::today()->addDays($days)->toDateString(), [0, \App\Models\Booking::MAX_DAYS_AHEAD]))
+        ?? [0, @js(\App\Models\Booking::MAX_DAYS_AHEAD)].map(days => gazaDay(days));
+
     return {
+        today,
+        lastDay,
+        day: today,
+        time: '',
         landmarks: [],
         from: '',
         to: '',
@@ -216,22 +253,28 @@ function tripPlannerView() {
             return this.landmarks.length === 0 ? this.init() : this.planTrip();
         },
 
+        hoursText(trip) {
+            if (!trip) return '';
+
+            return `أول رحلة: ${trip.departure_time}، آخر رحلة: ${trip.last_trip_time ?? 'غير معروفة'}`;
+        },
+
         stopsNearDanger(trip) {
             const stops = [...(trip.stops ?? []), ...(trip.leg_1?.stops ?? []), ...(trip.leg_2?.stops ?? [])];
             return [...new Set(stops.filter(stop => stop.status === 'warning').map(stop => stop.name))];
         },
 
         async planTrip() {
-            if (!this.from || !this.to) return;
+            if (!this.from || !this.to || !this.day) return;
             this.isPlanning = true;
             this.planResult = null;
             this.loadProblem = null;
 
-            const url = `{{ route('api.rides.plan') }}?from=${encodeURIComponent(this.from)}&to=${encodeURIComponent(this.to)}`;
+            const url = `{{ route('api.rides.plan') }}?${new URLSearchParams({ from: this.from, to: this.to, date: this.day, time: this.time })}`;
             const { ok, isRefused, data, problem } = await server.get(url);
 
             // The phone can search in the routes it saved last time
-            this.planResult = ok ? data : (isRefused ? null : window.offlinePlanner?.plan(this.from, this.to) ?? null);
+            this.planResult = ok ? data : (isRefused ? null : window.offlinePlanner?.plan(this.from, this.to, this.day, this.time) ?? null);
             this.loadProblem = this.planResult ? null : problem;
             this.isPlanning = false;
         }

@@ -154,6 +154,38 @@ class DriverRoute extends Model
     }
 
     /**
+     * When the first and the last trip leave on a day of the week. Without an end, the driver never said when the last one does.
+     *
+     * @return array{start_time: string, end_time: ?string}
+     */
+    public function hoursOn(int $dayOfWeek): array
+    {
+        $plan = $this->driver->planOn($dayOfWeek);
+
+        return [
+            'start_time' => DriverSchedule::clock($plan?->start_time ?? $this->first_trip_time),
+            'end_time' => DriverSchedule::clock($plan?->end_time),
+        ];
+    }
+
+    /**
+     * Whether a time is between the first and the last trip of a day. Nobody knows that the last trip has left when the
+     * driver never said when it does.
+     */
+    public function runsAt(int $dayOfWeek, string $time): bool
+    {
+        ['start_time' => $start, 'end_time' => $end] = $this->hoursOn($dayOfWeek);
+        $time = DriverSchedule::clock($time);
+
+        return match (true) {
+            $end === null => $time >= $start,
+            $start <= $end => $time >= $start && $time <= $end,
+            // Through the night, such as from 22:00 to 04:00
+            default => $time >= $start || $time <= $end,
+        };
+    }
+
+    /**
      * Whether riders can travel on this route. A trip needs at least two open stops.
      */
     public function hasTrip(): bool

@@ -47,13 +47,13 @@ class PlanTripCommand extends Command
             if ($itin['transfers'] === 0) {
                 $this->line("<options=bold>الخيار #{$num}: رحلة مباشرة (بدون تبديل)</>");
                 $this->line("  🚗 نوع المركبة: {$itin['vehicle']['type_arabic']} ({$itin['vehicle']['seat_count']} مقاعد) - السائق: {$itin['vehicle']['driver_name']}");
-                $this->line("  ⏰ وقت الانطلاق: {$itin['departure_time']}");
+                $this->line("  ⏰ أول رحلة: {$itin['departure_time']}");
                 $this->line("  💰 إجمالي الأجرة التقديرية: {$itin['total_fare_ils']} ₪");
                 $this->line("  📍 مسار الخط: {$itin['route_name']}");
             } else {
                 $this->line("<options=bold>الخيار #{$num}: رحلة بمركبتين (تبديل واحد)</>");
                 $this->line("  🔄 نقطة التبديل: <fg=yellow>{$itin['transfer_junction']}</>");
-                $this->line("  ⏳ مدة الانتظار المقدرة للتبديل: {$itin['transfer_wait_minutes']} دقيقة");
+                $this->line("  ⏳ {$itin['transfer_wait_arabic']}");
                 $this->line("  💰 إجمالي الأجرة لجميع المراحل: <fg=green>{$itin['total_fare_ils']} ₪</>");
                 $this->line("    1️⃣ المرحلة الأولى: {$itin['leg_1']['from']} ➔ {$itin['leg_1']['to']} ({$itin['leg_1']['vehicle']['type_arabic']}) - {$itin['leg_1']['fare_ils']} ₪");
                 $this->line("    2️⃣ المرحلة الثانية: {$itin['leg_2']['from']} ➔ {$itin['leg_2']['to']} ({$itin['leg_2']['vehicle']['type_arabic']}) - {$itin['leg_2']['fare_ils']} ₪");

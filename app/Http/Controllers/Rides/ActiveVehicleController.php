@@ -126,50 +126,22 @@ class ActiveVehicleController extends Controller
             $targetDate = $parsedDate->toDateString();
         }
         $dayOfWeek = $parsedDate->dayOfWeek; // 0=Sun, 1=Mon, ..., 6=Sat
-        $isToday = GazaTime::isToday($parsedDate);
         $isFutureDate = $parsedDate->isAfter(GazaTime::today());
-
-        // Load active vehicles
-        $vehiclesQuery = Vehicle::query()
-            ->openToRiders();
-
-        if ($isToday) {
-            $vehiclesQuery->whereHas('driver.driverRoutes', function ($q) {
-                $q->whereIn('status', ['on_route', 'temporary_route']);
-            });
-        }
 
         $takenByRoute = $this->takenSeatsByRoute($parsedDate);
 
-        $available = $vehiclesQuery
-            ->with(['driver.driverRoutes', 'driver.schedules', 'driver.ratingsReceived'])
-            ->orderBy('id', 'asc')
-            ->get()
-            ->filter(function (Vehicle $vehicle) use ($dayOfWeek, $parsedDate) {
-                $driver = $vehicle->driver;
-                $schedule = $driver->planOn($dayOfWeek);
-                $route = $driver->routeOn($dayOfWeek);
-
-                if (! $route || $vehicle->whyNotRunning($route, $parsedDate) !== null) {
-                    return false;
-                }
-
-                $vehicle->resolved_route = $route;
-                $vehicle->operating_window = [
-                    'start_time' => $schedule?->start_time ?? $route->first_trip_time,
-                    'end_time' => $schedule?->end_time,
-                ];
-
-                return true;
+        $available = Vehicle::runningOn($parsedDate)
+            ->loadMissing('driver.ratingsReceived')
+            ->each(function (Vehicle $vehicle) use ($dayOfWeek): void {
+                $vehicle->operating_window = $vehicle->resolved_route->setRelation('driver', $vehicle->driver)->hoursOn($dayOfWeek);
             });
 
         // Real cars come first: a single one on that day hides every demo car, whatever the search is
         $demoVehicles = $available->isEmpty() ? $demo->forRiders($from, $to) : collect();
 
         $filtered = $available
-            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $isFutureDate, $takenByRoute) {
+            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $dayOfWeek, $isFutureDate, $takenByRoute) {
                 $route = $vehicle->resolved_route;
-                ['start_time' => $startTime, 'end_time' => $endTime] = $vehicle->operating_window;
 
                 $vehicle->rating_score = $this->calculateDriverRatingScore($vehicle->driver);
 
@@ -222,25 +194,8 @@ class ActiveVehicleController extends Controller
                     $vehicle->match_priority = 0;
                 }
 
-                // Filter by operating time window if specified
-                if ($time !== '') {
-                    $normTime = strlen($time) === 4 && substr($time, 1, 1) === ':' ? '0'.$time : $time;
-                    $normStart = strlen($startTime) === 4 && substr($startTime, 1, 1) === ':' ? '0'.$startTime : $startTime;
-                    $normEnd = strlen((string) $endTime) === 4 && substr($endTime, 1, 1) === ':' ? '0'.$endTime : $endTime;
-
-                    if ($endTime === null) {
-                        // Nobody knows when the last trip leaves, so it may still be running
-                        $inWindow = $normTime >= $normStart;
-                    } elseif ($normStart <= $normEnd) {
-                        $inWindow = ($normTime >= $normStart && $normTime <= $normEnd);
-                    } else {
-                        // Overnight shift e.g. 22:00 -> 04:00
-                        $inWindow = ($normTime >= $normStart || $normTime <= $normEnd);
-                    }
-
-                    if (! $inWindow) {
-                        return false;
-                    }
+                if ($time !== '' && ! $route->runsAt($dayOfWeek, $time)) {
+                    return false;
                 }
 
                 $vehicle->target_date = $targetDate;
