@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\SpecialRequest;
+use App\Services\GazaTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -42,7 +43,7 @@ class TripHistoryController extends Controller
                     'seats' => $b->seats,
                     'fare_ils' => (float) $b->fare_ils,
                     'completed_at' => $b->updated_at->toISOString(),
-                    'date_arabic' => $b->updated_at->format('Y-m-d H:i'),
+                    'date_arabic' => GazaTime::at($b->updated_at)->format('Y-m-d H:i'),
                     'driver' => $driver ? [
                         'id' => $driver->id,
                         'name' => $driver->name,
@@ -84,7 +85,7 @@ class TripHistoryController extends Controller
                     'seats' => $sr->seats_needed,
                     'fare_ils' => (float) ($offer?->price_ils ?? 0),
                     'completed_at' => $sr->updated_at->toISOString(),
-                    'date_arabic' => $sr->updated_at->format('Y-m-d H:i'),
+                    'date_arabic' => GazaTime::at($sr->updated_at)->format('Y-m-d H:i'),
                     'driver' => $driver ? [
                         'id' => $driver->id,
                         'name' => $driver->name,
@@ -177,7 +178,7 @@ class TripHistoryController extends Controller
                     'seats' => $b->seats,
                     'fare_ils' => (float) $b->fare_ils,
                     'completed_at' => $b->updated_at->toISOString(),
-                    'date_arabic' => $b->updated_at->format('Y-m-d H:i'),
+                    'date_arabic' => GazaTime::at($b->updated_at)->format('Y-m-d H:i'),
                     'rating' => $rating ? [
                         'rating' => $rating->rating,
                         'comment' => $rating->comment,
@@ -205,7 +206,7 @@ class TripHistoryController extends Controller
                     'seats' => $sr->seats_needed,
                     'fare_ils' => (float) ($offer?->price_ils ?? 0),
                     'completed_at' => $sr->updated_at->toISOString(),
-                    'date_arabic' => $sr->updated_at->format('Y-m-d H:i'),
+                    'date_arabic' => GazaTime::at($sr->updated_at)->format('Y-m-d H:i'),
                     'rating' => $rating ? [
                         'rating' => $rating->rating,
                         'comment' => $rating->comment,

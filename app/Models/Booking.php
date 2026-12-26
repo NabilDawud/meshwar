@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\GazaTime;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,6 +35,10 @@ class Booking extends Model
      * The reason a rider reads when the driver's account was suspended.
      */
     public const string DRIVER_GONE = 'السائق لم يعد متاحاً على مشوار. احجز مع سائق آخر.';
+
+    public const string DAY_OFF = 'السائق لا يعمل في هذا اليوم. احجز مع سائق آخر أو ليوم آخر.';
+
+    public const string ROUTE_GONE = 'لم يعد السائق يعمل على هذا الخط. احجز مع سائق آخر.';
 
     /**
      * @var list<string>
@@ -68,7 +73,7 @@ class Booking extends Model
     public function scopeUpcoming(Builder $query): void
     {
         $query->where('status', 'confirmed')
-            ->where(fn (Builder $day) => $day->whereDate('travel_date', '>=', today())->orWhereNull('travel_date'));
+            ->where(fn (Builder $day) => $day->whereDate('travel_date', '>=', GazaTime::today())->orWhereNull('travel_date'));
     }
 
     /**
@@ -80,7 +85,7 @@ class Booking extends Model
     {
         $query->where(fn (Builder $query) => $query
             ->whereDate('travel_date', $day)
-            ->when($day->isToday(), fn (Builder $query) => $query->orWhereNull('travel_date')));
+            ->when(GazaTime::isToday($day), fn (Builder $query) => $query->orWhereNull('travel_date')));
     }
 
     /**
@@ -92,6 +97,47 @@ class Booking extends Model
     }
 
     /**
+     * The day of the trip. Older bookings were saved without one and count as today.
+     */
+    public function day(): CarbonInterface
+    {
+        return $this->travel_date ?? GazaTime::today();
+    }
+
+    /**
+     * Take the next step, unless the booking has changed since it was read: the rider and the driver can both press at the
+     * same moment, and only the first one counts. The rider's shared location ends with every step.
+     *
+     * @param  array<string, mixed>  $changes
+     */
+    public function moveOn(string $from, array $changes): bool
+    {
+        $hasMoved = static::query()->whereKey($this->id)->where('status', $from)->update($changes) === 1;
+
+        if ($hasMoved) {
+            $this->locationShare()->update(['status' => 'ended', 'last_latitude' => null, 'last_longitude' => null]);
+        }
+
+        $this->refresh();
+
+        return $hasMoved;
+    }
+
+    /**
+     * Why the rider can't cancel this booking any more, or null when they can.
+     */
+    public function whyNotCancellable(): ?string
+    {
+        return match (true) {
+            $this->status === 'boarded' => 'صعدت إلى المركبة، فلا يمكن إلغاء الحجز الآن.',
+            $this->status === 'completed' => 'انتهت هذه الرحلة، فلا يمكن إلغاء الحجز.',
+            $this->status !== 'confirmed' => 'هذا الحجز ملغي من قبل.',
+            $this->day()->isBefore(GazaTime::today()) => 'مضى يوم هذه الرحلة، فلا يمكن إلغاء الحجز.',
+            default => null,
+        };
+    }
+
+    /**
      * The rider who made the reservation.
      */
     public function rider(): BelongsTo
@@ -100,11 +146,11 @@ class Booking extends Model
     }
 
     /**
-     * The driver route on which the seat was reserved.
+     * The driver route on which the seat was reserved, also after the driver deleted it.
      */
     public function route(): BelongsTo
     {
-        return $this->belongsTo(DriverRoute::class, 'route_id');
+        return $this->belongsTo(DriverRoute::class, 'route_id')->withTrashed();
     }
 
     /**
@@ -131,7 +177,11 @@ class Booking extends Model
         return match ($this->status) {
             'confirmed' => 'مؤكد (بانتظار الصعود)',
             'boarded' => 'تم الصعود للمركبة',
-            'cancelled_by_driver' => $this->cancellation_reason === self::DRIVER_GONE ? 'ملغي' : 'ملغي من السائق لعدم الجاهزية',
+            'cancelled_by_driver' => match ($this->cancellation_reason) {
+                self::DRIVER_GONE => 'ملغي',
+                self::DAY_OFF, self::ROUTE_GONE => 'ملغي من السائق',
+                default => 'ملغي من السائق لعدم الجاهزية',
+            },
             'cancelled_by_rider' => 'ملغي من الراكب',
             'completed' => 'مكتمل (تم الوصول)',
             default => 'غير محدد',

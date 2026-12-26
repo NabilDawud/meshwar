@@ -492,8 +492,15 @@ function routeBuilder(init) {
             if (!confirm('هل أنت متأكد من رغبتك في حذف هذا المسار؟')) return;
 
             this.isSubmitting = true;
-            const { ok, problem } = await server.delete(`/api/driver/routes/${this.routeId}`);
+            const address = `/api/driver/routes/${this.routeId}`;
+            let answer = await server.delete(address);
+            if (answer.data?.needs_confirmation) {
+                answer = confirm(answer.problem) ? await server.delete(`${address}?confirmed=1`) : null;
+            }
             this.isSubmitting = false;
+            if (!answer) return;
+
+            const { ok, problem } = answer;
 
             if (ok) {
                 savedCopies.drop(this.draftName());

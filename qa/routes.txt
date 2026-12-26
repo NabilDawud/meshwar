@@ -57,6 +57,7 @@ GET /chat/{offer_id}       Direct chat thread between rider and bidding driver (
 GET /api/requests          List user special requests / open driver requests (Status: 200, requires auth)
 POST /api/requests         Create private charter request with offline outbox support (Status: 201, requires auth)
 GET /api/requests/{id}     Get request details with side-by-side driver offers (Status: 200, requires auth)
+POST /api/requests/{id}/cancel Rider cancels a request, also after agreeing with a driver; every driver who offered is told (Status: 200, requires auth)
 POST /api/requests/{id}/offers Driver submits priced offer in ILS (Status: 201, requires auth)
 POST /api/requests/{id}/offers/{offerId}/accept Rider accepts driver offer, closing request and unlocking rider phone (Status: 200, requires auth)
 GET /api/chat/{offer_id}   Fetch chat messages thread (Status: 200, requires auth)
@@ -68,6 +69,7 @@ GET /driver/history            Driver completed trips history, total earnings, a
 GET /api/rider/history         List completed trips for rider with ratings (Status: 200, requires auth)
 GET /api/driver/history        List completed trips for driver with earnings and review summaries (Status: 200, requires auth)
 POST /api/trips/rate           Submit 1-5 star rating and feedback for completed trip (Status: 201, requires auth)
+POST /api/bookings/{id}/cancel   Rider cancels a booking before getting on; the seats are free again and the driver is told (Status: 200, requires auth)
 POST /api/bookings/{id}/complete Complete a transit booking upon arrival (Status: 200, requires auth)
 POST /api/requests/{id}/complete Complete a special charter trip upon arrival (Status: 200, requires auth)
 

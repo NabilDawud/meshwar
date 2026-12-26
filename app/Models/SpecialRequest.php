@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\GazaTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -69,12 +70,25 @@ class SpecialRequest extends Model
      */
     public function scopeAwaitingOffers(Builder $query): void
     {
-        $query->where('status', 'open')->whereDate('departure_date', '>=', today());
+        $query->where('status', 'open')->whereDate('departure_date', '>=', GazaTime::today());
     }
 
     public function isAwaitingOffers(): bool
     {
-        return $this->status === 'open' && ! $this->departure_date->isBefore(today());
+        return $this->status === 'open' && ! $this->departure_date->isBefore(GazaTime::today());
+    }
+
+    /**
+     * Why the rider can't cancel this request any more, or null when they can.
+     */
+    public function whyNotCancellable(): ?string
+    {
+        return match (true) {
+            $this->status === 'completed' => 'انتهى هذا المشوار، فلا يمكن إلغاؤه.',
+            $this->status === 'cancelled' => 'هذا الطلب ملغي من قبل.',
+            $this->departure_date->isBefore(GazaTime::today()) => 'مضى يوم هذا المشوار، فلا يمكن إلغاؤه.',
+            default => null,
+        };
     }
 
     public function getStatusArabicAttribute(): string

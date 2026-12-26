@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\Booking;
 use App\Models\DriverRoute;
 use App\Notifications\MishwarNotification;
-use Illuminate\Database\Eloquent\Builder;
 
 class RouteDriftService
 {
@@ -94,8 +93,8 @@ class RouteDriftService
         $bookings = Booking::query()
             ->with('rider')
             ->where('route_id', $route->id)
-            ->whereIn('status', ['confirmed', 'boarded'])
-            ->where(fn (Builder $query) => $query->whereDate('travel_date', today())->orWhereNull('travel_date'))
+            ->takingSeats()
+            ->onDay(GazaTime::today())
             ->get();
 
         foreach ($bookings as $booking) {

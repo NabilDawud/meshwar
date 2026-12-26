@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\GazaTime;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -55,11 +56,19 @@ class User extends Authenticatable
     }
 
     /**
+     * What the driver saved in the weekly plan for a day of the week.
+     */
+    public function planOn(int $dayOfWeek): ?DriverSchedule
+    {
+        return $this->schedules->firstWhere('day_of_week', $dayOfWeek);
+    }
+
+    /**
      * The route this driver takes on a day of the week: the planned one, or else the main one.
      */
     public function routeOn(int $dayOfWeek): ?DriverRoute
     {
-        $planned = $this->schedules->firstWhere('day_of_week', $dayOfWeek)?->route_id;
+        $planned = $this->planOn($dayOfWeek)?->route_id;
 
         return $this->driverRoutes->firstWhere('id', $planned)
             ?? $this->driverRoutes->firstWhere('is_active', true)
@@ -68,7 +77,7 @@ class User extends Authenticatable
 
     public function todaysRoute(): ?DriverRoute
     {
-        return $this->routeOn(today()->dayOfWeek);
+        return $this->routeOn(GazaTime::today()->dayOfWeek);
     }
 
     /**
@@ -76,7 +85,7 @@ class User extends Authenticatable
      */
     public function worksOn(int $dayOfWeek): bool
     {
-        $plan = $this->schedules->firstWhere('day_of_week', $dayOfWeek);
+        $plan = $this->planOn($dayOfWeek);
 
         return $plan ? ! $plan->is_day_off : $dayOfWeek !== self::USUAL_DAY_OFF;
     }

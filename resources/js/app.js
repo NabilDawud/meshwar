@@ -1,4 +1,5 @@
 import Alpine from 'alpinejs';
+import { gazaClock, gazaDay } from './gaza-time.js';
 import { acceptArabicDigits, addAmounts, fareBetween, fareText, readAmount } from './numbers.js';
 import { moveOlderQueues } from './older-queues.js';
 import { Outbox } from './outbox.js';
@@ -40,6 +41,8 @@ window.savedCopies = new SavedCopies(storage);
 window.ageText = ageText;
 window.positionAge = positionAge;
 window.waitingPanel = waitingPanel;
+window.gazaClock = gazaClock;
+window.gazaDay = gazaDay;
 window.fareBetween = fareBetween;
 window.fareText = fareText;
 window.readAmount = readAmount;

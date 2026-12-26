@@ -11,7 +11,7 @@
         4 => 'الخميس',
         5 => 'الجمعة',
     ];
-    $currentDayOfWeek = now()->dayOfWeek;
+    $currentDayOfWeek = \App\Services\GazaTime::today()->dayOfWeek;
     $currentDayName = $currentDayName ?? ($todaySchedule['day_name_arabic'] ?? ($dayNames[$currentDayOfWeek] ?? 'اليوم'));
 @endphp
 <div class="p-4 flex flex-col gap-4" x-data="driverDashboard({
@@ -475,7 +475,7 @@
                 4 => 'الخميس',
                 5 => 'الجمعة',
             ];
-            $currentDayOfWeek = now()->dayOfWeek;
+            $currentDayOfWeek = \App\Services\GazaTime::today()->dayOfWeek;
             $currentDayName = $dayNames[$currentDayOfWeek] ?? 'اليوم';
         @endphp
 
@@ -489,12 +489,14 @@
                         @if($todaySchedule && !empty($todaySchedule['is_day_off']))
                             <span class="text-rose-600 dark:text-rose-400 font-bold">إجازة أسبوعية</span>
                         @else
-                            <span class="text-teal-700 dark:text-teal-300 font-mono font-bold">{{ $todaySchedule['start_time'] ?? '07:00' }} - {{ $todaySchedule['end_time'] ?? '16:00' }}</span>
+                            <span class="text-teal-700 dark:text-teal-300 font-mono font-bold">{{ collect([$todaySchedule['start_time'] ?? null, $todaySchedule['end_time'] ?? null])->filter()->implode(' - ') }}</span>
                         @endif
                     </span>
                     <span class="text-[10px] text-slate-500 dark:text-slate-400">
                         @if($todaySchedule && !empty($todaySchedule['is_day_off']))
                             مركبتك لن تظهر للركاب اليوم إلا إذا بدأت رحلة
+                        @elseif(empty($todaySchedule['end_time']))
+                            لم تكتب موعد آخر رحلة، فيقرأ الركاب أنه غير معروف
                         @else
                             المسار: {{ $todaySchedule['route_name'] ?? ($route->name ?? 'خط السير المعتمد') }}
                         @endif
@@ -512,7 +514,7 @@
                 @php
                     $isToday = ($item['day_of_week'] === $currentDayOfWeek);
                 @endphp
-                <a href="{{ route('driver.schedule') }}" title="{{ $item['day_name_arabic'] }} - {{ $item['is_day_off'] ? 'إجازة' : ($item['start_time'] . ' إلى ' . $item['end_time']) }}" class="p-1.5 rounded-xl border text-[10px] flex flex-col items-center gap-0.5 transition {{ $isToday ? 'border-teal-500 bg-teal-100/60 dark:bg-teal-950/80 ring-2 ring-teal-500/30 font-bold shadow-xs' : ($item['is_day_off'] ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 text-slate-400' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300') }}">
+                <a href="{{ route('driver.schedule') }}" title="{{ $item['day_name_arabic'] }} - {{ $item['is_day_off'] ? 'إجازة' : collect([$item['start_time'], $item['end_time']])->filter()->implode(' إلى ') }}" class="p-1.5 rounded-xl border text-[10px] flex flex-col items-center gap-0.5 transition {{ $isToday ? 'border-teal-500 bg-teal-100/60 dark:bg-teal-950/80 ring-2 ring-teal-500/30 font-bold shadow-xs' : ($item['is_day_off'] ? 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 text-slate-400' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300') }}">
                     <span class="font-bold text-[11px] block">{{ $item['day_abbr'] ?? $item['day_name_arabic'] }}</span>
                     <span>{{ $item['is_day_off'] ? '🏖️' : '🟢' }}</span>
                 </a>
@@ -618,14 +620,14 @@ function driverDashboard(initialData) {
         // The page shows the change at once. It waits on the phone until the server has it, and is undone when the server says no.
         async saveChange(change, undo) {
             this.syncState = 'syncing';
-            const { ok, isRefused, data, problem } = await outbox.add(change);
+            const { ok, isRefused, isDeclined, data, problem } = await outbox.addOrAsk(change);
 
             if (ok) {
                 this.showSynced();
             } else if (isRefused) {
                 undo();
                 this.syncState = 'idle';
-                this.showToast('لم يُحفظ التغيير. ' + problem);
+                this.showToast(isDeclined ? 'لم يتغير شيء، وحجوزات الركاب كما هي.' : 'لم يُحفظ التغيير. ' + problem);
             } else {
                 this.syncState = 'offline_saved';
                 this.showToast('لم يصل هذا التغيير للركاب بعد. سنرسله تلقائياً عند عودة الإنترنت.');
@@ -646,7 +648,8 @@ function driverDashboard(initialData) {
                 label: 'حالة التشغيل',
                 details: this.statusArabic,
                 url: '{{ route('api.driver.route.status') }}',
-                body: { status: newStatus }
+                body: { status: newStatus },
+                whenRefused: { text: 'اختر الحالة من جديد', url: '{{ route('driver.dashboard') }}' }
             }, () => Object.assign(this, { status, statusArabic }));
         },
 
@@ -732,7 +735,7 @@ function driverDashboard(initialData) {
 
         lastSentText() {
             return this.lastSentAt
-                ? 'آخر إرسال ' + new Date(this.lastSentAt).toLocaleTimeString('ar-u-nu-latn', { hour: 'numeric', minute: '2-digit' })
+                ? 'آخر إرسال ' + gazaClock(this.lastSentAt)
                 : '';
         },
 

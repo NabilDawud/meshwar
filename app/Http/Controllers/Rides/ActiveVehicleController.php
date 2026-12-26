@@ -7,6 +7,7 @@ use App\Models\Booking;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\DemoCars;
+use App\Services\GazaTime;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
@@ -43,7 +44,7 @@ class ActiveVehicleController extends Controller
      */
     public function mapPins(Request $request): JsonResponse
     {
-        $takenByRoute = $this->takenSeatsByRoute(today());
+        $takenByRoute = $this->takenSeatsByRoute(GazaTime::today());
 
         $pins = $this->vehiclesOnTheMap()
             ->map(function (Vehicle $vehicle) use ($takenByRoute) {
@@ -86,7 +87,7 @@ class ActiveVehicleController extends Controller
             ->filter(function (Vehicle $vehicle) {
                 $route = $vehicle->driver->todaysRoute();
 
-                return $route && $route->hasLivePosition() && $vehicle->whyNotRunning($route, today()) === null;
+                return $route && $route->hasLivePosition() && $vehicle->whyNotRunning($route, GazaTime::today()) === null;
             });
     }
 
@@ -117,16 +118,16 @@ class ActiveVehicleController extends Controller
         $sameDirectionOnly = $request->boolean('same_direction_only', false);
 
         $dateParam = trim((string) $request->query('date', ''));
-        $targetDate = $dateParam !== '' ? $dateParam : today()->toDateString();
+        $targetDate = $dateParam !== '' ? $dateParam : GazaTime::today()->toDateString();
         try {
             $parsedDate = Carbon::parse($targetDate);
         } catch (\Exception $e) {
-            $parsedDate = today();
+            $parsedDate = GazaTime::today();
             $targetDate = $parsedDate->toDateString();
         }
         $dayOfWeek = $parsedDate->dayOfWeek; // 0=Sun, 1=Mon, ..., 6=Sat
-        $isToday = $parsedDate->isToday();
-        $isFutureDate = $parsedDate->isAfter(today());
+        $isToday = GazaTime::isToday($parsedDate);
+        $isFutureDate = $parsedDate->isAfter(GazaTime::today());
 
         // Load active vehicles
         $vehiclesQuery = Vehicle::query()
@@ -146,7 +147,7 @@ class ActiveVehicleController extends Controller
             ->get()
             ->filter(function (Vehicle $vehicle) use ($dayOfWeek, $parsedDate) {
                 $driver = $vehicle->driver;
-                $schedule = $driver->schedules->firstWhere('day_of_week', $dayOfWeek);
+                $schedule = $driver->planOn($dayOfWeek);
                 $route = $driver->routeOn($dayOfWeek);
 
                 if (! $route || $vehicle->whyNotRunning($route, $parsedDate) !== null) {
@@ -155,8 +156,8 @@ class ActiveVehicleController extends Controller
 
                 $vehicle->resolved_route = $route;
                 $vehicle->operating_window = [
-                    'start_time' => $schedule?->start_time ?? $route->first_trip_time ?? '07:00',
-                    'end_time' => $schedule?->end_time ?? '16:00',
+                    'start_time' => $schedule?->start_time ?? $route->first_trip_time,
+                    'end_time' => $schedule?->end_time,
                 ];
 
                 return true;
@@ -225,9 +226,12 @@ class ActiveVehicleController extends Controller
                 if ($time !== '') {
                     $normTime = strlen($time) === 4 && substr($time, 1, 1) === ':' ? '0'.$time : $time;
                     $normStart = strlen($startTime) === 4 && substr($startTime, 1, 1) === ':' ? '0'.$startTime : $startTime;
-                    $normEnd = strlen($endTime) === 4 && substr($endTime, 1, 1) === ':' ? '0'.$endTime : $endTime;
+                    $normEnd = strlen((string) $endTime) === 4 && substr($endTime, 1, 1) === ':' ? '0'.$endTime : $endTime;
 
-                    if ($normStart <= $normEnd) {
+                    if ($endTime === null) {
+                        // Nobody knows when the last trip leaves, so it may still be running
+                        $inWindow = $normTime >= $normStart;
+                    } elseif ($normStart <= $normEnd) {
                         $inWindow = ($normTime >= $normStart && $normTime <= $normEnd);
                     } else {
                         // Overnight shift e.g. 22:00 -> 04:00
@@ -363,12 +367,9 @@ class ActiveVehicleController extends Controller
             'vehicle_type_arabic' => $vehicle->type_arabic,
             'seat_count' => $vehicle->seat_count,
             'free_seats' => $freeSeats,
-            'travel_date' => $vehicle->target_date ?? today()->toDateString(),
+            'travel_date' => $vehicle->target_date ?? GazaTime::today()->toDateString(),
             'is_future_date' => $isFutureDate,
-            'operating_window' => $vehicle->operating_window ?? [
-                'start_time' => $route->first_trip_time ?? '07:00',
-                'end_time' => '16:00',
-            ],
+            'operating_window' => $vehicle->operating_window,
             'photo' => $vehicle->photos[0] ?? '/images/sample-ajala.svg',
             'license_plate' => $vehicle->license_plate,
             'route_name' => $route->name,

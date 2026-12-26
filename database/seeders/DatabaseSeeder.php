@@ -10,6 +10,7 @@ use App\Models\SpecialRequest;
 use App\Models\TripRating;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Services\GazaTime;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -177,7 +178,7 @@ class DatabaseSeeder extends Seeder
                 'rider_id' => $rider->id,
                 'origin_name' => 'دوار البركة - دير البلح',
                 'destination_name' => 'ميدان فلسطين (الساحة) - غزة',
-                'departure_date' => now()->format('Y-m-d'),
+                'departure_date' => GazaTime::today()->toDateString(),
                 'departure_window' => '08:00 صباحاً',
                 'seats_needed' => 3,
                 'notes' => 'مشوار خاص لعائلة مع 3 حقائب كبيرة، يفضل سيارة مريحة ومكيفة',
@@ -279,7 +280,7 @@ class DatabaseSeeder extends Seeder
                 'rider_id' => $rider->id,
                 'origin_name' => 'مدخل النصيرات الرئيسي',
                 'destination_name' => 'شارع جلال - وسط خان يونس',
-                'departure_date' => now()->subDay()->format('Y-m-d'),
+                'departure_date' => GazaTime::today()->subDay()->toDateString(),
                 'departure_window' => '10:00 صباحاً',
                 'seats_needed' => 2,
                 'notes' => 'مشوار عائلي سريع',

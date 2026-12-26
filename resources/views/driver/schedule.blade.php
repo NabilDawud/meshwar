@@ -3,7 +3,8 @@
 @section('content')
 <div class="p-4 flex flex-col gap-4 pb-24" x-data="driverSchedulePage({
     routes: @js($routes),
-    schedules: @js($schedules)
+    schedules: @js($schedules),
+    mainRouteId: @js($activeRoute?->id)
 })">
     <!-- Navigation & Header Banner -->
     <div class="bg-gradient-to-l from-teal-700 to-teal-800 text-white p-5 rounded-3xl shadow-sm flex flex-col gap-3">
@@ -100,7 +101,7 @@
                     <div class="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 select-none shadow-xs">
                         <button 
                             type="button" 
-                            @click="s.is_day_off = false" 
+                            @click="workOn(s)" 
                             class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 active:scale-95"
                             :class="!s.is_day_off ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'"
                             title="تفعيل الدوام لهذا اليوم"
@@ -172,10 +173,10 @@
 
                     <!-- Shift Hours Grid (Strict 2-Column Responsive Layout - Zero Overflow) -->
                     <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60">
-                        <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1.5">ساعات وردية العمل:</label>
+                        <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1.5">مواعيد الرحلات:</label>
                         <div class="grid grid-cols-2 gap-2.5">
                             <div class="flex flex-col gap-1 min-w-0">
-                                <span class="text-[10px] font-bold text-slate-400">من الساعة:</span>
+                                <span class="text-[10px] font-bold text-slate-400">أول رحلة:</span>
                                 <input 
                                     type="time" 
                                     x-model="s.start_time" 
@@ -184,7 +185,7 @@
                             </div>
 
                             <div class="flex flex-col gap-1 min-w-0">
-                                <span class="text-[10px] font-bold text-slate-400">إلى الساعة:</span>
+                                <span class="text-[10px] font-bold text-slate-400">آخر رحلة:</span>
                                 <input 
                                     type="time" 
                                     x-model="s.end_time" 
@@ -192,6 +193,9 @@
                                 >
                             </div>
                         </div>
+                        <p x-show="!s.end_time" class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-1.5">
+                            بعد موعد آخر رحلة لا نعرض مركبتك لهذا اليوم. إن تركته فارغاً يقرأ الركاب أن موعد آخر رحلة غير معروف.
+                        </p>
                     </div>
                 </div>
 
@@ -203,7 +207,7 @@
                     </div>
                     <button 
                         type="button" 
-                        @click="s.is_day_off = false" 
+                        @click="workOn(s)" 
                         class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs transition active:scale-95 flex items-center gap-1.5 shrink-0 self-end sm:self-auto"
                     >
                         <span>🟢</span>
@@ -248,15 +252,12 @@ function driverSchedulePage(config) {
             const waiting = outbox.find('weekly_schedule');
             waiting?.body.schedules.forEach(day => Object.assign(this.schedules.find(s => s.day_of_week === day.day_of_week) ?? {}, day));
 
-            // Guarantee valid initial route_id for active days
-            if (this.routes.length > 0) {
-                const defaultRouteId = this.routes[0].id;
-                this.schedules.forEach(s => {
-                    if (!s.route_id && !s.is_day_off) {
-                        s.route_id = defaultRouteId;
-                    }
-                });
-            }
+            this.schedules.filter(s => !s.is_day_off).forEach(s => this.workOn(s));
+        },
+
+        workOn(day) {
+            day.is_day_off = false;
+            day.route_id ??= config.mainRouteId;
         },
 
         getRouteName(routeId) {
@@ -293,16 +294,16 @@ function driverSchedulePage(config) {
 
         async saveSchedules() {
             this.saving = true;
-            const { ok, isRefused, problem } = await outbox.add({
+            const { ok, isRefused, isDeclined, problem } = await outbox.addOrAsk({
                 id: 'weekly_schedule',
                 label: 'جدول مواعيد الأسبوع',
                 url: '{{ route('api.driver.schedules.store') }}',
                 body: {
                     schedules: this.schedules.map(s => ({
                         day_of_week: s.day_of_week,
-                        route_id: s.is_day_off ? null : (s.route_id || (this.routes[0] ? this.routes[0].id : null)),
-                        start_time: s.start_time || '07:00',
-                        end_time: s.end_time || '16:00',
+                        route_id: s.route_id,
+                        start_time: s.start_time || null,
+                        end_time: s.end_time || null,
                         is_day_off: Boolean(s.is_day_off)
                     }))
                 },
@@ -313,7 +314,7 @@ function driverSchedulePage(config) {
             if (ok) {
                 this.showToast('تم حفظ جدول مواعيد ومسارات الأسبوع بنجاح!');
             } else if (isRefused) {
-                this.showToast(problem, 'error');
+                this.showToast(isDeclined ? 'لم يُحفظ الجدول. عدّله ثم احفظه من جديد.' : problem, 'error');
             } else {
                 this.showToast('الجدول محفوظ على هاتفك فقط، ولا يراه الركاب بعد. سنرسله عند عودة الإنترنت.', 'error');
             }

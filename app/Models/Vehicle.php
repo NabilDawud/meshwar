@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\GazaTime;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -65,7 +66,9 @@ class Vehicle extends Model
      */
     public function whyNotRunning(DriverRoute $route, CarbonInterface $day): ?string
     {
-        $isToday = $day->isToday();
+        $isToday = GazaTime::isToday($day);
+        $plan = $this->driver->planOn($day->dayOfWeek);
+        $isOnTheRoad = $isToday && $route->hasLivePosition();
 
         return match (true) {
             $this->driver->suspended_at !== null => 'هذا السائق لم يعد متاحاً على مشوار. اختر سيارة أخرى.',
@@ -73,7 +76,8 @@ class Vehicle extends Model
             $isToday && $route->status === 'off_route' => 'السائق خارج الخط اليوم. اختر مركبة أخرى أو يوماً آخر.',
             $isToday && $route->status === 'skip_work' => 'السائق لا يعمل اليوم. اختر مركبة أخرى أو يوماً آخر.',
             // Starting a trip on a day off means that the driver works after all
-            ! $this->driver->worksOn($day->dayOfWeek) && ! ($isToday && $route->hasLivePosition()) => 'هذا اليوم إجازة السائق الأسبوعية. اختر مركبة أخرى أو يوماً آخر.',
+            ! $this->driver->worksOn($day->dayOfWeek) && ! $isOnTheRoad => 'هذا اليوم إجازة السائق الأسبوعية. اختر مركبة أخرى أو يوماً آخر.',
+            $isToday && ! $isOnTheRoad && $plan?->lastTripHasLeft() => "انطلقت آخر رحلة لهذا السائق اليوم (الساعة {$plan->end_time}). اختر يوماً آخر أو مركبة أخرى.",
             ! $route->hasTrip() => 'محطات هذا الخط مغلقة الآن. اختر مركبة أخرى.',
             default => null,
         };

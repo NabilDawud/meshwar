@@ -174,7 +174,7 @@ function chatThreadState(offerId) {
                     message: item.body.message,
                     is_me: true,
                     pending: true,
-                    time_arabic: new Date(item.savedAt).toLocaleTimeString('ar-u-nu-latn', { hour: '2-digit', minute: '2-digit' }),
+                    time_arabic: gazaClock(item.savedAt),
                 }));
         },
 

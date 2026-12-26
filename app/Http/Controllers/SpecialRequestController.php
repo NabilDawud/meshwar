@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SpecialOffer;
 use App\Models\SpecialRequest;
 use App\Notifications\MishwarNotification;
+use App\Services\GazaTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -213,7 +214,7 @@ class SpecialRequestController extends Controller
             }
         }
 
-        if (Carbon::parse($validated['departure_date'])->isBefore(today())) {
+        if (Carbon::parse($validated['departure_date'])->isBefore(GazaTime::today())) {
             return response()->json(['ok' => false, 'error' => 'هذا التاريخ مضى. اختر اليوم أو يوماً بعده.'], 422);
         }
 
@@ -335,12 +336,16 @@ class SpecialRequestController extends Controller
             return response()->json(['error' => 'هذا العرض لم يعد متاحاً. اختر عرضاً آخر.'], 422);
         }
 
-        DB::transaction(function () use ($specialRequest, $chosenOffer) {
-            // 1. Close request and record accepted offer
-            $specialRequest->update([
-                'status' => 'accepted',
-                'accepted_offer_id' => $chosenOffer->id,
-            ]);
+        $isAccepted = DB::transaction(function () use ($specialRequest, $chosenOffer): bool {
+            // 1. Close request and record accepted offer, unless it was cancelled a moment ago
+            $isStillOpen = SpecialRequest::query()
+                ->whereKey($specialRequest->id)
+                ->where('status', 'open')
+                ->update(['status' => 'accepted', 'accepted_offer_id' => $chosenOffer->id]) === 1;
+
+            if (! $isStillOpen) {
+                return false;
+            }
 
             // 2. Mark chosen offer as accepted
             $chosenOffer->update([
@@ -353,9 +358,15 @@ class SpecialRequestController extends Controller
                 ->update([
                     'status' => 'rejected',
                 ]);
+
+            return true;
         });
 
-        $specialRequest->load(['offers.driver.vehicle', 'offers.messages']);
+        if (! $isAccepted) {
+            return response()->json(['error' => 'هذا الطلب غير متاح لقبول العروض حالياً'], 422);
+        }
+
+        $specialRequest->refresh()->load(['offers.driver.vehicle', 'offers.messages']);
 
         // 4. Notify winning driver
         $winningDriver = $chosenOffer->driver;
@@ -397,6 +408,73 @@ class SpecialRequestController extends Controller
     }
 
     /**
+     * The rider cancels a request, also after agreeing with a driver. Every driver who still counts on it is told.
+     */
+    public function cancel(int $id): JsonResponse
+    {
+        $user = Auth::user();
+
+        /** @var SpecialRequest $specialRequest */
+        $specialRequest = SpecialRequest::findOrFail($id);
+
+        if ($specialRequest->rider_id !== $user->id) {
+            return response()->json(['error' => 'غير مصرح لك بإلغاء هذا الطلب'], 403);
+        }
+
+        if ($specialRequest->status !== 'cancelled') {
+            $problem = $specialRequest->whyNotCancellable();
+
+            if ($problem !== null || ! $this->closeCancelled($specialRequest)) {
+                return response()->json(['ok' => false, 'error' => $problem ?? $specialRequest->refresh()->whyNotCancellable()], 422);
+            }
+        }
+
+        $specialRequest->refresh()->load(['offers.driver.vehicle', 'offers.messages']);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'أُلغي طلبك.',
+            'request' => $this->formatRequestForRider($specialRequest),
+        ]);
+    }
+
+    /**
+     * False when the trip ended a moment ago.
+     */
+    private function closeCancelled(SpecialRequest $specialRequest): bool
+    {
+        return DB::transaction(function () use ($specialRequest): bool {
+            $isCancelled = SpecialRequest::query()
+                ->whereKey($specialRequest->id)
+                ->whereIn('status', ['open', 'accepted'])
+                ->update(['status' => 'cancelled', 'accepted_offer_id' => null]) === 1;
+
+            if (! $isCancelled) {
+                return false;
+            }
+
+            $offers = $specialRequest->offers()->whereIn('status', ['pending', 'accepted'])->with('driver')->get();
+            $specialRequest->offers()->update(['status' => 'rejected']);
+            $trip = "ليوم {$specialRequest->departure_date->toDateString()} ({$specialRequest->origin_name} إلى {$specialRequest->destination_name})";
+
+            foreach ($offers as $offer) {
+                $offer->driver->notify(new MishwarNotification(
+                    title: 'أُلغي المشوار الخاص ⚠️',
+                    message: $offer->status === 'accepted'
+                        ? "ألغى الراكب {$specialRequest->rider->name} المشوار الذي اتفقتما عليه {$trip}. لا تنتظره."
+                        : "ألغى الراكب طلب المشوار {$trip}. لم يعد عرضك مطلوباً.",
+                    type: 'offer',
+                    icon: '⚠️',
+                    actionUrl: route('driver.offers'),
+                    extra: ['request_id' => $specialRequest->id],
+                ));
+            }
+
+            return true;
+        });
+    }
+
+    /**
      * The chosen driver marks a special charter trip as completed after arrival.
      */
     public function complete(int $id): JsonResponse
@@ -414,7 +492,7 @@ class SpecialRequestController extends Controller
             return response()->json(['error' => 'لا يمكن إنهاء مشوار غير مؤكد'], 422);
         }
 
-        if ($specialRequest->departure_date->isFuture()) {
+        if ($specialRequest->departure_date->isAfter(GazaTime::today())) {
             return response()->json(['error' => 'لا يمكن إنهاء المشوار قبل يوم موعده.'], 422);
         }
 
@@ -491,6 +569,7 @@ class SpecialRequestController extends Controller
             'notes' => $request->notes,
             'status' => $request->status,
             'status_arabic' => $request->status_arabic,
+            'can_cancel' => $request->whyNotCancellable() === null,
             'accepted_offer_id' => $request->accepted_offer_id,
             'created_at' => $request->created_at->toISOString(),
             'offers_count' => $offers->count(),

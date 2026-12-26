@@ -184,6 +184,16 @@
                     </template>
                 </div>
 
+                <template x-if="b.can_cancel && !waitingCancels.includes(`booking-cancel-${b.id}`)">
+                    <button type="button" @click="cancelBooking(b)" :disabled="cancellingId === b.id" class="min-h-[44px] w-full rounded-2xl border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm font-bold disabled:opacity-50"
+                        x-text="cancellingId === b.id ? 'جارٍ إلغاء الحجز...' : 'إلغاء الحجز'"></button>
+                </template>
+                <template x-if="b.can_cancel && waitingCancels.includes(`booking-cancel-${b.id}`)">
+                    <p class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
+                        طلب الإلغاء محفوظ على هاتفك، ولم يصل إلى السائق بعد. سنرسله عند عودة الإنترنت.
+                    </p>
+                </template>
+
                 <!-- Live Location Sharing Section -->
                 <!-- 1. Driver Requested Location Prompt -->
                 <template x-if="b.location_share && b.location_share.status === 'requested'">
@@ -246,7 +256,7 @@ function riderBookingsState(config) {
 
     return {
         bookings: startingBookings,
-        todayDate: @js($isSavedCopy ? null : today()->toDateString()) ?? new Date().toISOString().slice(0, 10),
+        todayDate: @js($isSavedCopy ? null : \App\Services\GazaTime::today()->toDateString()) ?? gazaDay(),
         loading: startingBookings.length === 0,
         loadProblem: null,
         countAgesAt: serverBookings.length > 0 ? null : Date.now(),
@@ -254,8 +264,16 @@ function riderBookingsState(config) {
         syncNotification: null,
         locationInterval: null,
         locationProblem: false,
+        cancellingId: null,
+        waitingCancels: [],
 
         init() {
+            const readWaiting = () => {
+                this.waitingCancels = outbox.items.filter(item => item.isRefused === false).map(item => item.id);
+            };
+            outbox.addEventListener('change', readWaiting);
+            readWaiting();
+
             if (this.bookings.length === 0) {
                 this.fetchBookings(true);
             } else {
@@ -289,6 +307,30 @@ function riderBookingsState(config) {
             const { ok, problem } = await server.post(`/api/location-shares/${shareId}/respond`, { action });
             this.syncNotification = ok ? null : { ok: false, message: 'لم يُحفظ ردك. ' + problem };
             this.fetchBookings();
+        },
+
+        async cancelBooking(booking) {
+            if (!confirm(`هل تريد إلغاء حجزك ليوم ${booking.travel_date}؟ سيعود المقعد متاحاً لغيرك، وسنخبر السائق.`)) return;
+
+            this.cancellingId = booking.id;
+            const { ok, isRefused, problem, data } = await outbox.add({
+                id: `booking-cancel-${booking.id}`,
+                label: 'إلغاء حجز',
+                details: `${booking.route?.name ?? ''}، ${booking.travel_date}`,
+                url: `/api/bookings/${booking.id}/cancel`,
+                body: {},
+                whenRefused: { text: 'افتح حجوزاتي', url: '{{ route('rider.bookings') }}' }
+            });
+            this.cancellingId = null;
+
+            if (ok) {
+                this.syncNotification = { ok: true, message: data.message };
+            } else if (isRefused) {
+                this.syncNotification = { ok: false, message: 'لم يُلغَ الحجز. ' + problem };
+            }
+            if (ok || isRefused) {
+                this.fetchBookings();
+            }
         },
 
         // The phone stops sending at once, even when the server can only be told later
