@@ -7,6 +7,7 @@ import { acceptArabicDigits, addAmounts, fareBetween, fareText, readAmount } fro
 import { moveOlderQueues } from './older-queues.js';
 import { Outbox } from './outbox.js';
 import { passedStopQuestion } from './passed-stop.js';
+import { dialLink } from './phone-number.js';
 import { ratingId, withRatings } from './ratings.js';
 import { isOldPosition, peopleAtStops, routeLine } from './route-line.js';
 import { ageText, positionAge, SavedCopies } from './saved-copy.js';
@@ -63,6 +64,7 @@ window.isOldPosition = isOldPosition;
 window.peopleAtStops = peopleAtStops;
 window.fareBetween = fareBetween;
 window.fareText = fareText;
+window.dialLink = dialLink;
 window.chatMessages = { isAtBottom, mergeMessages, waitingMessages };
 window.News = News;
 window.showAlert = showAlert;

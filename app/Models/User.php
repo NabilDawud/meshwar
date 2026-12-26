@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Services\GazaTime;
+use App\Services\PhoneNumber;
 use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -164,6 +165,14 @@ class User extends Authenticatable
     public function getRatingsCountAttribute(): int
     {
         return (int) ($this->attributes['ratings_received_count'] ?? $this->ratingsReceived()->count());
+    }
+
+    /**
+     * People write their number in many ways. It is saved in one.
+     */
+    public function setPhoneAttribute(?string $phone): void
+    {
+        $this->attributes['phone'] = PhoneNumber::saved($phone);
     }
 
     /**

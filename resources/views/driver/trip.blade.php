@@ -88,7 +88,7 @@
                             <div class="flex items-start justify-between gap-3">
                                 <p class="min-w-0">
                                     <span class="block font-bold break-words text-ink" x-text="[entry.name, peopleText(index === 0 ? seatsOnBoard(entry) : entry.seats)].filter(Boolean).join(' · ')"></span>
-                                    <a x-show="entry.phone" :href="'tel:' + entry.phone" class="text-button" dir="ltr" x-text="entry.phone"></a>
+                                    <a x-show="entry.phone" :href="dialLink(entry.phone)" class="text-button" dir="ltr" x-text="entry.phone"></a>
                                 </p>
                                 <p class="shrink-0 text-end">
                                     <span class="block font-extrabold" x-text="entry.paid_ils === undefined || entry.paid_ils === null ? 'بلا مبلغ' : entry.paid_ils + ' ₪'"></span>

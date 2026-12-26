@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\PhoneNumber;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,7 +43,7 @@ class RoleChoiceController extends Controller
 
         $validated = $request->validate([
             'role' => ['required', 'string', 'in:rider,driver'],
-            'phone' => ['required', 'string', 'regex:/^(\+?(970|972)|0)?5[69]\d{7}$/'],
+            'phone' => ['required', 'string', 'regex:'.PhoneNumber::PATTERN],
         ], [
             'role.required' => 'يرجى اختيار نوع الحساب (سائق أو راكب).',
             'phone.required' => 'رقم الجوال مطلوب للتواصل وتأكيد الرحلات.',

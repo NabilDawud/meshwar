@@ -76,7 +76,7 @@
                 <div class="flex gap-2.5">
                     <a :href="'/chat/' + offer.id" class="button-second flex-1 px-2"><x-icon name="chat" class="size-5" /> <span>محادثة <span x-text="offer.messages_count || ''"></span></span></a>
                     <template x-if="offer.driver.phone">
-                        <a :href="'tel:' + offer.driver.phone" class="button-second flex-1 px-2"><x-icon name="phone" class="size-5" /> اتصل</a>
+                        <a :href="dialLink(offer.driver.phone)" class="button-second flex-1 px-2"><x-icon name="phone" class="size-5" /> اتصل</a>
                     </template>
                 </div>
             </article>

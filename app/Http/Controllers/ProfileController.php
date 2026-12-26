@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\SpecialRequest;
 use App\Models\User;
 use App\Services\GazaTime;
+use App\Services\PhoneNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +48,7 @@ class ProfileController extends Controller
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'min:3', 'max:60'],
-            'phone' => ['required', 'string', 'regex:/^(\+?(970|972)|0)?5[69]\d{7}$/'],
+            'phone' => ['required', 'string', 'regex:'.PhoneNumber::PATTERN],
         ], [
             'name.required' => 'الاسم مطلوب.',
             'name.min' => 'يجب ألا يقل الاسم عن 3 أحرف.',
@@ -57,7 +58,7 @@ class ProfileController extends Controller
         ]);
 
         $cleanName = trim(strip_tags($validated['name']));
-        $isPhoneChanging = $validated['phone'] !== $user->phone;
+        $isPhoneChanging = PhoneNumber::saved($validated['phone']) !== $user->phone;
 
         if ($isPhoneChanging) {
             $cacheKey = "user_phone_updates_{$user->id}";
