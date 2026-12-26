@@ -15,7 +15,7 @@ class MishwarNotification extends Notification
      * @param  string  $title  Arabic title (e.g. 'حجز مقعد جديد')
      * @param  string  $message  Arabic message details
      * @param  string  $type  Notification category: 'booking', 'location', 'offer', 'chat', 'rating', 'general'
-     * @param  string  $icon  Emoji icon (e.g. '🚐', '📍', '🎉', '💬', '⭐')
+     * @param  string  $icon  Name of a drawing in layouts/icons.blade.php
      * @param  string|null  $actionUrl  Target URL for navigation
      * @param  array  $extra  Additional payload metadata
      */
@@ -23,7 +23,7 @@ class MishwarNotification extends Notification
         public string $title,
         public string $message,
         public string $type = 'general',
-        public string $icon = '🔔',
+        public string $icon = 'bell',
         public ?string $actionUrl = null,
         public array $extra = []
     ) {}

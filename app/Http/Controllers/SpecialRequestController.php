@@ -256,10 +256,10 @@ class SpecialRequestController extends Controller
         }
 
         Notification::send($specialRequest->driversOnTheWay(), new MishwarNotification(
-            title: 'طلب مشوار خاص على خطك 🚕',
+            title: 'طلب مشوار خاص على خطك',
             message: "من {$specialRequest->origin_name} إلى {$specialRequest->destination_name}، يوم {$specialRequest->departure_date->toDateString()}. المقاعد المطلوبة: {$specialRequest->seats_needed}.",
             type: 'offer',
-            icon: '🚕',
+            icon: 'chat',
             actionUrl: route('driver.offers'),
             extra: ['request_id' => $specialRequest->id],
         ));
@@ -397,10 +397,10 @@ class SpecialRequestController extends Controller
         $winningDriver = $chosenOffer->driver;
         if ($winningDriver) {
             $winningDriver->notify(new MishwarNotification(
-                title: '🎉 تهانينا! تم قبول عرضك للمشوار الخاص',
+                title: 'تهانينا! تم قبول عرضك للمشوار الخاص',
                 message: "وافق الراكب {$user->name} على عرضك بقيمة {$chosenOffer->price_ils} ₪. رقم هاتف الراكب ظاهر لك الآن.",
                 type: 'offer',
-                icon: '🎉',
+                icon: 'check',
                 actionUrl: route('driver.offers'),
                 extra: ['request_id' => $specialRequest->id, 'offer_id' => $chosenOffer->id]
             ));
@@ -484,12 +484,12 @@ class SpecialRequestController extends Controller
 
             foreach ($offers as $offer) {
                 $offer->driver->notify(new MishwarNotification(
-                    title: 'أُلغي المشوار الخاص ⚠️',
+                    title: 'أُلغي المشوار الخاص',
                     message: $offer->status === 'accepted'
                         ? "ألغى الراكب {$specialRequest->rider->name} المشوار الذي اتفقتما عليه {$trip}. لا تنتظره."
                         : "ألغى الراكب طلب المشوار {$trip}. لم يعد عرضك مطلوباً.",
                     type: 'offer',
-                    icon: '⚠️',
+                    icon: 'warn',
                     actionUrl: route('driver.offers'),
                     extra: ['request_id' => $specialRequest->id],
                 ));
@@ -529,10 +529,10 @@ class SpecialRequestController extends Controller
         $rider = $specialRequest->rider;
         if ($rider) {
             $rider->notify(new MishwarNotification(
-                title: 'اكتمل مشوارك الخاص بنجاح! ⭐',
+                title: 'اكتمل مشوارك الخاص بنجاح!',
                 message: "وصلت بالسلامة مع السائق {$specialRequest->acceptedOffer?->driver?->name}. شاركنا تقييمك للمشوار.",
                 type: 'rating',
-                icon: '⭐',
+                icon: 'star',
                 actionUrl: route('rides.history'),
                 extra: ['special_request_id' => $specialRequest->id]
             ));

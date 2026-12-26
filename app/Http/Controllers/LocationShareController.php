@@ -59,10 +59,10 @@ class LocationShareController extends Controller
         $rider = $booking->rider;
         if ($rider) {
             $rider->notify(new MishwarNotification(
-                title: 'طلب مشاركة الموقع المباشر 📍',
+                title: 'طلب مشاركة الموقع المباشر',
                 message: "طلب السائق {$user->name} مشاركة موقعك المباشر لمدة 15 دقيقة لتسهيل نقطة اللقاء.",
                 type: 'location',
-                icon: '📍',
+                icon: 'pin',
                 actionUrl: route('rider.bookings'),
                 extra: ['booking_id' => $booking->id, 'share_id' => $share->id]
             ));
@@ -110,10 +110,10 @@ class LocationShareController extends Controller
             $driver = $share->driver;
             if ($driver) {
                 $driver->notify(new MishwarNotification(
-                    title: 'تمت الموافقة على مشاركة الموقع 📍',
+                    title: 'تمت الموافقة على مشاركة الموقع',
                     message: "وافق الراكب {$user->name} على مشاركة موقعه المباشر معك لمدة 15 دقيقة.",
                     type: 'location',
-                    icon: '📍',
+                    icon: 'pin',
                     actionUrl: route('driver.manifest'),
                     extra: ['share_id' => $share->id, 'booking_id' => $share->booking_id]
                 ));

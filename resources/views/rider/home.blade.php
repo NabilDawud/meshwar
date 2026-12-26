@@ -3,456 +3,148 @@
 @section('title', 'مركبات غزة - مشوار')
 
 @section('content')
-<div class="flex-1 flex flex-col gap-3 p-3 sm:p-4" x-data="riderHome()">
-    @auth
-        @if(Auth::user()->role === 'driver')
-            <div class="bg-gradient-to-r from-teal-50 to-emerald-50 dark:from-slate-800 dark:to-slate-800/80 border border-teal-200 dark:border-teal-800 p-3.5 rounded-3xl flex items-center justify-between text-xs shadow-sm">
-                <div class="flex items-center gap-2.5">
-                    <span class="text-2xl">👨‍✈️</span>
-                    <div>
-                        <span class="font-bold text-slate-800 dark:text-slate-100 block">أنت مسجل حالياً في وضع السائق</span>
-                        <span class="text-[11px] text-slate-500">الخريطة معروضة كمرجع لحركة الخطوط. لإدارة رحلتك وركابك تفضل إلى لوحة القيادة.</span>
-                    </div>
-                </div>
-                <a href="{{ route('driver.dashboard') }}" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-sm transition shrink-0">
-                    لوحة السائق ←
-                </a>
-            </div>
-        @endif
-    @endauth
+<div class="flex flex-col" x-data="riderHome()">
+    @if(Auth::user()?->role === 'driver')
+        <p class="part flex flex-wrap items-center justify-between gap-x-3">
+            هكذا يرى الركاب المركبات.
+            <a href="{{ route('driver.dashboard') }}" class="text-button">العودة إلى رحلتي</a>
+        </p>
+    @endif
 
-    <!-- Top Search & Filter Bar -->
-    <div class="bg-white dark:bg-slate-800 rounded-3xl p-3 sm:p-4 border border-slate-200 dark:border-slate-700 shadow-sm flex flex-col gap-2.5">
-        <div class="flex items-center justify-between">
-            <h1 class="text-xs font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                <span aria-hidden="true">🔍</span>
-                <span>بحث في رحلات ومركبات غزة</span>
-            </h1>
-            <span x-show="vehicles.length > 0 || !loadProblem" class="text-[11px] font-bold text-teal-600 dark:text-teal-400" x-text="counted(pagination.total, 'vehicles')"></span>
-        </div>
+    <section aria-label="ابحث عن رحلة" class="part pt-0.5 flex flex-col gap-3">
+        @include('rides.trip-ends', ['from' => 'searchFrom', 'to' => 'searchTo', 'empty' => 'كل المحطات', 'changed' => 'fetchVehicles(1)'])
+        @include('rides.day-choice', ['today' => 'todayDate', 'day' => 'selectedDate', 'choose' => 'selectDate', 'time' => 'searchTime', 'changed' => 'fetchVehicles(1)'])
 
-        <!-- Day Selector Pills for Advance Discovery & Booking -->
-        <div class="flex flex-wrap items-center gap-1.5 pb-1 pt-0.5 text-xs select-none">
-            <span class="text-[10px] font-bold text-slate-400 shrink-0">موعد السفر:</span>
-            
-            <button 
-                type="button" 
-                @click="selectDate(todayDate)"
-                class="px-3 py-1.5 rounded-xl font-bold transition shrink-0"
-                :class="selectedDate === todayDate ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
-            >
-                اليوم
-            </button>
-            
-            <button 
-                type="button" 
-                @click="selectDate(tomorrowDate)"
-                class="px-3 py-1.5 rounded-xl font-bold transition shrink-0"
-                :class="selectedDate === tomorrowDate ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
-            >
-                غداً
-            </button>
-            
-            <button 
-                type="button" 
-                @click="selectDate(dayAfterDate)"
-                class="px-3 py-1.5 rounded-xl font-bold transition shrink-0"
-                :class="selectedDate === dayAfterDate ? 'bg-teal-600 text-white shadow-sm' : 'bg-slate-100 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'"
-            >
-                بعد غد
-            </button>
-
-            <!-- Custom Date Input -->
-            <input 
-                type="date" 
-                :min="todayDate" 
-                :max="lastDate" 
-                :value="selectedDate" 
-                @change="selectDate($event.target.value || todayDate)"
-                aria-label="يوم آخر"
-                class="h-10 min-w-36 flex-1 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:border-teal-500"
-            >
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <!-- From Landmark -->
-            <div class="flex flex-col gap-1">
-                <label for="search-from" class="text-[10px] font-bold text-slate-500">نقطة الانطلاق (من):</label>
-                <select 
-                    id="search-from"
-                    x-model="searchFrom" 
-                    @change="fetchVehicles(1)"
-                    class="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
-                >
-                    <option value="">جميع نقاط الانطلاق</option>
-                    @include('rides.stop-options', ['value' => 'name_ar'])
-                </select>
-            </div>
-
-            <!-- To Landmark -->
-            <div class="flex flex-col gap-1">
-                <label for="search-to" class="text-[10px] font-bold text-slate-500">نقطة الوصول (إلى):</label>
-                <select 
-                    id="search-to"
-                    x-model="searchTo" 
-                    @change="fetchVehicles(1)"
-                    class="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
-                >
-                    <option value="">جميع نقاط الوصول</option>
-                    @include('rides.stop-options', ['value' => 'name_ar'])
-                </select>
-            </div>
-
-            <!-- Departure Time -->
-            <div class="flex flex-col gap-1">
-                <label for="search-time" class="text-[10px] font-bold text-slate-500">الوقت التقريبي:</label>
-                <div class="flex gap-1.5">
-                    <input 
-                        id="search-time"
-                        type="time" 
-                        x-model="searchTime" 
-                        @change="fetchVehicles(1)"
-                        class="flex-1 h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-mono text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
-                    >
-                    <button 
-                        type="button" 
-                        @click="resetSearch" 
-                        x-show="searchFrom || searchTo || searchTime || sameDirectionOnly"
-                        class="px-2.5 h-10 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300"
-                        aria-label="مسح البحث"
-                    >
-                        ✕
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        @include('rides.near-danger-note')
-
-        <!-- Directional Filter Toggle (Option 2) -->
-        <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60" x-show="searchFrom && searchTo && selectedDate === todayDate">
-            <label class="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-slate-700 dark:text-slate-300">
-                <input 
-                    type="checkbox" 
-                    x-model="sameDirectionOnly" 
-                    @change="fetchVehicles(1)"
-                    class="w-4 h-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300 dark:border-slate-600"
-                >
-                <span>نفس اتجاه رحلتي فقط</span>
+        <div x-show="searchFrom || searchTo || searchTime" x-cloak class="-my-1 flex flex-wrap items-center justify-between gap-x-4">
+            <label x-show="searchFrom && searchTo && selectedDate === todayDate" class="min-h-11 flex items-center gap-2 font-semibold">
+                <input type="checkbox" x-model="sameDirectionOnly" @change="fetchVehicles(1)">
+                المتجهة في اتجاهي فقط
             </label>
-            <span class="text-[11px] text-slate-400">إخفاء المركبات التي تسير بالاتجاه المعاكس</span>
+            <button type="button" @click="resetSearch()" class="text-button"><x-icon name="close" class="size-5" /> مسح البحث</button>
         </div>
+    </section>
+
+    <div class="px-4 pt-2 flex items-center justify-between gap-3">
+        <h1 class="text-lg font-extrabold" x-text="foundText()">مركبات غزة</h1>
+        <button type="button" @click="toggleMap()" :aria-expanded="isMapOpen" class="text-button shrink-0">
+            <x-icon name="map" class="size-5" />
+            <span x-text="isMapOpen ? 'إخفاء الخريطة' : 'الخريطة'">الخريطة</span>
+        </button>
     </div>
 
-    <!-- Live Interactive Map of Gaza Strip -->
-    <div class="relative w-full h-72 sm:h-96 rounded-3xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-sm bg-slate-100 dark:bg-slate-800">
-        <div id="rider-map" class="w-full h-full"></div>
-        <p x-show="mapFailed" x-cloak role="status" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-bold text-slate-600 dark:text-slate-300">لم نتمكن من تحميل الخريطة. باقي الصفحة يعمل بدونها.</p>
-        
-        <!-- Live GPS & Cache Badge (demo cars never move) -->
-        <div x-show="demoCars.length === 0 && !loadProblem" class="absolute top-3 start-3 bg-white/90 dark:bg-slate-900/90 backdrop-blur px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 shadow-sm pointer-events-none">
-            <span x-show="selectedDate === todayDate" class="w-2 h-2 rounded-full bg-teal-500 animate-pulse"></span>
-            <span x-text="selectedDate === todayDate ? 'تحديث حي للمركبات' : 'تظهر المواقع يوم الرحلة'"></span>
+    <section x-show="isMapOpen" x-cloak aria-label="خريطة المركبات" class="mb-3 border-y border-edge">
+        <div class="relative h-80">
+            <template x-ref="marker"><div class="car cursor-pointer before:absolute before:-inset-1"><x-icon name="van" class="size-5.5" /></div></template>
+            <div id="rider-map" class="w-full h-full"></div>
+            <p x-show="mapFailed" x-cloak role="status" class="absolute inset-0 p-6 flex items-center justify-center text-center font-bold bg-ground">لم نتمكن من تحميل الخريطة. باقي الصفحة يعمل بدونها.</p>
         </div>
-        <p x-show="demoCars.length > 0" x-cloak class="absolute top-3 start-3 bg-slate-600 px-3 py-1.5 rounded-full text-xs font-bold text-white pointer-events-none">سيارات تجريبية لا تتحرك</p>
-    </div>
+        <p x-show="demoCars.length > 0" class="px-4 py-2 text-sm">على الخريطة سيارات تجريبية لا تتحرك.</p>
+        <p x-show="demoCars.length === 0 && selectedDate !== todayDate" class="px-4 py-2 text-sm">تظهر مواقع المركبات يوم الرحلة.</p>
+    </section>
 
-    <!-- Vehicles List / Bottom Drawer -->
-    <div class="flex flex-col gap-2.5">
-        <div x-show="demoCars.length === 0" class="flex items-center justify-between">
-            <h2 class="font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <span>🚐</span>
-                <span>المركبات العاملة على الخطوط</span>
-            </h2>
-        </div>
+    @include('layouts.load-problem', ['reload' => 'reload()'])
 
-        @include('layouts.load-problem', ['reload' => 'reload()'])
+    <div id="vehicle-list-container" x-show="vehicles.length > 0" class="border-t border-edge scroll-mt-14">
+        <template x-for="vehicle in vehicles" :key="vehicle.vehicle_id">
+            <article class="px-4 pt-3 pb-4 border-b border-edge" :class="{ 'bg-sheet': isOnTheWay(vehicle), 'border-s-4 border-s-road': selectedVehicleId === vehicle.vehicle_id }">
+                <h2 class="text-lg font-extrabold" x-text="vehicle.route_name"></h2>
+                <p class="text-sm text-soft">
+                    <span x-text="vehicle.vehicle_type_arabic + ' ' + vehicle.driver_name + (vehicle.ratings_count > 0 ? `، تقييمه ${vehicle.rating} من 5` : '، سائق جديد')"></span>
+                    <span class="block" x-text="hoursText(vehicle)"></span>
+                </p>
+                <p x-show="vehicle.direction_match" class="text-sm font-bold" x-text="vehicle.direction_match_arabic"></p>
 
-        <!-- Vehicle Cards Grid -->
-        <div class="flex flex-col gap-3" x-show="vehicles.length > 0" id="vehicle-list-container">
-            <template x-for="vehicle in vehicles" :key="vehicle.vehicle_id">
-                <div 
-                    class="p-4 rounded-3xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 transition shadow-sm flex flex-col gap-3"
-                    :class="selectedVehicleId === vehicle.vehicle_id ? 'border-teal-600 ring-2 ring-teal-500/20' : ''"
-                >
-                    <!-- Header Info -->
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            <!-- Recognition Photo -->
-                            <div class="w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-700 border border-slate-200 dark:border-slate-600 shrink-0">
-                                <img :src="vehicle.photo" :alt="vehicle.vehicle_type_arabic" class="w-full h-full object-cover">
-                            </div>
+                <p x-show="!isOnTheWay(vehicle)" class="mt-1 font-bold" x-text="vehicle.is_future_date ? 'رحلة ' + dayText(vehicle.travel_date) : 'لم تبدأ رحلتها بعد'"></p>
+                @include('rides.line', [
+                    'line' => 'routeLine(vehicle, { from: searchFrom, to: searchTo }, countAgesAt ?? Date.now())',
+                    'age' => 'positionAge(vehicle, countAgesAt)',
+                ])
 
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="vehicle.vehicle_type_arabic"></span>
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-950 text-teal-800 dark:text-teal-300" x-text="counted(vehicle.free_seats, 'freeSeats')"></span>
-                                </div>
-                                <p class="text-xs font-bold text-slate-500 dark:text-slate-400 mt-0.5" x-text="vehicle.route_name"></p>
-                                
-                                <div class="flex items-center gap-2 mt-1 flex-wrap">
-                                    <!-- Driver Name & License -->
-                                    <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300" x-text="vehicle.driver_name"></span>
-                                    <span class="text-[10px] text-slate-400 font-mono" x-show="vehicle.license_plate" x-text="vehicle.license_plate"></span>
-
-                                    <!-- Rating Badge -->
-                                    <template x-if="vehicle.ratings_count > 0">
-                                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 flex items-center gap-1">
-                                            <span>⭐</span>
-                                            <span class="font-mono font-black" x-text="vehicle.rating"></span>
-                                            <span class="text-[10px] text-amber-600 dark:text-amber-400" x-text="'(' + vehicle.ratings_count + ')'"></span>
-                                        </span>
-                                    </template>
-                                    <template x-if="vehicle.ratings_count === 0">
-                                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center gap-1">
-                                            <span>✨</span>
-                                            <span>سائق جديد</span>
-                                        </span>
-                                    </template>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Schedule & Direction Badges -->
-                        <div class="flex flex-col items-end gap-1.5 shrink-0">
-                            <template x-if="vehicle.operating_window">
-                                <span class="text-[11px] px-2 py-0.5 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-teal-800 dark:text-teal-300 font-mono font-bold flex items-center gap-1">
-                                    <span>⏰</span>
-                                    <span x-text="[vehicle.operating_window.start_time, vehicle.operating_window.end_time].filter(Boolean).join(' - ')"></span>
-                                </span>
+                <details class="mt-1">
+                    <summary class="text-sm font-semibold text-road" x-text="counted(vehicle.stops.length, 'stops') + '، وصورة المركبة'"></summary>
+                    <div class="pb-2 flex items-start justify-between gap-4">
+                        <ol class="list-decimal ps-5 text-sm">
+                            <template x-for="(stop, index) in vehicle.stops" :key="index">
+                                <li x-text="stopLabel(stop)"></li>
                             </template>
-                            <template x-if="vehicle.operating_window && !vehicle.operating_window.end_time">
-                                <span class="text-xs text-slate-500 dark:text-slate-400">آخر رحلة: غير معروفة</span>
-                            </template>
-                            <template x-if="!vehicle.operating_window">
-                                <span class="text-xs px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-mono font-bold">
-                                    ⏰ <span x-text="vehicle.first_trip_time"></span>
-                                </span>
-                            </template>
-
-                            <template x-if="vehicle.direction_match === 'active'">
-                                <span class="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 flex items-center gap-1">
-                                    <span>🟢</span>
-                                    <span x-text="vehicle.direction_match_arabic"></span>
-                                </span>
-                            </template>
-                            <template x-if="vehicle.direction_match === 'return_leg'">
-                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 flex items-center gap-1">
-                                    <span>🔄</span>
-                                    <span x-text="vehicle.direction_match_arabic"></span>
-                                </span>
-                            </template>
+                        </ol>
+                        <div class="shrink-0 w-32 flex flex-col gap-1 text-sm">
+                            <img :src="vehicle.photo" :alt="vehicle.vehicle_type_arabic" loading="lazy" class="w-32 h-24 rounded-lg object-cover bg-ground">
+                            <span x-show="vehicle.license_plate">اللوحة: <span dir="ltr" x-text="vehicle.license_plate"></span></span>
                         </div>
                     </div>
+                    <button type="button" x-show="isOnTheWay(vehicle) && !mapFailed" @click="showOnMap(vehicle)" class="text-button"><x-icon name="map" class="size-5" /> أظهرها على الخريطة</button>
+                </details>
 
-                    <!-- Future Scheduled Journey or Live Recorded Position -->
-                    <template x-if="vehicle.is_future_date">
-                        <div class="p-2.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200/80 dark:border-teal-800/60 flex items-center justify-between text-xs">
-                            <div class="flex items-center gap-1.5 text-teal-800 dark:text-teal-300 font-bold">
-                                <span>📅</span>
-                                <span>رحلة مجدولة ليوم: <span class="font-mono" x-text="vehicle.travel_date"></span></span>
-                            </div>
-                        </div>
-                    </template>
-                    <template x-if="!vehicle.is_future_date && !vehicle.is_trip_active">
-                        <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300">
-                            <span>لا توجد رحلة جارية الآن. نقطة الانطلاق:</span>
-                            <span class="font-bold" x-text="vehicle.start_point"></span>
-                        </div>
-                    </template>
-                    <template x-if="!vehicle.is_future_date && vehicle.is_trip_active">
-                        <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 flex items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300">
-                            <p class="leading-relaxed">
-                                أقرب محطة: <span class="font-bold text-teal-700 dark:text-teal-300" x-text="vehicle.last_landmark"></span>
-                                <span class="block" x-text="positionAge(vehicle, countAgesAt)"></span>
-                            </p>
-                            <button type="button" x-show="!mapFailed" @click="showOnMap(vehicle)" class="min-h-11 px-3 shrink-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-bold">على الخريطة</button>
-                        </div>
-                    </template>
-
-                    <!-- Stops overview -->
-                    <div class="flex items-center gap-1 text-[11px] text-slate-400 overflow-x-auto pb-1">
-                        <span class="font-bold shrink-0">المحطات:</span>
-                        <template x-for="(stop, sIdx) in vehicle.stops" :key="sIdx">
-                            <span class="shrink-0 flex items-center gap-1">
-                                <span x-text="stopLabel(stop)" class="text-slate-600 dark:text-slate-300"></span>
-                                <span x-show="sIdx < vehicle.stops.length - 1">←</span>
-                            </span>
-                        </template>
-                    </div>
-
-                    <!-- Book Seat Action (Offline & Online) -->
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60">
-                        <div class="flex flex-col">
-                            <span class="text-xs font-bold text-slate-500">
-                                المقاعد الشاغرة: <span class="text-teal-600 dark:text-teal-400 font-black" x-text="vehicle.free_seats"></span>
-                            </span>
-                            <span class="text-[11px] font-bold text-teal-700 dark:text-teal-300 mt-0.5">
-                                الأجرة لمشوارك: <b x-text="fareText(vehicle.segment_fare_ils)"></b>
-                            </span>
-                        </div>
-                        @auth
-                            @if(Auth::user()->role === 'driver')
-                                <span class="text-[11px] font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-950/40 px-2.5 py-1 rounded-xl border border-teal-200 dark:border-teal-800">
-                                    وضع السائق
-                                </span>
-                            @else
-                                <button 
-                                    type="button"
-                                    @click="openBookingModal(vehicle)" 
-                                    :disabled="vehicle.free_seats <= 0"
-                                    class="px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95"
-                                    x-text="vehicle.is_future_date ? 'احجز مقعدك مسبقاً ←' : 'احجز مقعدك الآن ←'"
-                                >
-                                </button>
-                            @endif
-                        @elseif($isSavedCopy)
-                            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">الحجز بعد عودة الإنترنت</span>
+                <div class="mt-1 flex items-center justify-between gap-3">
+                    <p class="leading-normal">
+                        <b class="block" :class="vehicle.segment_fare_ils > 0 && 'text-xl font-extrabold'" x-text="fareText(vehicle.segment_fare_ils)"></b>
+                        <span class="text-sm" x-text="(vehicle.segment_fare_ils > 0 && !searchFrom && !searchTo ? 'للخط كاملاً، ' : '') + (vehicle.free_seats > 0 ? counted(vehicle.free_seats, 'freeSeats') : 'لا مقاعد شاغرة')"></span>
+                    </p>
+                    @guest
+                        @if($isSavedCopy)
+                            <span class="text-sm font-semibold text-soft">الحجز بعد عودة الإنترنت</span>
                         @else
-                            <a href="{{ route('login') }}" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-sm transition">
-                                سجل لحجز مقعد ←
-                            </a>
-                        @endauth
-                    </div>
+                            <a href="{{ route('login') }}" class="button shrink-0">ادخل لتحجز</a>
+                        @endif
+                    @elseif(Auth::user()->role !== 'driver')
+                        <button type="button" @click="openBookingModal(vehicle)" :disabled="vehicle.free_seats <= 0" class="button shrink-0">احجز مقعداً</button>
+                    @endguest
                 </div>
-            </template>
-        </div>
-
-        <!-- Pagination Controls (Powered directly by Laravel Controller Pagination) -->
-        <div x-show="pagination.last_page > 1" class="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm text-xs mt-1">
-            <div class="text-slate-500 font-medium">
-                عرض <span class="font-black text-slate-800 dark:text-slate-200 font-mono" x-text="pagination.from || 1"></span> إلى <span class="font-black text-slate-800 dark:text-slate-200 font-mono" x-text="pagination.to || vehicles.length"></span> من أصل <span class="font-black text-teal-600 dark:text-teal-400 font-mono" x-text="pagination.total"></span> مركبة
-            </div>
-            <div class="flex items-center gap-1.5">
-                <button 
-                    @click="changePage(pagination.current_page - 1)" 
-                    :disabled="pagination.current_page <= 1"
-                    class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                    السابق
-                </button>
-                <span class="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold font-mono text-teal-700 dark:text-teal-300">
-                    <span x-text="pagination.current_page"></span> / <span x-text="pagination.last_page"></span>
-                </span>
-                <button 
-                    @click="changePage(pagination.current_page + 1)" 
-                    :disabled="pagination.current_page >= pagination.last_page"
-                    class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
-                >
-                    التالي
-                </button>
-            </div>
-        </div>
-
-        <!-- Skeleton Loading Cards (During initial load when no cached vehicles exist yet) -->
-        <div x-show="loading && vehicles.length === 0 && demoCars.length === 0" class="flex flex-col gap-3">
-            <template x-for="i in 3" :key="i">
-                <div class="p-4 rounded-3xl bg-white dark:bg-slate-800 border-2 border-slate-100 dark:border-slate-700/60 shadow-sm animate-pulse flex flex-col gap-3">
-                    <div class="flex items-center gap-3">
-                        <div class="w-14 h-14 rounded-2xl bg-slate-200 dark:bg-slate-700 shrink-0"></div>
-                        <div class="flex-1 flex flex-col gap-2">
-                            <div class="h-4 bg-slate-200 dark:bg-slate-700 rounded-lg w-28"></div>
-                            <div class="h-3 bg-slate-100 dark:bg-slate-700/60 rounded-lg w-48"></div>
-                        </div>
-                    </div>
-                    <div class="h-10 bg-slate-50 dark:bg-slate-900/60 rounded-2xl border border-slate-100 dark:border-slate-800"></div>
-                </div>
-            </template>
-        </div>
-
-        <!-- Empty State (Only shown when done loading and genuinely no vehicles found) -->
-        <div x-show="!loading && !loadProblem && vehicles.length === 0 && demoCars.length === 0" class="p-8 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center flex flex-col items-center gap-2 text-xs text-slate-400">
-            <span class="text-3xl">🚐</span>
-            <span class="font-bold text-slate-600 dark:text-slate-300">لا توجد مركبات مطابقة للبحث حالياً</span>
-            <span>جرب تغيير نقطة الانطلاق أو الوصول، أو اضغط على إلغاء التصفية.</span>
-        </div>
+            </article>
+        </template>
     </div>
+
+    <div x-show="pagination.last_page > 1" x-cloak class="part flex items-center justify-between gap-3">
+        <button type="button" @click="changePage(pagination.current_page - 1)" :disabled="pagination.current_page <= 1" class="choice">السابق</button>
+        <span x-text="`صفحة ${pagination.current_page} من ${pagination.last_page}`"></span>
+        <button type="button" @click="changePage(pagination.current_page + 1)" :disabled="pagination.current_page >= pagination.last_page" class="choice">التالي</button>
+    </div>
+
+    <p x-show="loading && vehicles.length === 0 && demoCars.length === 0" role="status" class="p-4 text-soft">نبحث عن المركبات...</p>
+
+    <p x-show="!loading && !loadProblem && vehicles.length === 0 && demoCars.length === 0" x-cloak class="part border-t">
+        لا توجد مركبة تناسب بحثك. جرّب محطة قريبة أو يوماً آخر، أو انشر <a href="{{ route('rides.requests') }}" class="font-bold text-road underline">مشواراً خاصاً</a>.
+    </p>
 
     @include('rider.demo-cars')
 
-    <!-- Interactive Seat Reservation Modal -->
-    <div 
-        x-show="showBookingModal" 
-        x-cloak
-        class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-sm"
-        @keydown.escape.window="closeBookingModal()"
-    >
-        <div 
-            class="bg-white dark:bg-slate-800 rounded-3xl max-w-md w-full p-5 shadow-2xl border border-slate-200 dark:border-slate-700 flex flex-col gap-4 text-right"
-            @click.away="closeBookingModal()"
-        >
-            <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-700">
+    <div class="px-4 pt-4">
+        @include('rides.near-danger-note')
+    </div>
+
+    <div x-show="showBookingModal" x-cloak class="sheet" @keydown.escape.window="closeBookingModal()">
+        <div role="dialog" aria-modal="true" aria-labelledby="booking-title" @click.outside="closeBookingModal()" class="flex flex-col gap-4">
+            <div class="flex items-start justify-between gap-3">
                 <div>
-                    <h3 class="text-base font-black text-slate-800 dark:text-slate-100">تأكيد حجز مقعد</h3>
-                    <span class="text-xs text-slate-400" x-text="modalVehicle?.route_name"></span>
+                    <h2 id="booking-title" class="text-xl font-extrabold">احجز مقعداً</h2>
+                    <p x-text="modalVehicle?.route_name"></p>
+                    <p class="font-bold text-road" x-text="dayText(modalTravelDate)"></p>
                 </div>
-                <button type="button" @click="closeBookingModal()" aria-label="إغلاق" class="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-500 font-bold hover:bg-slate-200 transition">✕</button>
+                <button type="button" @click="closeBookingModal()" aria-label="إغلاق" class="icon-button"><x-icon name="close" /></button>
             </div>
 
-            <!-- Vehicle & Direction Summary -->
-            <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
-                <div class="flex items-center gap-2">
-                    <span class="text-xl">🚐</span>
-                    <div>
-                        <span class="font-bold text-slate-800 dark:text-slate-200 block" x-text="modalVehicle?.vehicle_type_arabic"></span>
-                        <div class="flex items-center gap-1.5 mt-0.5">
-                            <span class="text-slate-400" x-text="modalVehicle?.driver_name"></span>
-                            <template x-if="modalVehicle?.ratings_count > 0">
-                                <span class="text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                                    ⭐ <span x-text="modalVehicle.rating"></span> (<span x-text="modalVehicle.ratings_count"></span>)
-                                </span>
-                            </template>
-                            <template x-if="modalVehicle?.ratings_count === 0">
-                                <span class="text-[10px] text-slate-400">
-                                    ✨ سائق جديد
-                                </span>
-                            </template>
-                        </div>
-                    </div>
-                </div>
-                <span 
-                    x-show="modalVehicle?.direction_match"
-                    class="text-[11px] font-black px-2.5 py-1 rounded-full"
-                    :class="modalVehicle?.direction_match === 'active' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300'"
-                    x-text="modalVehicle?.direction_match_arabic"
-                ></span>
+            <div class="flex items-center gap-3">
+                <img :src="modalVehicle?.photo" alt="" class="w-20 h-15 rounded-lg object-cover bg-ground">
+                <p class="text-sm">
+                    <span class="block text-base font-bold" x-text="modalVehicle?.vehicle_type_arabic + ' ' + modalVehicle?.driver_name"></span>
+                    <span x-show="modalVehicle?.license_plate">اللوحة: <span dir="ltr" x-text="modalVehicle?.license_plate"></span></span>
+                    <span x-show="modalVehicle?.direction_match" class="block" x-text="modalVehicle?.direction_match_arabic"></span>
+                </p>
             </div>
 
-            <!-- Travel Date Confirmation Badge -->
-            <div class="p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-between text-xs">
-                <div class="flex items-center gap-2">
-                    <span class="text-base">📅</span>
-                    <div>
-                        <span class="font-bold text-teal-900 dark:text-teal-100 block">تاريخ وموعد الرحلة:</span>
-                        <span class="text-xs font-mono font-bold text-teal-700 dark:text-teal-300" x-text="dayText(modalTravelDate)"></span>
-                    </div>
-                </div>
-                <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200" x-text="modalTravelDate === todayDate ? 'رحلة اليوم' : 'حجز مسبق'"></span>
-            </div>
-
-            <!-- Pickup Stop Selection -->
-            <div class="flex flex-col gap-1.5">
-                <label for="book-pickup" class="text-xs font-bold text-slate-700 dark:text-slate-300">نقطة الركوب (الصعود):</label>
-                <select 
-                    id="book-pickup"
-                    x-model="modalPickup" 
-                    @change="keepDropoffPossible()"
-                    class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
-                >
+            <div class="flex flex-col gap-1">
+                <label for="book-pickup" class="font-semibold">أين تركب؟</label>
+                <select id="book-pickup" x-model="modalPickup" @change="keepDropoffPossible()" class="field">
                     <template x-for="(stop, sIdx) in pickupStops()" :key="'p_' + sIdx">
                         <option :value="stop.name" :selected="stop.name === modalPickup" x-text="stopLabel(stop)"></option>
                     </template>
                 </select>
             </div>
 
-            <!-- Dropoff Stop Selection -->
-            <div class="flex flex-col gap-1.5">
-                <label for="book-dropoff" class="text-xs font-bold text-slate-700 dark:text-slate-300">نقطة النزول (الوصول):</label>
-                <select 
-                    id="book-dropoff"
-                    x-model="modalDropoff" 
-                    class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
-                >
+            <div class="flex flex-col gap-1">
+                <label for="book-dropoff" class="font-semibold">أين تنزل؟</label>
+                <select id="book-dropoff" x-model="modalDropoff" class="field">
                     <template x-for="(stop, sIdx) in dropoffStops()" :key="'d_' + sIdx">
                         <option :value="stop.name" :selected="stop.name === modalDropoff" x-text="stopLabel(stop)"></option>
                     </template>
@@ -463,62 +155,28 @@
                 @include('rides.near-danger-note')
             </div>
 
-            <!-- Seat Count Selector -->
-            <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700">
-                <div>
-                    <span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">عدد المقاعد المطلوبة</span>
-                    <span class="text-[10px] text-slate-400">المتاح: <b x-text="counted(modalVehicle?.free_seats ?? 0, 'seats')"></b></span>
-                </div>
+            <div class="flex items-center justify-between gap-3">
+                <p>
+                    <span class="block font-semibold">كم مقعداً؟</span>
+                    <span class="text-sm text-soft" x-text="counted(modalVehicle?.free_seats ?? 0, 'freeSeats')"></span>
+                </p>
                 <div class="flex items-center gap-2">
-                    <button 
-                        type="button" 
-                        @click="modalSeats = Math.max(1, modalSeats - 1)"
-                        aria-label="مقعد أقل"
-                        class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-black text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95"
-                    >-</button>
-                    <span class="w-8 text-center font-black font-mono text-sm text-teal-600 dark:text-teal-400" x-text="modalSeats"></span>
-                    <button 
-                        type="button" 
-                        @click="modalSeats = Math.min(modalVehicle?.free_seats || 1, modalSeats + 1)"
-                        aria-label="مقعد إضافي"
-                        class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-black text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95"
-                    >+</button>
+                    <button type="button" @click="modalSeats = Math.max(1, modalSeats - 1)" :disabled="modalSeats === 1" aria-label="مقعد أقل" class="choice"><x-icon name="minus" /></button>
+                    <span class="w-10 text-center text-xl font-extrabold" aria-live="polite" x-text="modalSeats"></span>
+                    <button type="button" @click="modalSeats = Math.min(modalVehicle?.free_seats || 1, modalSeats + 1)" :disabled="modalSeats >= (modalVehicle?.free_seats || 1)" aria-label="مقعد إضافي" class="choice"><x-icon name="plus" /></button>
                 </div>
             </div>
 
-            <!-- Total Fare Dynamic Breakdown -->
-            <div class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-between text-xs">
-                <div class="flex items-center gap-2">
-                    <span class="text-lg">💰</span>
-                    <div>
-                        <span class="font-bold text-teal-900 dark:text-teal-100 block">الأجرة المحسوبة للمسار:</span>
-                        <span class="text-[10px] text-teal-700 dark:text-teal-300 font-mono" x-show="modalFare() > 0" x-text="fareText(modalFare()) + ' للمقعد الواحد × ' + modalSeats"></span>
-                    </div>
-                </div>
-                <div class="text-base font-black text-teal-700 dark:text-teal-300" x-text="fareText(modalFare() * modalSeats)"></div>
-            </div>
+            <p class="pt-3 border-t border-edge flex items-center justify-between gap-3">
+                <span>
+                    الأجرة
+                    <span x-show="modalFare() > 0 && modalSeats > 1" class="block text-sm text-soft" x-text="fareText(modalFare()) + ' للمقعد الواحد'"></span>
+                </span>
+                <b :class="modalFare() > 0 && 'text-xl font-extrabold'" x-text="fareText(modalFare() * modalSeats)"></b>
+            </p>
 
-            <!-- Action Buttons -->
-            <div class="grid grid-cols-2 gap-2 pt-2">
-                <button 
-                    type="button" 
-                    @click="closeBookingModal()"
-                    class="h-11 rounded-2xl border border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-600 dark:text-slate-400 hover:bg-slate-50 transition"
-                >
-                    إلغاء
-                </button>
-                <button 
-                    type="button" 
-                    @click="confirmModalBooking()"
-                    :disabled="isBookingSubmitting"
-                    class="h-11 rounded-2xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-black text-xs shadow-md transition disabled:opacity-50 flex items-center justify-center gap-1.5"
-                >
-                    <span x-show="!isBookingSubmitting">تأكيد الحجز ←</span>
-                    <span x-show="isBookingSubmitting">جاري الحجز...</span>
-                </button>
-            </div>
+            <button type="button" @click="confirmModalBooking()" :disabled="isBookingSubmitting" class="button" x-text="isBookingSubmitting ? 'نرسل الحجز...' : 'أكّد الحجز'">أكّد الحجز</button>
         </div>
-    </div>
     </div>
 </div>
 
@@ -531,8 +189,8 @@ function riderHome() {
     let markers = [];
 
     // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
-    const [today, tomorrow, dayAfter, lastDay] = @js($isSavedCopy ? null : array_map(fn (int $days): string => \App\Services\GazaTime::today()->addDays($days)->toDateString(), [0, 1, 2, \App\Models\Booking::MAX_DAYS_AHEAD]))
-        ?? [0, 1, 2, @js(\App\Models\Booking::MAX_DAYS_AHEAD)].map(days => gazaDay(days));
+    const [today, tomorrow, dayAfter] = @js($isSavedCopy ? null : array_map(fn (int $days): string => \App\Services\GazaTime::today()->addDays($days)->toDateString(), [0, 1, 2]))
+        ?? [0, 1, 2].map(days => gazaDay(days));
 
     return {
         landmarks: [],
@@ -542,7 +200,6 @@ function riderHome() {
         todayDate: today,
         tomorrowDate: tomorrow,
         dayAfterDate: dayAfter,
-        lastDate: lastDay,
         selectedDate: today,
         modalTravelDate: today,
         searchFrom: '',
@@ -563,6 +220,7 @@ function riderHome() {
         modalSeats: 1,
         isBookingSubmitting: false,
         mapFailed: false,
+        isMapOpen: false,
         pagination: {
             current_page: 1,
             last_page: 1,
@@ -602,9 +260,6 @@ function riderHome() {
             this.fetchMapPins();
             this.fetchGazetteer();
 
-            // 4. Initialize Map
-            this.initMap();
-
             repeatEvery(30000, () => this.reload());
         },
 
@@ -624,7 +279,37 @@ function riderHome() {
             }
         },
 
+        isOnTheWay(vehicle) {
+            return vehicle.is_trip_active && !vehicle.is_future_date;
+        },
+
+        foundText() {
+            if (this.loadProblem && this.vehicles.length === 0) return 'مركبات غزة';
+
+            const number = this.pagination.total;
+            const day = { [this.todayDate]: 'اليوم', [this.tomorrowDate]: 'غداً', [this.dayAfterDate]: 'بعد غد' }[this.selectedDate] ?? 'يوم ' + dayText(this.selectedDate);
+            const where = this.searchFrom || this.searchTo ? 'على طريقك ' : '';
+
+            return (number > 0 ? counted(number, 'vehicles') : 'لا مركبات') + ' ' + where + day;
+        },
+
+        hoursText(vehicle) {
+            const { start_time: first, end_time: last } = vehicle.operating_window ?? { start_time: vehicle.first_trip_time };
+
+            return `أول رحلة ${first}، ${last ? 'وآخر رحلة ' + last : 'وآخر رحلة غير معروفة'}`;
+        },
+
+        // The map loads only when somebody wants it, because it is larger than the rest of the page
+        async toggleMap() {
+            this.isMapOpen = !this.isMapOpen;
+            if (!this.isMapOpen || map) return;
+
+            await this.$nextTick();
+            await this.initMap();
+        },
+
         async initMap() {
+            this.mapFailed = false;
             try {
                 mapTools = await loadGazaMap();
             } catch (e) {
@@ -656,12 +341,6 @@ function riderHome() {
                 this.mapPins = [];
                 this.renderVehicleMarkers();
             }
-        },
-
-        dayText(date) {
-            const name = { [this.todayDate]: 'اليوم', [this.tomorrowDate]: 'غداً', [this.dayAfterDate]: 'بعد غد' }[date];
-
-            return name ? `${name}، ${date}` : date;
         },
 
         searchParams(page) {
@@ -773,24 +452,18 @@ function riderHome() {
 
             // Draw pins for all active vehicles using the lightweight mapPins endpoint
             this.mapPins.forEach(pin => {
-                const el = document.createElement('div');
+                const el = this.$refs.marker.content.firstElementChild.cloneNode(true);
                 el.setAttribute('aria-label', `${pin.vehicle_type_arabic}، ${pin.route_name}`);
-                const isAjala = pin.vehicle_type === 'ajala';
-                el.className = 'w-9 h-9 rounded-2xl flex items-center justify-center text-lg shadow-lg cursor-pointer transition transform hover:scale-110 ' + 
-                    (isAjala ? 'bg-amber-500 border-2 border-white' : 'bg-teal-600 border-2 border-white');
-                el.innerText = isAjala ? '🛞' : '🚐';
 
                 // Drivers type these names, so each line is added as text and never as HTML
                 const popup = document.createElement('div');
-                popup.style.cssText = "direction: rtl; text-align: right; padding: 4px;";
+                popup.className = 'p-1 text-sm';
                 [
-                    ['font-size: 13px; font-weight: bold;', `${pin.vehicle_type_arabic} - ${counted(pin.free_seats, 'freeSeats')}`],
-                    ['font-size: 11px; color: #475569;', pin.route_name],
-                    ['font-size: 11px; color: #0d9488; font-weight: bold;', `أقرب محطة: ${pin.last_landmark}`],
-                    ['font-size: 10px; color: #64748b;', `⏱️ ${pin.position_age_arabic}`]
-                ].forEach(([style, text]) => {
+                    `${pin.vehicle_type_arabic}، ${counted(pin.free_seats, 'freeSeats')}`,
+                    pin.route_name,
+                    `أقرب محطة: ${pin.last_landmark}، ${pin.position_age_arabic}`
+                ].forEach(text => {
                     const line = document.createElement('div');
-                    line.style.cssText = style;
                     line.textContent = text;
                     popup.appendChild(line);
                 });
@@ -810,11 +483,11 @@ function riderHome() {
             // A demo car stands at its first stop, and only on a map without real cars
             (this.mapPins.length === 0 ? this.demoCars : []).forEach(car => {
                 const el = document.createElement('div');
-                el.className = 'min-w-11 h-11 px-2 rounded-full flex items-center justify-center bg-slate-600 border-2 border-white text-white text-xs font-bold shadow-lg cursor-pointer';
+                el.className = 'demo-label min-w-11 h-11 flex items-center justify-center cursor-pointer';
                 el.innerText = car.label;
 
                 const popup = document.createElement('div');
-                popup.style.cssText = "direction: rtl; text-align: right; padding: 4px; font-size: 13px; color: #334155;";
+                popup.className = 'p-1 text-sm';
                 [`${car.vehicle_type_arabic} للتجربة فقط`, car.route_name, 'لا توجد سيارة هنا، ولن تأتي.'].forEach(text => {
                     const line = document.createElement('div');
                     line.textContent = text;
@@ -828,8 +501,11 @@ function riderHome() {
             });
         },
 
-        showOnMap(vehicle) {
+        async showOnMap(vehicle) {
             this.selectedVehicleId = vehicle.vehicle_id;
+            if (!this.isMapOpen) {
+                await this.toggleMap();
+            }
             document.getElementById('rider-map').scrollIntoView({ behavior: 'smooth', block: 'center' });
             map?.flyTo({ center: [vehicle.last_longitude, vehicle.last_latitude], zoom: 13 });
         },

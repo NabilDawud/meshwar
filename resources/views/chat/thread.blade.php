@@ -1,99 +1,45 @@
 @extends('layouts.app')
 
-@section('title', 'المحادثة المباشرة - مشوار')
+@section('title', 'المحادثة - مشوار')
 
 @section('content')
-<div class="p-3 sm:p-4 flex flex-col h-[calc(100dvh-7.5rem)] max-w-lg mx-auto w-full" x-data="chatThreadState(@js((int) $offer_id))">
-    <!-- Top Header Card -->
-    <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-2.5">
-            <button @click="history.back()" aria-label="رجوع" class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition text-xs font-bold">
-                →
-            </button>
-            <div>
-                <div class="flex items-center gap-1.5">
-                    <h1 class="font-bold text-sm text-slate-800 dark:text-slate-100" x-text="chatData ? chatData.other_party.name : (loading ? 'جاري التحميل...' : 'المحادثة')"></h1>
-                    <template x-if="chatData">
-                        <span class="text-[10px] px-2 py-0.5 rounded-full font-bold"
-                            :class="{
-                                'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300': chatData.status === 'pending',
-                                'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300': chatData.status === 'accepted',
-                                'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300': chatData.status === 'rejected'
-                            }"
-                            x-text="chatData.status_arabic">
-                        </span>
-                    </template>
-                </div>
-                <template x-if="chatData">
-                    <div class="flex items-center gap-2 text-[11px] text-slate-400">
-                        <span x-text="chatData.request.origin + ' ← ' + chatData.request.destination"></span>
-                        <span>•</span>
-                        <span class="font-mono font-bold text-teal-600 dark:text-teal-400" x-text="chatData.price_ils + ' ₪'"></span>
-                    </div>
-                </template>
-            </div>
+<div class="h-[calc(100dvh-7.65rem)] -mb-6 flex flex-col" x-data="chatThreadState(@js((int) $offer_id))">
+    <div class="shrink-0 py-2 pe-4 border-b border-edge bg-sheet flex items-center gap-1">
+        <button type="button" @click="history.back()" aria-label="رجوع" class="icon-button text-xl">→</button>
+        <div class="flex-1 min-w-0">
+            <h1 class="text-lg font-extrabold truncate" x-text="chatData ? chatData.other_party.name : (loading ? 'نحمّل المحادثة...' : 'المحادثة')"></h1>
+            <template x-if="chatData">
+                <p class="text-sm text-soft">
+                    <span x-text="'من ' + chatData.request.origin + ' إلى ' + chatData.request.destination"></span>،
+                    <b class="text-ink whitespace-nowrap" x-text="chatData.price_ils + ' ₪'"></b> (<span x-text="chatData.status_arabic"></span>)
+                </p>
+            </template>
         </div>
-
-        <!-- Tap-to-Call (Privacy protected: active only if permitted) -->
         <template x-if="chatData && chatData.other_party.can_call">
-            <a :href="'tel:' + chatData.other_party.phone" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 flex items-center gap-1">
-                <span>📞</span>
-                <span>اتصال</span>
-            </a>
+            <a :href="'tel:' + chatData.other_party.phone" class="button shrink-0 px-4"><x-icon name="phone" class="size-5" /> اتصل</a>
         </template>
     </div>
 
-    <!-- Offline Alert -->
-    <div x-show="isOffline" x-cloak class="mt-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-between shrink-0">
-        <span class="flex items-center gap-1">
-            <span>⏳</span>
-            <span>أنت غير متصل بالإنترنت. الرسائل ستُحفظ وتُرسل فور عودة الاتصال.</span>
-        </span>
-    </div>
-
-    <div x-show="!isOffline" class="mt-2 shrink-0">
+    <p x-show="isOffline" x-cloak role="status" class="notice shrink-0">لا يوجد إنترنت الآن. نحفظ رسالتك ونرسلها عند عودته.</p>
+    <div x-show="!isOffline" class="shrink-0">
         @include('layouts.load-problem', ['reload' => 'fetchMessages()'])
     </div>
 
-    <!-- Messages Container -->
-    <div class="flex-1 overflow-y-auto my-3 flex flex-col gap-2.5 p-1" id="chat-messages-container">
-        <!-- Empty / Loading State -->
-        <template x-if="loading && messages.length === 0">
-            <div class="p-8 text-center text-slate-400 text-xs my-auto">
-                <span class="text-2xl block mb-2 animate-bounce">💬</span>
-                جاري تحميل المحادثة...
-            </div>
-        </template>
+    <div class="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-3" id="chat-messages-container">
+        <p x-show="!loading && !loadProblem && messages.length === 0" class="my-auto text-center text-soft">لا رسائل بعد. اتفقا هنا على مكان اللقاء والوقت والحقائب.</p>
 
-        <template x-if="!loading && !loadProblem && messages.length === 0">
-            <div class="p-8 text-center bg-white/60 dark:bg-slate-800/60 rounded-3xl border border-slate-200 dark:border-slate-700 text-slate-400 text-xs my-auto flex flex-col items-center gap-2">
-                <span class="text-3xl">👋</span>
-                <p class="font-bold text-slate-700 dark:text-slate-300">لا توجد رسائل سابقة في هذا العرض</p>
-                <p class="text-[11px] max-w-xs">يمكنك إرسال استفسار حول نقطة التجمع الدقيقة، وقت الانطلاق، أو الأمتعة.</p>
-            </div>
-        </template>
-
-        <!-- Message Bubbles -->
         <template x-for="msg in messages" :key="msg.id || msg.client_mutation_id">
             <div class="flex flex-col" :class="msg.is_me ? 'items-start' : 'items-end'">
-                <div class="max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs shadow-sm leading-relaxed"
-                    :class="msg.is_me ? 
-                        'bg-teal-600 text-white rounded-br-none' : 
-                        'bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-bl-none'">
-                    <p class="break-words" x-text="msg.message"></p>
-                </div>
-                <div class="flex items-center gap-1.5 mt-1 px-1 text-[10px] text-slate-400">
-                    <span x-text="msg.time_arabic ?? gazaClock(msg.savedAt)"></span>
-                    <template x-if="msg.outboxId && !msg.refusal">
-                        <span class="text-amber-500 font-bold">⏳ في انتظار الإرسال</span>
-                    </template>
-                </div>
+                <p class="max-w-[85%] px-3.5 py-2 rounded-2xl break-words" :class="msg.is_me ? 'bg-road text-on-road rounded-ss-sm' : 'bg-sheet border border-edge rounded-se-sm'" x-text="msg.message"></p>
+                <p class="mt-0.5 px-1 text-sm text-soft">
+                    <span x-text="msg.time_arabic ?? gazaClock(msg.savedAt)"></span><b x-show="msg.outboxId && !msg.refusal">، تنتظر الإرسال</b>
+                </p>
                 <template x-if="msg.refusal">
-                    <div role="alert" class="max-w-[85%] px-1 text-xs text-rose-700 dark:text-rose-300 leading-relaxed">
-                        <p class="font-bold" x-text="'✕ لم تُرسل: ' + msg.refusal"></p>
+                    <div role="alert" class="max-w-[85%] px-1">
+                        <p class="font-bold text-warn" x-text="'لم تُرسل: ' + msg.refusal"></p>
                         <div class="flex gap-4">
-                            <button type="button" @click="outbox.sendAgain(msg.outboxId)" class="min-h-11 font-bold underline">أرسلها مرة أخرى</button>
-                            <button type="button" @click="outbox.remove(msg.outboxId)" class="min-h-11 font-bold underline">حذف</button>
+                            <button type="button" @click="outbox.sendAgain(msg.outboxId)" class="text-button">أرسلها مرة أخرى</button>
+                            <button type="button" @click="outbox.remove(msg.outboxId)" class="text-button text-warn">حذف</button>
                         </div>
                     </div>
                 </template>
@@ -101,29 +47,11 @@
         </template>
     </div>
 
-    <!-- Closed Chat Note -->
-    <p x-show="chatData?.can_send === false" x-cloak class="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold text-center shrink-0">
-        أُغلقت هذه المحادثة لأن هذا العرض لم يعد قائماً.
-    </p>
+    <p x-show="chatData?.can_send === false" x-cloak class="part border-t shrink-0">أُغلقت هذه المحادثة لأن هذا العرض لم يعد قائماً.</p>
 
-    <!-- Message Input Bar -->
-    <form x-show="chatData?.can_send !== false" @submit.prevent="sendMessage" class="p-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg flex items-center gap-2 shrink-0">
-        <input 
-            type="text" 
-            x-model="newMessage" 
-            placeholder="اكتب رسالتك هنا..." 
-            aria-label="رسالتك" 
-            class="flex-1 h-10 px-3 bg-slate-50 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-500"
-            maxlength="1000"
-        >
-        <button 
-            type="submit" 
-            :disabled="!newMessage.trim() || sending" 
-            class="h-10 px-4 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 flex items-center justify-center gap-1"
-        >
-            <span x-show="!sending">إرسال</span>
-            <span x-show="sending" class="animate-spin">⏳</span>
-        </button>
+    <form x-show="chatData?.can_send !== false" @submit.prevent="sendMessage" class="shrink-0 px-4 py-2.5 border-t border-edge bg-sheet flex items-center gap-2.5">
+        <input type="text" x-model="newMessage" placeholder="اكتب رسالة" aria-label="رسالتك" class="field flex-1" maxlength="1000">
+        <button type="submit" :disabled="!newMessage.trim() || sending" class="button min-h-12">أرسل</button>
     </form>
 </div>
 

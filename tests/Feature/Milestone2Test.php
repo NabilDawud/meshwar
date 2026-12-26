@@ -217,8 +217,7 @@ class Milestone2Test extends TestCase
         $response = $this->actingAs($driver)->get('/driver');
 
         $response->assertStatus(200);
-        $response->assertSee('عجلة');
-        $response->assertSee("counted(10, 'seats')", escape: false);
+        $response->assertSee('من 10 شاغرة');
         $response->assertSee('خان يونس ⇄ غزة (عبر شارع الرشيد)');
         $response->assertSee('مواصي خان يونس - شارع الرشيد');
     }

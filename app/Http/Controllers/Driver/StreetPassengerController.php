@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 class StreetPassengerController extends Controller
 {
     /**
-     * Today's street passengers, and what the driver's other passengers paid today.
+     * Today's street passengers, where the riders of today's route get on and off, and what all other passengers paid today.
      */
     public function index(Request $request): JsonResponse
     {
@@ -49,6 +49,17 @@ class StreetPassengerController extends Controller
                 ->get()
                 ->map($this->forDriver(...)),
             'free_seats' => $driver->vehicle ? $this->seats($driver->vehicle)['free'] : null,
+            'rides' => Booking::query()
+                ->where('route_id', $driver->todaysRoute()?->id)
+                ->whereIn('status', [...Booking::TAKING_SEATS, 'completed'])
+                ->onDay($today)
+                ->get()
+                ->map(fn (Booking $booking): array => [
+                    'from' => $booking->pickup_stop,
+                    'to' => $booking->dropoff_stop,
+                    'seats' => $booking->seats,
+                    'status' => $booking->status,
+                ]),
             'app' => [
                 'passengers' => (int) $app->sum('seats'),
                 'ils' => round((float) $app->sum('fare_ils'), 2),

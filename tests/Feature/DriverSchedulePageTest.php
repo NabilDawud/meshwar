@@ -88,23 +88,18 @@ class DriverSchedulePageTest extends TestCase
         $response = $this->actingAs($this->driver)->get('/driver/schedule');
 
         $response->assertStatus(200);
-        $response->assertSee('جدول مواعيد ومسارات الأسبوع');
+        $response->assertSee('جدول الأسبوع');
         $response->assertSee('خانيونس - رفح عبر البحر');
         $response->assertSee('تطبيق مواعيد السبت على باقي أيام العمل');
     }
 
-    public function test_driver_dashboard_renders_with_schedule_summary(): void
+    public function test_driver_dashboard_leads_to_the_schedule(): void
     {
         $response = $this->actingAs($this->driver)->get('/driver');
 
         $response->assertStatus(200);
-        $response->assertSee('جدول ومواعيد العمل الأسبوعية');
         $response->assertSee('/driver/schedule');
-        $response->assertSee('لوحة قيادة السائق');
-        // Verify day abbreviations without the "الـ" prefix are present
-        $response->assertSee('سب');
-        $response->assertSee('أح');
-        $response->assertSee('جم');
+        $response->assertSee('لوحة السائق');
     }
 
     public function test_driver_dashboard_renders_on_workday_and_holiday(): void
@@ -113,13 +108,13 @@ class DriverSchedulePageTest extends TestCase
         $this->travelTo(now()->next('Monday'));
         $workdayRes = $this->actingAs($this->driver)->get('/driver');
         $workdayRes->assertStatus(200);
-        $workdayRes->assertSee('المسار المعتمد لدوام اليوم');
+        $workdayRes->assertSee('أول رحلة الإثنين الساعة');
 
         // Test on Friday (weekly day off)
         $this->travelTo(now()->next('Friday'));
         $fridayRes = $this->actingAs($this->driver)->get('/driver');
         $fridayRes->assertStatus(200);
-        $fridayRes->assertSee('إجازة أسبوعية');
+        $fridayRes->assertSee('الجمعة إجازة في جدولك');
 
         $this->travelBack();
     }
@@ -133,7 +128,7 @@ class DriverSchedulePageTest extends TestCase
 
         $response = $this->actingAs($newDriver)->get('/driver');
         $response->assertStatus(200);
-        $response->assertSee('بناء خط السير الآن');
+        $response->assertSee('اختر خط سيرك ومحطاتك');
     }
 
     public function test_weekly_schedule_helper_includes_short_names_and_abbreviations(): void

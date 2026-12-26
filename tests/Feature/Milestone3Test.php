@@ -18,7 +18,7 @@ class Milestone3Test extends TestCase
     {
         $responseHome = $this->get('/');
         $responseHome->assertStatus(200)
-            ->assertSee('بحث في رحلات ومركبات غزة')
+            ->assertSee('مركبات غزة')
             ->assertSee('rider-map');
 
         $responseRides = $this->get('/rides');

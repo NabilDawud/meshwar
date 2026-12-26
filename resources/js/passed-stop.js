@@ -1,8 +1,6 @@
 import { gazaDay } from './gaza-time.js';
+import { OLD_POSITION } from './route-line.js';
 import { ageText } from './saved-copy.js';
-
-/** After this long the vehicle may have turned round, so its place says nothing about where it goes. */
-const OLD_POSITION = 15 * 60000;
 
 /**
  * What to ask a rider who books from a stop the vehicle has already passed, or null when there is nothing to ask. The

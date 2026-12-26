@@ -111,7 +111,7 @@ class RouteDriftService
                 title: 'المركبة ابتعدت عن خطها',
                 message: "ابتعدت مركبة السائق {$route->driver->name} عن خط «{$route->name}». اتصل بالسائق من صفحة حجوزاتك لتتأكد من رحلتك.",
                 type: 'location',
-                icon: '⚠️',
+                icon: 'warn',
                 actionUrl: route('rider.bookings'),
                 extra: ['booking_id' => $booking->id, 'event' => 'left_route']
             ));

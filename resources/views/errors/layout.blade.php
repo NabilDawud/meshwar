@@ -5,43 +5,39 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title') | مشوار</title>
     <style>
-        :root { color-scheme: light dark; }
+        /* The colours of resources/css/app.css, written out because this page also has to work when the built files don't */
+        :root { color-scheme: light dark; --ground: #F3F7F6; --ink: #10292B; --soft: #4A6264; --road: #0B5C57; --on-road: #FFFFFF; }
         * { box-sizing: border-box; }
         body {
             margin: 0;
             min-height: 100vh;
-            display: grid;
-            place-items: center;
-            padding: 1.5rem;
+            padding: 20vh 1rem 1rem;
             font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
-            background: #f8fafc;
-            color: #0f172a;
-            text-align: center;
+            background: var(--ground);
+            color: var(--ink);
         }
-        main { max-width: 32rem; }
+        main { max-width: 30rem; margin: 0 auto; }
         .code {
             margin: 0;
             font-size: 4rem;
             font-weight: 800;
             line-height: 1;
-            color: #0f766e;
+            color: var(--road);
         }
         h1 { margin: 1rem 0 0.5rem; font-size: 1.75rem; }
-        p { margin: 0; line-height: 1.9; color: #475569; }
+        p { margin: 0; line-height: 1.7; color: var(--soft); }
         a {
             display: inline-block;
             margin-top: 1.5rem;
-            padding: 0.625rem 1.25rem;
-            border-radius: 9999px;
-            background: #0f766e;
-            color: #fff;
+            padding: 0.75rem 1.25rem;
+            border-radius: 12px;
+            background: var(--road);
+            color: var(--on-road);
             font-weight: 700;
             text-decoration: none;
         }
-        a:hover, a:focus-visible { background: #115e59; }
         @media (prefers-color-scheme: dark) {
-            body { background: #020617; color: #f1f5f9; }
-            p { color: #cbd5e1; }
+            :root { --ground: #0D1D20; --ink: #E9F2F1; --soft: #A5BBBB; --road: #7CD9CC; --on-road: #0A2426; }
         }
     </style>
 </head>

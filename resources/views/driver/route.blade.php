@@ -2,310 +2,125 @@
 
 @section('title', ($route ? 'خط السير والمحطات' : 'خط سير جديد').' - مشوار')
 
+@php
+    $allRoutes ??= collect();
+    $primaryRoute = $allRoutes->firstWhere('is_active', true) ?? $allRoutes->first();
+    $isNew = request()->has('new') || ! $route;
+@endphp
+
 @section('content')
-<div class="p-4 flex flex-col gap-4" x-data="routeBuilder({
+<div class="flex flex-col" x-data="routeBuilder({
     existingRoute: @js($route),
     existingStops: @js($route->stops ?? [])
 })">
     @include('layouts.unsaved-draft')
 
-    <!-- Header -->
-    <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-        <a href="{{ route('driver.dashboard') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
-            <span>→</span>
-            <span>العودة للوحة القيادة</span>
-        </a>
-        <div class="flex items-center gap-2">
-            @if($route)
-                <a href="{{ route('driver.route', ['new' => 1]) }}" class="px-3 py-1 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-xl text-xs font-bold transition hover:bg-amber-100">
-                    + مسار جديد
+    <h1 class="px-4 pt-3 pb-2 text-xl font-extrabold">{{ $isNew ? 'خط سير جديد' : 'خط السير والمحطات' }}</h1>
+
+    @if($allRoutes->isNotEmpty())
+        <nav aria-label="خطوطك" class="px-4 pb-3 flex flex-col gap-2">
+            @foreach($allRoutes as $r)
+                <a href="{{ route('driver.route', ['route_id' => $r->id]) }}" @if(! $isNew && $route->id === $r->id) aria-current="page" @endif class="choice justify-between text-start aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-ground">
+                    <span>{{ $r->name }}</span>
+                    @if($primaryRoute->id === $r->id)
+                        <span class="shrink-0 text-sm">الرئيسي</span>
+                    @endif
                 </a>
-            @endif
-            <h1 class="text-base font-black text-slate-800 dark:text-slate-100" x-text="isNewRoute ? 'رسم مسار خط جديد' : 'تعديل مسار الخط والمحطات'"></h1>
-        </div>
-    </div>
-
-    <!-- Route Switcher (Select which route to view and edit) -->
-    @if(isset($allRoutes) && $allRoutes->isNotEmpty())
-        @php
-            $primaryRoute = $allRoutes->firstWhere('is_active', true) ?? $allRoutes->first();
-        @endphp
-        <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between">
-                <h2 class="text-[11px] font-bold text-slate-500 dark:text-slate-400">مساراتك المسجلة (اضغط لاختيار المسار وتعديله):</h2>
-                <span class="text-[10px] text-teal-600 dark:text-teal-400 font-bold" x-text="counted({{ $allRoutes->count() }}, 'routes')"></span>
-            </div>
-
-            <!-- Responsive Wrap Grid (Never overflows screen) -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                @foreach($allRoutes as $r)
-                    @php
-                        $isSelected = ($route && $route->id === $r->id && !request()->has('new'));
-                        $isPrimary = ($primaryRoute && $primaryRoute->id === $r->id);
-                    @endphp
-                    <a 
-                        href="{{ route('driver.route', ['route_id' => $r->id]) }}"
-                        class="p-3 rounded-2xl text-xs font-bold transition flex items-center justify-between border {{ $isSelected ? 'bg-teal-600 text-white border-teal-600 shadow-sm ring-2 ring-teal-500/20' : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-teal-500' }}"
-                    >
-                        <div class="flex items-center gap-2 min-w-0">
-                            <span class="text-base shrink-0">📍</span>
-                            <span class="truncate">{{ $r->name }}</span>
-                        </div>
-                        <div class="flex items-center gap-1.5 shrink-0">
-                            @if($isPrimary)
-                                <span class="text-[10px] px-2 py-0.5 rounded-full {{ $isSelected ? 'bg-white/20 text-white font-black' : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300' }}">الرئيسي</span>
-                            @endif
-                            @if($isSelected)
-                                <span class="text-[11px] font-black">✓ قيد التعديل</span>
-                            @endif
-                        </div>
-                    </a>
-                @endforeach
-
-                <a 
-                    href="{{ route('driver.route', ['new' => 1]) }}"
-                    class="p-3 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 border-2 border-dashed {{ request()->has('new') ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'border-amber-400 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 hover:bg-amber-100' }}"
-                >
-                    <span class="text-base">➕</span>
-                    <span>رسم مسار خط جديد</span>
-                </a>
-            </div>
-        </div>
+            @endforeach
+            <a href="{{ route('driver.route', ['new' => 1]) }}" @if($isNew) aria-current="page" @endif class="choice aria-[current=page]:border-ink aria-[current=page]:bg-ink aria-[current=page]:text-ground"><x-icon name="plus" class="size-5" /> خط جديد</a>
+        </nav>
     @endif
 
     @include('driver.closed-stops-notice')
 
-    <!-- Gaza Gazetteer Info Banner -->
-    <div class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
-        <span class="text-xl">📍</span>
-        <div class="flex-1 leading-relaxed">
-            اختر محطات خطك من القائمة بالترتيب الذي تمر به، من أول محطة إلى آخر محطة. لا تكررها لطريق العودة.
+    <section aria-labelledby="stops-title" class="part border-t flex flex-col gap-3">
+        <div>
+            <h2 id="stops-title" class="text-lg font-extrabold">المحطات والأجرة</h2>
+            <p class="text-sm text-soft">رتّب المحطات كما تمر بها، من أول محطة إلى آخر محطة، ولا تكررها لطريق العودة. اكتب عند كل محطة أجرة المقطع من المحطة السابقة إليها فقط.</p>
         </div>
-    </div>
 
-    <!-- Interactive Gaza Map -->
-    <div class="flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-            <h2 class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                محطات خطك على الخريطة
-            </h2>
-            <span class="text-[11px] text-teal-600 dark:text-teal-400 font-bold" x-text="counted(stops.length, 'stops')"></span>
-        </div>
-        
-        <div class="relative w-full h-64 sm:h-80 rounded-2xl overflow-hidden border-2 border-slate-200 dark:border-slate-700 shadow-inner bg-slate-100 dark:bg-slate-800">
-            <div id="gaza-map" class="w-full h-full"></div>
-            <p x-show="mapFailed" x-cloak role="status" class="absolute inset-0 flex items-center justify-center p-6 text-center text-sm font-bold text-slate-600 dark:text-slate-300">لم نتمكن من تحميل الخريطة. باقي الصفحة يعمل بدونها.</p>
-        </div>
-    </div>
+        <p x-show="stops.length === 0" class="font-semibold">لم تختر أي محطة بعد. تحتاج إلى محطتين على الأقل.</p>
 
-    <!-- Gazetteer Quick Selector -->
-    <div class="flex flex-col gap-1.5">
-        <label for="new-stop" class="font-bold text-xs text-slate-700 dark:text-slate-200 flex items-center gap-1">
-            <span aria-hidden="true">➕</span>
-            <span>إضافة محطة:</span>
-        </label>
-        <div class="flex gap-2">
-            <select 
-                id="new-stop"
-                x-model="selectedLandmarkId" 
-                @change="stopProblem = null" 
-                class="flex-1 min-w-0 h-12 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
-            >
-                <option value="">-- اختر محطة --</option>
-                @include('rides.stop-options', ['value' => 'id'])
-            </select>
-            <button 
-                type="button" 
-                @click="addSelectedLandmark"
-                :disabled="!selectedLandmarkId"
-                class="px-4 h-12 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white text-xs font-bold rounded-2xl transition active:scale-95"
-            >
-                إضافة
-            </button>
-        </div>
-        <p x-show="stopProblem" x-cloak x-text="stopProblem" role="alert" class="text-sm font-bold leading-relaxed text-rose-700 dark:text-rose-300"></p>
-    </div>
-
-    @include('rides.near-danger-note')
-
-    <!-- Ordered Stops List with Leg Fares -->
-    <div class="flex flex-col gap-2">
-        <h2 class="font-bold text-xs text-slate-700 dark:text-slate-200">
-            ترتيب محطات الخط وأجرة كل مقطع (₪)
-        </h2>
-        <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">اكتب عند كل محطة أجرة المقطع من المحطة السابقة إليها فقط. يدفع الراكب مجموع المقاطع التي يركبها.</p>
-
-        <div class="flex flex-col gap-2" x-show="stops.length > 0">
+        <ol x-show="stops.length > 0" class="border-t border-edge">
             <template x-for="(stop, index) in stops" :key="index">
-                <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-2 shadow-sm">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2">
-                            <span class="w-6 h-6 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 flex items-center justify-center font-bold text-xs" x-text="index + 1"></span>
-                            <span class="font-bold text-xs sm:text-sm text-slate-800 dark:text-slate-100" x-text="stopLabel(stop)"></span>
-                        </div>
-                        <div class="flex items-center gap-1">
-                            <!-- Move Up -->
-                            <button 
-                                type="button" 
-                                @click="moveStop(index, -1)" 
-                                :disabled="index === 0"
-                                :aria-label="'قدّم ' + stop.name"
-                                class="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs disabled:opacity-30 hover:bg-slate-200"
-                            >
-                                ▲
-                            </button>
-                            <!-- Move Down -->
-                            <button 
-                                type="button" 
-                                @click="moveStop(index, 1)" 
-                                :disabled="index === stops.length - 1"
-                                :aria-label="'أخّر ' + stop.name"
-                                class="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-700 text-xs disabled:opacity-30 hover:bg-slate-200"
-                            >
-                                ▼
-                            </button>
-                            <!-- Delete -->
-                            <button 
-                                type="button" 
-                                @click="removeStop(index)" 
-                                :aria-label="'احذف ' + stop.name"
-                                class="w-7 h-7 rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 text-xs hover:bg-rose-100"
-                            >
-                                ✕
-                            </button>
+                <li class="py-2 border-b border-edge flex flex-col gap-1">
+                    <p class="flex items-center gap-2 font-bold"><span class="w-6 shrink-0 text-soft" x-text="index + 1"></span> <span x-text="stopLabel(stop)"></span></p>
+                    <div class="flex items-center justify-between gap-2">
+                        <p x-show="index === 0" class="text-sm text-soft">أول محطة</p>
+                        <label x-show="index > 0" class="flex items-center gap-2 text-sm text-soft">
+                            الأجرة إليها
+                            <input type="text" inputmode="decimal" autocomplete="off" x-model="stop.fare_ils" :aria-label="'أجرة المقطع من المحطة السابقة إلى ' + stop.name" placeholder="0" class="field w-16 px-1 text-center font-bold">
+                            ₪
+                        </label>
+                        <div class="flex">
+                            <button type="button" @click="moveStop(index, -1)" :disabled="index === 0" :aria-label="'قدّم ' + stop.name" class="icon-button"><x-icon name="down" class="rotate-180" /></button>
+                            <button type="button" @click="moveStop(index, 1)" :disabled="index === stops.length - 1" :aria-label="'أخّر ' + stop.name" class="icon-button"><x-icon name="down" /></button>
+                            <button type="button" @click="removeStop(index)" :aria-label="'احذف ' + stop.name" class="icon-button text-warn"><x-icon name="close" /></button>
                         </div>
                     </div>
-
-                    <!-- Leg Fare Input -->
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs">
-                        <span class="text-slate-500 dark:text-slate-400">
-                            <span x-show="index === 0">نقطة الانطلاق الأولى</span>
-                            <span x-show="index > 0">أجرة المقطع من المحطة السابقة:</span>
-                        </span>
-                        <div class="flex items-center gap-1.5" x-show="index > 0">
-                            <input 
-                                type="text" 
-                                inputmode="decimal" 
-                                x-model="stop.fare_ils" 
-                                :aria-label="'أجرة المقطع من المحطة السابقة إلى ' + stop.name" 
-                                placeholder="0" 
-                                class="w-20 h-11 px-2 text-center rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 font-bold text-teal-700 dark:text-teal-300 text-base focus:border-teal-500 focus:outline-none"
-                            >
-                            <span class="font-bold text-slate-500">₪</span>
-                        </div>
-                    </div>
-                </div>
+                </li>
             </template>
+        </ol>
+
+        <div class="flex flex-col gap-1">
+            <label for="new-stop" class="font-bold">أضف محطة</label>
+            <div class="flex gap-2">
+                <select id="new-stop" x-model="selectedLandmarkId" @change="stopProblem = null" class="field flex-1">
+                    <option value="">اختر محطة</option>
+                    @include('rides.stop-options', ['value' => 'id'])
+                </select>
+                <button type="button" @click="addSelectedLandmark" :disabled="!selectedLandmarkId" class="button-second shrink-0">أضفها</button>
+            </div>
+            <p x-show="stopProblem" x-cloak x-text="stopProblem" role="alert" class="font-bold text-warn"></p>
         </div>
 
-        <p x-show="stops.length > 1" class="p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-3 text-sm font-bold text-teal-900 dark:text-teal-100">
+        <p x-show="stops.length > 1" class="flex items-center justify-between gap-3 font-bold">
             <span>أجرة الخط كاملاً، من أول محطة إلى آخرها:</span>
-            <span class="shrink-0" x-text="wholeFare() === null ? 'اكتب الأجرة بالأرقام' : wholeFare() + ' ₪'"></span>
+            <span class="shrink-0 text-lg" x-text="wholeFare() === null ? 'اكتب الأجرة بالأرقام' : wholeFare() + ' ₪'"></span>
         </p>
 
-        <div x-show="stops.length === 0" class="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
-            لم تختر أي محطات بعد. اختر نقطتين على الأقل من القائمة أعلاه لبناء المسار.
-        </div>
-    </div>
+        @include('rides.near-danger-note')
+    </section>
 
-    <!-- Route Details Form -->
-    <div class="flex flex-col gap-3.5 bg-white dark:bg-slate-800 p-4 rounded-3xl border border-slate-200 dark:border-slate-700">
-        <!-- Route Name -->
-        <div class="flex flex-col gap-1.5">
-            <label for="routeName" class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                اسم خط السير
-            </label>
-            <input 
-                type="text" 
-                id="routeName" 
-                x-model="routeName" 
-                placeholder="مثال: خان يونس ⇄ غزة (شارع الرشيد)"
-                aria-describedby="route-name-note"
-                class="w-full h-12 px-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
-            >
-            <p id="route-name-note" class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">إن تركته فارغاً نكتب أول محطة وآخر محطة.</p>
+    <section aria-label="خطك على الخريطة" class="relative h-64 border-b border-edge">
+        <div id="gaza-map" class="w-full h-full"></div>
+        <p x-show="mapFailed" x-cloak role="status" class="absolute inset-0 flex items-center justify-center p-6 text-center">لم نتمكن من تحميل الخريطة. باقي الصفحة يعمل بدونها.</p>
+    </section>
+
+    <section aria-label="تفاصيل الخط" class="part flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+            <label for="routeName" class="font-bold">اسم خط السير</label>
+            <input type="text" id="routeName" x-model="routeName" placeholder="مثال: خان يونس ⇄ غزة (شارع الرشيد)" aria-describedby="route-name-note" class="field">
+            <p id="route-name-note" class="text-sm text-soft">إن تركته فارغاً نكتب أول محطة وآخر محطة.</p>
         </div>
 
-        <!-- First Trip Time -->
-        <div class="flex flex-col gap-1.5">
-            <label for="tripTime" class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                توقيت أول رحلة صباحية
-            </label>
-            <input 
-                type="time" 
-                id="tripTime" 
-                x-model="firstTripTime" 
-                class="w-full h-12 px-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-sm font-mono focus:border-teal-500 focus:outline-none"
-            >
-        </div>
+        <label class="flex flex-col gap-1 font-bold">
+            أول رحلة في اليوم
+            <select @change="firstTripTime = $event.target.value" class="field">
+                <template x-for="time in timeChoices(15, firstTripTime)" :key="time">
+                    <option :value="time" :selected="time === firstTripTime" x-text="time"></option>
+                </template>
+            </select>
+        </label>
 
-        <!-- Route Direction Type (Two-way vs One-way) -->
-        <div class="flex flex-col gap-1.5">
-            <h2 class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                هل تعود من الطريق نفسها؟
-            </h2>
+        <div role="group" aria-labelledby="way-back-title" class="flex flex-col gap-1">
+            <h2 id="way-back-title" class="font-bold">هل تعود من الطريق نفسها؟</h2>
             <div class="grid grid-cols-2 gap-2">
-                <button 
-                    type="button" 
-                    @click="isTwoWay = true"
-                    :class="isTwoWay ? 'bg-teal-600 text-white font-bold border-teal-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
-                    class="py-3 px-3 rounded-2xl border text-xs flex flex-col items-center gap-1 transition active:scale-95"
-                >
-                    <span class="text-base">⇄</span>
-                    <span class="font-bold">ذهاب وإياب</span>
-                    <span class="text-[10px] opacity-80">يخدم كلا الاتجاهين</span>
-                </button>
-                <button 
-                    type="button" 
-                    @click="isTwoWay = false"
-                    :class="!isTwoWay ? 'bg-teal-600 text-white font-bold border-teal-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
-                    class="py-3 px-3 rounded-2xl border text-xs flex flex-col items-center gap-1 transition active:scale-95"
-                >
-                    <span class="text-base">←</span>
-                    <span class="font-bold">اتجاه واحد فقط</span>
-                    <span class="text-[10px] opacity-80">اتجاه الانطلاق فقط</span>
-                </button>
+                <button type="button" @click="isTwoWay = true" :aria-pressed="isTwoWay" class="choice">نعم، ذهاب وإياب</button>
+                <button type="button" @click="isTwoWay = false" :aria-pressed="!isTwoWay" class="choice">لا، اتجاه واحد فقط</button>
             </div>
         </div>
+    </section>
 
-        <!-- Submit, Set Primary, and Delete Actions -->
-        <div class="flex items-center gap-2">
-            <button 
-                type="button" 
-                @click="saveRoute" 
-                :disabled="stops.length < 2 || isSubmitting"
-                class="flex-1 min-h-[48px] bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold rounded-2xl text-sm transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-40"
-            >
-                <span x-show="!isSubmitting">حفظ مسار الخط والمحطات 💾</span>
-                <span x-show="isSubmitting">جاري الحفظ...</span>
-            </button>
+    <div class="p-4 flex flex-col gap-2.5">
+        <button type="button" @click="saveRoute" :disabled="stops.length < 2 || isSubmitting" class="button" x-text="isSubmitting ? 'نحفظ الخط...' : 'احفظ خط السير'">احفظ خط السير</button>
 
-            @if(isset($allRoutes) && $allRoutes->count() > 1 && $route && $route->id !== ($primaryRoute?->id ?? null))
-                <button 
-                    type="button" 
-                    @click="makePrimary" 
-                    :disabled="isSubmitting"
-                    class="px-3.5 min-h-[48px] bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-2xl text-xs font-bold transition active:scale-95 flex items-center gap-1.5 shrink-0"
-                    aria-label="اجعله المسار الرئيسي"
-                >
-                    <span>⭐️</span>
-                    <span class="hidden sm:inline">تعيين كرئيسي</span>
-                </button>
+        @if($allRoutes->count() > 1 && ! $isNew)
+            @if($route->id !== $primaryRoute->id)
+                <button type="button" @click="makePrimary" :disabled="isSubmitting" class="button-second">اجعله الخط الرئيسي</button>
             @endif
-
-            @if(isset($allRoutes) && $allRoutes->count() > 1 && $route)
-                <button 
-                    type="button" 
-                    @click="deleteRoute" 
-                    :disabled="isSubmitting"
-                    class="px-4 min-h-[48px] bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 rounded-2xl text-xs font-bold transition active:scale-95 flex items-center gap-1.5 shrink-0"
-                    aria-label="حذف هذا المسار"
-                >
-                    <span>🗑️</span>
-                    <span class="hidden sm:inline">حذف المسار</span>
-                </button>
-            @endif
-        </div>
+            <button type="button" @click="deleteRoute" :disabled="isSubmitting" class="button-stop">احذف هذا الخط</button>
+        @endif
     </div>
 </div>
 
@@ -391,7 +206,7 @@ function routeBuilder(init) {
             this.stops.forEach((stop, idx) => {
                 const el = document.createElement('div');
                 el.setAttribute('aria-label', `${idx + 1}. ${stop.name}`);
-                el.className = 'w-7 h-7 rounded-full bg-teal-600 text-white font-bold text-xs flex items-center justify-center border-2 border-white shadow-md';
+                el.className = 'before:absolute before:-inset-2 w-7 h-7 rounded-full bg-road text-on-road font-bold text-sm flex items-center justify-center border border-white';
                 el.innerText = idx + 1;
 
                 const marker = new mapTools.Marker({ element: el })

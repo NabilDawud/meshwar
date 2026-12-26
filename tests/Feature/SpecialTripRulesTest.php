@@ -16,7 +16,7 @@ class SpecialTripRulesTest extends TestCase
     use CreatesTransitData;
     use RefreshDatabase;
 
-    private const string NEW_REQUEST = 'طلب مشوار خاص على خطك 🚕';
+    private const string NEW_REQUEST = 'طلب مشوار خاص على خطك';
 
     public function test_driver_whose_route_passes_both_places_is_told_about_a_new_request_once(): void
     {

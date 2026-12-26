@@ -169,4 +169,22 @@ class RiderCancellingTest extends TestCase
 
         $response->assertOk()->assertJsonPath('bookings.0.can_cancel', true)->assertJsonPath('bookings.1.can_cancel', false);
     }
+
+    public function test_rider_sees_the_line_of_a_coming_booking_only(): void
+    {
+        $rider = $this->createRider();
+        $route = $this->createRoute($this->createDriver());
+        $this->createBooking($rider, $route, ['status' => 'completed']);
+        $this->travel(1)->minutes();
+        $this->createBooking($rider, $route);
+
+        $response = $this->actingAs($rider)->getJson('/api/rider/bookings');
+
+        $response->assertOk()
+            ->assertJsonPath('bookings.0.route.is_two_way', true)
+            ->assertJsonPath('bookings.0.route.active_direction', 'outbound')
+            ->assertJsonPath('bookings.0.route.stops.*.name', ['دير البلح', 'دوار النصيرات', 'ميناء غزة'])
+            ->assertJsonMissingPath('bookings.0.route.stops.0.lat')
+            ->assertJsonPath('bookings.1.route.stops', []);
+    }
 }
