@@ -95,6 +95,14 @@ class DriverRoute extends Model
     }
 
     /**
+     * Drivers type "<->" for a route that goes both ways, and riders see a sign they know.
+     */
+    protected function name(): Attribute
+    {
+        return Attribute::get(fn (?string $name): ?string => $name === null ? null : str_replace('<->', '⇄', $name));
+    }
+
+    /**
      * The stops people can use now, with their fares added up. A closed stop stays saved, so it comes back when it opens again.
      *
      * @return Attribute<list<mixed>, never>

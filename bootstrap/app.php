@@ -10,6 +10,7 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -47,4 +48,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
             return response()->json(['ok' => false, 'error' => $reason, 'message' => $reason], 429, $exception->getHeaders());
         });
+
+        // While developing, the answer keeps the details of what went wrong
+        $exceptions->respond(fn (Response $response, Throwable $exception, Request $request): Response => $request->is('api/*') && $response->getStatusCode() === 500 && ! config('app.debug')
+            ? response()->json(['ok' => false, 'message' => 'حدث خطأ في مشوار. حاول مرة أخرى بعد قليل.'], 500)
+            : $response);
     })->create();

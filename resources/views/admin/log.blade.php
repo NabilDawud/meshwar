@@ -1,5 +1,7 @@
 @extends('admin.frame')
 
+@section('title', 'سجل الإدارة - مشوار')
+
 @section('admin')
 @if($actions->isEmpty())
     <p class="p-6 text-center text-sm leading-relaxed text-slate-600 dark:text-slate-300">لا توجد تغييرات بعد. كل تغيير على محطة أو حساب يُكتب هنا، ولا يمكن تعديله أو حذفه.</p>

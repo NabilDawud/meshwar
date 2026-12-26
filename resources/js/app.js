@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import { isAtBottom, mergeMessages, waitingMessages } from './chat-messages.js';
+import { counted } from './counted.js';
 import { gazaClock, gazaDay } from './gaza-time.js';
 import { News, showAlert } from './news.js';
 import { acceptArabicDigits, addAmounts, fareBetween, fareText, readAmount } from './numbers.js';
@@ -50,6 +51,7 @@ window.waitingPanel = waitingPanel;
 window.streetPassengers = streetPassengers;
 window.passedStopQuestion = passedStopQuestion;
 window.stopGroups = stopGroups;
+window.counted = counted;
 window.gazaClock = gazaClock;
 window.gazaDay = gazaDay;
 window.fareBetween = fareBetween;

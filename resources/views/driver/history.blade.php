@@ -26,7 +26,6 @@
             <span class="text-[10px] text-slate-400 font-bold">الرحلات المنجزة</span>
             <div class="flex items-baseline justify-center gap-0.5">
                 <span class="text-xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="stats.total_completed_trips ?? '—'"></span>
-                <span class="text-[10px] text-slate-500">رحلة</span>
             </div>
         </div>
 
@@ -45,7 +44,7 @@
                 <span class="text-amber-500 text-xs">★</span>
                 <span class="text-xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="stats.ratings_count > 0 ? stats.average_rating : '—'"></span>
             </div>
-            <span class="text-[9px] text-slate-400" x-text="'(' + (stats.ratings_count || 0) + ' تقييم)'"></span>
+            <span class="text-[9px] text-slate-400" x-text="counted(stats.ratings_count || 0, 'ratings')"></span>
         </div>
     </div>
 
@@ -74,7 +73,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="trip.origin"></span>
-                            <span class="text-slate-400 text-xs">➔</span>
+                            <span x-show="trip.destination" class="text-slate-400 text-xs">←</span>
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="trip.destination"></span>
                         </div>
                         <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">

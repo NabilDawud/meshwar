@@ -1,5 +1,7 @@
 @extends('admin.frame')
 
+@section('title', 'محطات الإدارة - مشوار')
+
 @section('admin')
 @foreach($groups as $status => $stops)
     <section class="flex flex-col gap-2">

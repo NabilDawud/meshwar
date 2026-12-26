@@ -53,6 +53,22 @@ class OwnFilesTest extends TestCase
         $this->assertSame([], $borrowing);
     }
 
+    public function test_phones_get_icons_they_can_draw(): void
+    {
+        $icons = collect(File::json(public_path('manifest.json'))['icons']);
+
+        foreach ($icons as $icon) {
+            [$width, $height, $type] = getimagesize(public_path($icon['src']));
+
+            $this->assertSame($icon['sizes'], "{$width}x{$height}");
+            $this->assertSame(IMAGETYPE_PNG, $type);
+        }
+        $this->assertEqualsCanonicalizing(['192x192 any', '512x512 any', '512x512 maskable'], $icons->map(fn (array $icon): string => "{$icon['sizes']} {$icon['purpose']}")->all());
+        $this->get('/')->assertSee('<link rel="apple-touch-icon" href="/images/icon-180.png">', false);
+        $this->assertSame([180, 180, IMAGETYPE_PNG], array_slice(getimagesize(public_path('images/icon-180.png')), 0, 3));
+        $this->assertSame([32, 32, IMAGETYPE_ICO], array_slice(getimagesize(public_path('favicon.ico')), 0, 3));
+    }
+
     /**
      * @return list<string>
      */

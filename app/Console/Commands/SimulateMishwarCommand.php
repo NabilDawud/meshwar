@@ -134,7 +134,7 @@ class SimulateMishwarCommand extends Command
                 $currentLat = round($activeStop['lat'] + $latJitter, 5);
                 $currentLng = round($activeStop['lng'] + $lngJitter, 5);
 
-                $routeName = $stops[0]['name'].' <-> '.$stops[count($stops) - 1]['name'];
+                $routeName = $stops[0]['name'].' ⇄ '.$stops[count($stops) - 1]['name'];
 
                 $route = DriverRoute::updateOrCreate(
                     ['driver_id' => $driver->id],

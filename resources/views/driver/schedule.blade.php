@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'جدول الأسبوع - مشوار')
+
 @section('content')
 <div class="p-4 flex flex-col gap-4 pb-24" x-data="driverSchedulePage({
     routes: @js($routes),
@@ -10,7 +12,7 @@
     <div class="bg-gradient-to-l from-teal-700 to-teal-800 text-white p-5 rounded-3xl shadow-sm flex flex-col gap-3">
         <div class="flex items-center justify-between">
             <a href="{{ route('driver.dashboard') }}" class="text-xs font-bold px-3 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white transition flex items-center gap-1">
-                <span>➔</span>
+                <span>→</span>
                 <span>العودة للوحة القيادة</span>
             </a>
             <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-white/20 text-teal-100">
@@ -59,7 +61,7 @@
             <span x-text="toastType === 'error' ? '⚠️' : '✅'"></span>
             <span x-text="toastMessage"></span>
         </span>
-        <button type="button" @click="toastMessage = null" class="text-xs px-2 font-black">✕</button>
+        <button type="button" @click="toastMessage = null" aria-label="إخفاء" class="text-xs px-2 font-black">✕</button>
     </div>
 
     <!-- Missing Routes Warning -->
@@ -127,7 +129,7 @@
                     <!-- Route Selection (Touch Pills - No broken select dropdowns) -->
                     <div class="flex flex-col gap-1.5">
                         <div class="flex items-center justify-between">
-                            <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400">خط السير لهذا اليوم:</label>
+                            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">خط السير لهذا اليوم:</span>
                             <a href="{{ route('driver.route', ['new' => 1]) }}" class="text-[10px] text-teal-600 dark:text-teal-400 font-bold hover:underline">
                                 + إضافة مسار
                             </a>
@@ -173,11 +175,12 @@
 
                     <!-- Shift Hours Grid (Strict 2-Column Responsive Layout - Zero Overflow) -->
                     <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60">
-                        <label class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1.5">مواعيد الرحلات:</label>
+                        <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-1.5">مواعيد الرحلات:</span>
                         <div class="grid grid-cols-2 gap-2.5">
                             <div class="flex flex-col gap-1 min-w-0">
-                                <span class="text-[10px] font-bold text-slate-400">أول رحلة:</span>
+                                <label :for="'first-trip-' + s.day_of_week" class="text-[10px] font-bold text-slate-400">أول رحلة:</label>
                                 <input 
+                                    :id="'first-trip-' + s.day_of_week" 
                                     type="time" 
                                     x-model="s.start_time" 
                                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
@@ -185,8 +188,9 @@
                             </div>
 
                             <div class="flex flex-col gap-1 min-w-0">
-                                <span class="text-[10px] font-bold text-slate-400">آخر رحلة:</span>
+                                <label :for="'last-trip-' + s.day_of_week" class="text-[10px] font-bold text-slate-400">آخر رحلة:</label>
                                 <input 
+                                    :id="'last-trip-' + s.day_of_week" 
                                     type="time" 
                                     x-model="s.end_time" 
                                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"

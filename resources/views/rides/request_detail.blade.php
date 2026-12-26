@@ -7,10 +7,10 @@
     <!-- Navigation Back -->
     <div class="flex items-center justify-between">
         <a href="{{ route('rides.requests') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1 hover:underline">
-            <span>➔</span>
+            <span>→</span>
             <span>العودة لطلبات المشاوير</span>
         </a>
-        <span class="text-xs text-slate-400 font-mono">طلب #{{ $id }}</span>
+        <h1 class="text-xs text-slate-600 dark:text-slate-300 font-bold">طلب مشوار خاص #{{ $id }}</h1>
     </div>
 
     @include('layouts.load-problem', ['reload' => 'fetchDetails()'])
@@ -18,7 +18,7 @@
     <!-- Success / Action Alert -->
     <div x-show="actionMessage" x-cloak class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-between">
         <span x-text="actionMessage"></span>
-        <button @click="actionMessage = null" class="px-2">✕</button>
+        <button @click="actionMessage = null" aria-label="إخفاء" class="px-2">✕</button>
     </div>
 
     <!-- Loading State -->
@@ -30,20 +30,20 @@
     <!-- Request Overview Card -->
     <template x-if="requestData">
         <div class="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-3 shadow-sm">
-            <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
+            <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
                     <span class="text-xl">🚕</span>
-                    <div>
-                        <div class="flex items-center gap-2">
+                    <div class="min-w-0 break-words">
+                        <div class="flex flex-wrap items-center gap-x-2">
                             <span class="font-black text-base text-slate-800 dark:text-slate-100" x-text="requestData.origin_name"></span>
-                            <span class="text-slate-400 text-xs">➔</span>
+                            <span class="text-slate-400 text-xs">←</span>
                             <span class="font-black text-base text-slate-800 dark:text-slate-100" x-text="requestData.destination_name"></span>
                         </div>
                         <span class="text-[11px] text-slate-400" x-text="'تاريخ النشر: ' + gazaDay(0, requestData.created_at)"></span>
                     </div>
                 </div>
 
-                <span class="text-xs px-2.5 py-1 rounded-full font-bold"
+                <span class="shrink-0 text-xs px-2.5 py-1 rounded-full font-bold"
                     :class="{
                         'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300': requestData.status === 'open',
                         'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300': requestData.status === 'accepted',
@@ -157,17 +157,17 @@
                             <div class="flex items-center gap-2">
                                 <span class="font-bold text-slate-700 dark:text-slate-300" x-text="offer.vehicle.type_arabic"></span>
                                 <span class="text-[10px] text-slate-400">·</span>
-                                <span class="text-slate-500" x-text="offer.vehicle.seat_count + ' مقاعد'"></span>
+                                <span class="text-slate-500" x-text="counted(offer.vehicle.seat_count, 'seats')"></span>
                             </div>
                             <span class="text-[11px] text-slate-400 font-mono" x-text="'لوحة: ' + offer.vehicle.license_plate"></span>
                         </div>
 
                         <!-- Recognition Photo -->
                         <template x-if="offer.vehicle.photo">
-                            <div class="relative group cursor-pointer" @click="selectedPhoto = offer.vehicle.photo">
+                            <button type="button" class="relative shrink-0" aria-label="تكبير صورة المركبة" @click="selectedPhoto = offer.vehicle.photo">
                                 <img :src="offer.vehicle.photo" alt="صورة المركبة" class="w-16 h-12 object-cover rounded-xl border border-slate-200 dark:border-slate-700">
                                 <span class="absolute bottom-0 right-0 bg-slate-900/70 text-[9px] text-white px-1 rounded-tl-md">معاينة</span>
-                            </div>
+                            </button>
                         </template>
                     </div>
                 </template>
@@ -194,7 +194,7 @@
                 </template>
 
                 <!-- Action Buttons: Call, Chat & Accept -->
-                <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex items-center gap-2">
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-2">
                     <!-- Tap-to-Call Driver (Always available to rider on offers) -->
                     <template x-if="offer.driver.phone">
                         <a :href="'tel:' + offer.driver.phone" class="px-3 py-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-800 text-xs font-bold rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-sm">
@@ -229,7 +229,7 @@
         <div @click.away="selectedPhoto = null" class="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl p-4 flex flex-col gap-3 shadow-2xl">
             <div class="flex items-center justify-between">
                 <span class="text-xs font-bold text-slate-700 dark:text-slate-200">صورة التعرف على المركبة</span>
-                <button @click="selectedPhoto = null" class="text-slate-400 font-bold p-1">✕</button>
+                <button @click="selectedPhoto = null" aria-label="إغلاق" class="text-slate-400 font-bold p-1">✕</button>
             </div>
             <img :src="selectedPhoto" alt="صورة المركبة" class="w-full h-64 object-cover rounded-2xl border border-slate-200 dark:border-slate-700">
         </div>

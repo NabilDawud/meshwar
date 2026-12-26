@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'لوحة السائق - مشوار')
+
 @section('content')
 @php
     $dayNames = [
@@ -64,7 +66,7 @@
     <!-- Dashboard Feedback Toast Notice -->
     <div x-show="dashboardToast" x-cloak class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center justify-between transition shadow-xs">
         <span x-text="dashboardToast"></span>
-        <button type="button" @click="dashboardToast = null" class="text-xs px-2 font-black">✕</button>
+        <button type="button" @click="dashboardToast = null" aria-label="إخفاء" class="text-xs px-2 font-black">✕</button>
     </div>
 
     @includeWhen($route && $vehicle, 'driver.street-passengers')
@@ -78,8 +80,8 @@
                     <span class="text-xs font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" x-text="statusArabic"></span>
                 </div>
                 <div class="flex items-center text-[10px] font-bold">
-                    <span x-show="syncState === 'syncing'" class="text-amber-600 dark:text-amber-400 animate-pulse">⚡ جاري المزامنة...</span>
-                    <span x-show="syncState === 'synced'" class="text-teal-600 dark:text-teal-400">✓ متزامن</span>
+                    <span x-show="syncState === 'syncing'" class="text-amber-600 dark:text-amber-400 animate-pulse">جاري الإرسال...</span>
+                    <span x-show="syncState === 'synced'" class="text-teal-600 dark:text-teal-400">✓ وصل للركاب</span>
                     <span x-show="syncState === 'offline_saved'" class="text-amber-600 dark:text-amber-400">⏳ لم يصل للركاب بعد</span>
                 </div>
             </div>
@@ -151,7 +153,7 @@
                     :class="activeDirection === 'outbound' ? 'bg-emerald-600 text-white font-bold border-emerald-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
                     class="py-2.5 px-3 rounded-2xl border text-xs flex items-center justify-center gap-2 transition active:scale-95"
                 >
-                    <span class="text-base">➡️</span>
+                    <span class="text-base">⬅️</span>
                     <span>رحلة الذهاب</span>
                 </button>
 
@@ -161,7 +163,7 @@
                     :class="activeDirection === 'return' ? 'bg-blue-600 text-white font-bold border-blue-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
                     class="py-2.5 px-3 rounded-2xl border text-xs flex items-center justify-center gap-2 transition active:scale-95"
                 >
-                    <span class="text-base">⬅️</span>
+                    <span class="text-base">➡️</span>
                     <span>رحلة العودة</span>
                 </button>
             </div>
@@ -175,14 +177,14 @@
             <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs">
                 <div class="flex items-center gap-1.5">
                     <span class="text-slate-400">طبيعة الخط:</span>
-                    <span class="font-bold text-teal-700 dark:text-teal-300" x-text="isTwoWay ? 'ذهاب وإياب (⇄)' : 'اتجاه واحد فقط (➔)'"></span>
+                    <span class="font-bold text-teal-700 dark:text-teal-300" x-text="isTwoWay ? 'ذهاب وإياب (⇄)' : 'اتجاه واحد فقط (←)'"></span>
                 </div>
                 <button 
                     type="button" 
                     @click="toggleTwoWay()" 
                     class="text-[11px] font-bold px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition active:scale-95 flex items-center gap-1"
                 >
-                    <span x-text="isTwoWay ? 'تحويل لاتجاه واحد ➔' : 'تفعيل ذهاب وإياب ⇄'"></span>
+                    <span x-text="isTwoWay ? 'تحويل لاتجاه واحد ←' : 'تفعيل ذهاب وإياب ⇄'"></span>
                 </button>
             </div>
         </div>
@@ -193,7 +195,7 @@
                 <div class="flex items-center gap-2">
                     <span class="text-xl">📡</span>
                     <div>
-                        <span class="text-xs font-black text-slate-800 dark:text-slate-100 block">بث الموقع الحي للرحلة</span>
+                        <span class="text-xs font-black text-slate-800 dark:text-slate-100 block">موقعك أثناء الرحلة</span>
                         <span class="text-[10px] text-slate-400">يرسل الهاتف الموقع فقط أثناء الرحلة النشطة وعند توفر الإنترنت</span>
                     </div>
                 </div>
@@ -212,7 +214,7 @@
             <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
                 <div class="flex items-center gap-1.5">
                     <span>📍</span>
-                    <span class="font-bold text-slate-700 dark:text-slate-200" x-text="lastLandmark ? 'أقرب محطة: ' + lastLandmark : 'لم يتم البث بعد'"></span>
+                    <span class="font-bold text-slate-700 dark:text-slate-200" x-text="lastLandmark ? 'أقرب محطة: ' + lastLandmark : 'لم يُرسل موقعك بعد'"></span>
                 </div>
                 <span class="text-[11px] font-mono text-slate-400" x-text="lastSentText()"></span>
             </div>
@@ -228,7 +230,7 @@
                     <span>⚠️</span>
                     <span x-text="gpsWarning"></span>
                 </span>
-                <button type="button" @click="gpsWarning = null" class="text-xs px-1.5 font-bold">✕</button>
+                <button type="button" @click="gpsWarning = null" aria-label="إخفاء" class="text-xs px-1.5 font-bold">✕</button>
             </div>
 
             <!-- Pre-Trip Manifest Card -->
@@ -240,7 +242,7 @@
                         <span class="text-[10px] text-teal-600 dark:text-teal-400 font-normal">تأكيد الركاب والاتصال الهاتفي قبل بدء الرحلة</span>
                     </div>
                 </div>
-                <span class="text-xs">استعراض ➔</span>
+                <span class="text-xs">استعراض ←</span>
             </a>
 
             <!-- Start / Stop Trip Toggle & Manual Broadcast -->
@@ -251,7 +253,7 @@
                     :class="isTripActive ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-emerald-600 hover:bg-emerald-700 text-white'"
                     class="h-11 rounded-2xl text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
                 >
-                    <span x-text="isTripActive ? '⏹️ إنهاء الرحلة' : '▶️ بدء الرحلة وبث الموقع'"></span>
+                    <span x-text="isTripActive ? '⏹️ إنهاء الرحلة' : '▶️ بدء الرحلة وإرسال الموقع'"></span>
                 </button>
 
                 <button 
@@ -261,20 +263,20 @@
                     class="h-11 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 disabled:opacity-40 rounded-2xl text-xs font-bold transition active:scale-95 flex items-center justify-center gap-1"
                 >
                     <span x-show="!isBroadcasting">📍 تحديث موقعي الآن</span>
-                    <span x-show="isBroadcasting">جاري البث...</span>
+                    <span x-show="isBroadcasting">جاري الإرسال...</span>
                 </button>
             </div>
         </div>
     @endif
 
-    <!-- Vehicle Card (Single-Vehicle 1:1 Rule) -->
+    <!-- Vehicle Card -->
     <div class="bg-white dark:bg-slate-800 rounded-3xl p-5 border border-slate-200 dark:border-slate-700 flex flex-col gap-3">
         <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
                 <span class="text-2xl">🛞</span>
                 <div>
-                    <h2 class="font-bold text-sm text-slate-800 dark:text-slate-100">المركبة المسجلة (1:1)</h2>
-                    <p class="text-[11px] text-slate-400">مركبة واحدة لكل سائق مع صور التعرف بالشارع</p>
+                    <h2 class="font-bold text-sm text-slate-800 dark:text-slate-100">مركبتي</h2>
+                    <p class="text-[11px] text-slate-400">هكذا يتعرف عليك الركاب في الشارع</p>
                 </div>
             </div>
             <a href="{{ route('driver.vehicle') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 hover:underline">
@@ -293,8 +295,7 @@
                             {{ $vehicle->status === 'active' ? 'جاهزة للعمل' : 'تحت الصيانة' }}
                         </span>
                     </div>
-                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300">
-                        {{ $vehicle->seat_count }} ركاب
+                    <span class="text-xs font-bold text-slate-600 dark:text-slate-300" x-text="counted({{ $vehicle->seat_count }}, 'seats')">
                     </span>
                 </div>
 
@@ -458,12 +459,12 @@
                 <span class="text-2xl">📅</span>
                 <div>
                     <h2 class="font-black text-sm text-slate-800 dark:text-slate-100">جدول ومواعيد العمل الأسبوعية</h2>
-                    <p class="text-[11px] text-slate-400">تنظيم خطوط السير وأوقات الورديات للحجز المسبق</p>
+                    <p class="text-[11px] text-slate-400">خط السير وساعات العمل لكل يوم</p>
                 </div>
             </div>
             <a href="{{ route('driver.schedule') }}" class="text-xs font-black text-teal-600 dark:text-teal-400 hover:underline flex items-center gap-1">
                 <span>تعديل الجدول</span>
-                <span>➔</span>
+                <span>←</span>
             </a>
         </div>
 
@@ -526,7 +527,7 @@
         <!-- Call to Action button -->
         <a href="{{ route('driver.schedule') }}" class="w-full py-2.5 px-4 rounded-2xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition active:scale-95">
             <span>📅 تخصيص جدول ومسارات الأسبوع بالتفصيل</span>
-            <span>➔</span>
+            <span>←</span>
         </a>
     </div>
 </div>
@@ -730,7 +731,7 @@ function driverDashboard(initialData) {
 
             return {
                 waiting: 'جاري تحديد الموقع ⏳',
-                sent: 'بث نشط 🟢',
+                sent: 'يصل للركاب 🟢',
                 failed: 'الموقع لا يصل للركاب ⚠️'
             }[this.sending];
         },
@@ -755,7 +756,7 @@ function driverDashboard(initialData) {
             }
 
             if (!('geolocation' in navigator)) {
-                return this.notSent('المتصفح الحالي لا يدعم خدمة تحديد الموقع الجغرافي GPS');
+                return this.notSent('هذا المتصفح لا يستطيع تحديد موقعك. افتح مشوار في متصفح آخر.');
             }
 
             this.isBroadcasting = true;
@@ -763,8 +764,8 @@ function driverDashboard(initialData) {
                 pos => this.sendPosition(pos.coords.latitude, pos.coords.longitude),
                 err => this.notSent({
                     1: 'تم رفض الإذن بالوصول للموقع، يرجى تفعيل إذن الموقع في إعدادات المتصفح',
-                    2: 'إشارة GPS غير متوفرة حالياً، يرجى التأكد من تشغيل الموقع بالهاتف'
-                }[err.code] ?? 'استغرق تحديد موقع GPS وقتاً أطول من المعتاد، يرجى المحاولة في مكان مفتوح'),
+                    2: 'لم يجد هاتفك موقعك. تأكد أن الموقع مفعّل في الهاتف.'
+                }[err.code] ?? 'تأخر هاتفك في تحديد موقعك. حاول في مكان مفتوح.'),
                 { timeout: 10000, enableHighAccuracy: true, maximumAge: 10000 }
             );
         },

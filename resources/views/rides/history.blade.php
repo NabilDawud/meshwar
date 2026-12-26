@@ -23,7 +23,7 @@
     <!-- Success Toast -->
     <div x-show="successMessage" x-cloak class="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-between">
         <span x-text="successMessage"></span>
-        <button @click="successMessage = null" class="px-2">✕</button>
+        <button @click="successMessage = null" aria-label="إخفاء" class="px-2">✕</button>
     </div>
 
     <!-- Summary Stats Card -->
@@ -32,7 +32,6 @@
             <span class="text-[11px] text-slate-400 font-bold">الرحلات المكتملة</span>
             <div class="flex items-baseline gap-1">
                 <span class="text-2xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="totalTrips ?? '—'"></span>
-                <span class="text-xs text-slate-500">رحلة</span>
             </div>
         </div>
         <div class="p-4 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
@@ -69,7 +68,7 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="trip.origin"></span>
-                            <span class="text-slate-400 text-xs">➔</span>
+                            <span x-show="trip.destination" class="text-slate-400 text-xs">←</span>
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="trip.destination"></span>
                         </div>
                         <span class="text-[11px] text-slate-400 mt-0.5 block font-mono" x-text="trip.date_arabic"></span>
@@ -109,7 +108,7 @@
                             <span class="text-base font-mono" x-text="trip.fare_ils"></span>
                             <span class="text-xs">₪</span>
                         </div>
-                        <span class="text-[10px] text-slate-400 block" x-text="trip.seats + ' مقاعد'"></span>
+                        <span class="text-[10px] text-slate-400 block" x-text="counted(trip.seats, 'seats')"></span>
                     </div>
                 </div>
 
@@ -160,6 +159,7 @@
                             type="text" 
                             x-model="ratingOf(trip).comment" 
                             placeholder="اكتب ملاحظة أو إشادة بالسائق (اختياري)..." 
+                            aria-label="ملاحظة عن السائق (اختياري)" 
                             class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-500"
                             maxlength="500"
                         >

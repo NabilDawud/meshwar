@@ -99,7 +99,7 @@ class DatabaseSeeder extends Seeder
         $route = DriverRoute::updateOrCreate(
             ['driver_id' => $driver1->id],
             [
-                'name' => 'خان يونس <-> غزة (عبر شارع الرشيد)',
+                'name' => 'خان يونس ⇄ غزة (عبر شارع الرشيد)',
                 'start_point' => 'مواصي خان يونس - شارع الرشيد',
                 'first_trip_time' => '06:30',
                 'status' => 'on_route',

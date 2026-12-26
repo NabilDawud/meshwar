@@ -179,20 +179,25 @@ class ActiveVehicleController extends Controller
                     }
 
                     $driverDirection = $route->active_direction ?? 'outbound';
-                    $isDirectionMatch = ($driverDirection === $riderDirection);
+                    // Which way the vehicle drives now says nothing about a later day
+                    $isDirectionMatch = $isFutureDate || $driverDirection === $riderDirection;
 
                     // If same_direction_only is requested, exclude return leg
                     if ($sameDirectionOnly && ! $isDirectionMatch) {
                         return false;
                     }
 
-                    $vehicle->direction_match = $isDirectionMatch ? 'active' : 'return_leg';
-                    $vehicle->direction_match_arabic = $isDirectionMatch ? 'متجه لوجهتك الآن' : 'على خط العودة';
+                    if (! $isFutureDate) {
+                        $vehicle->direction_match = $isDirectionMatch ? 'active' : 'return_leg';
+                        $vehicle->direction_match_arabic = match (true) {
+                            ! $isDirectionMatch => 'على خط العودة',
+                            $route->hasLivePosition() => 'متجه لوجهتك الآن',
+                            default => 'بنفس اتجاهك',
+                        };
+                    }
                     $vehicle->segment_fare_ils = $route->calculateSegmentFare($from, $to, 1);
                     $vehicle->match_priority = $isDirectionMatch ? 0 : 1;
                 } else {
-                    $vehicle->direction_match = 'active';
-                    $vehicle->direction_match_arabic = 'متجه لوجهتك الآن';
                     $vehicle->segment_fare_ils = $route->calculateSegmentFare($from ?: null, $to ?: null, 1);
                     $vehicle->match_priority = 0;
                 }
@@ -339,8 +344,8 @@ class ActiveVehicleController extends Controller
             'is_two_way' => (bool) $route->isTwoWay(),
             'active_direction' => $route->active_direction ?? 'outbound',
             'active_direction_arabic' => $route->active_direction_arabic,
-            'direction_match' => $vehicle->direction_match ?? 'active',
-            'direction_match_arabic' => $vehicle->direction_match_arabic ?? 'متجه لوجهتك الآن',
+            'direction_match' => $vehicle->direction_match,
+            'direction_match_arabic' => $vehicle->direction_match_arabic,
             'segment_fare_ils' => isset($vehicle->segment_fare_ils) ? (float) $vehicle->segment_fare_ils : (float) $route->calculateSegmentFare(null, null, 1),
             'last_latitude' => $isLive ? round($route->last_latitude, 5) : null,
             'last_longitude' => $isLive ? round($route->last_longitude, 5) : null,

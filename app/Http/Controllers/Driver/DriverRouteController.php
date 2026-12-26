@@ -165,7 +165,7 @@ class DriverRouteController extends Controller
      */
     private function stopsFromOurList(array $stops, GazetteerService $gazetteer): array
     {
-        return array_map(function (array $stop) use ($gazetteer): array {
+        $fromOurList = array_map(function (array $stop) use ($gazetteer): array {
             $known = $gazetteer->find($stop['id'] ?? null, $stop['name']);
 
             if ($known === null) {
@@ -189,6 +189,16 @@ class DriverRouteController extends Controller
                 'fare_ils' => $stop['fare_ils'] ?? 0,
             ];
         }, array_values($stops));
+
+        foreach (array_slice($fromOurList, 1) as $index => $stop) {
+            if ($stop['id'] === $fromOurList[$index]['id']) {
+                throw ValidationException::withMessages([
+                    'stops' => "المحطة «{$stop['name']}» مكررة مرتين متتاليتين. احذف واحدة منهما.",
+                ]);
+            }
+        }
+
+        return $fromOurList;
     }
 
     /**

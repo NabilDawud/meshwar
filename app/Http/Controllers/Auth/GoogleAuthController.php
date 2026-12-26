@@ -149,7 +149,7 @@ class GoogleAuthController extends Controller
 
             DriverRoute::create([
                 'driver_id' => $user->id,
-                'name' => 'غزة (الرمال) <-> خانيونس (البلد)',
+                'name' => 'غزة (الرمال) ⇄ خانيونس (البلد)',
                 'start_point' => 'ميدان فلسطين - غزة',
                 'first_trip_time' => '07:00',
                 'status' => 'on_route',

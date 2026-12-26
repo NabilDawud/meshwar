@@ -44,7 +44,7 @@
                         <span class="text-[11px] text-slate-400 font-mono">طلب #<span x-text="r.id"></span></span>
                         <div class="flex items-center gap-2 mt-0.5">
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="r.origin_name"></span>
-                            <span class="text-xs text-slate-400">➔</span>
+                            <span class="text-xs text-slate-400">←</span>
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="r.destination_name"></span>
                         </div>
                     </div>
@@ -70,11 +70,11 @@
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">المقاعد المطلوبة:</span>
-                        <span class="font-bold text-slate-700 dark:text-slate-300" x-text="r.seats_needed + ' ركاب'"></span>
+                        <span class="font-bold text-slate-700 dark:text-slate-300" x-text="counted(r.seats_needed, 'seats')"></span>
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[11px]">عروض السائقين:</span>
-                        <span class="font-bold text-teal-600 dark:text-teal-400" x-text="r.offers_count + ' عروض متوفرة'"></span>
+                        <span class="font-bold text-teal-600 dark:text-teal-400" x-text="counted(r.offers_count, 'offers')"></span>
                     </div>
                 </div>
 
@@ -87,7 +87,7 @@
                     <span class="text-xs text-slate-400 font-mono" x-text="gazaDay(0, r.created_at)"></span>
                     <a :href="'/requests/' + r.id" class="px-4 py-2 bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 hover:bg-teal-100 border border-teal-200 dark:border-teal-800 text-xs font-bold rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-sm">
                         <span>🔍 مقارنة عروض السائقين (<span x-text="r.offers_count"></span>)</span>
-                        <span>➔</span>
+                        <span>←</span>
                     </a>
                 </div>
             </div>
@@ -128,18 +128,18 @@
                     <span class="text-2xl">🚕</span>
                     <h2 class="text-base font-black text-slate-800 dark:text-slate-100">طلب مشوار خاص (مراسلة)</h2>
                 </div>
-                <button @click="showCreateModal = false" class="text-slate-400 hover:text-slate-600 font-bold p-1">✕</button>
+                <button @click="showCreateModal = false" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 font-bold p-1">✕</button>
             </div>
 
             <form @submit.prevent="submitRequest" class="flex flex-col gap-3">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نقطة الانطلاق (من)</label>
-                    <input type="text" x-model="form.origin_name" list="known-places" autocomplete="off" required placeholder="مثال: دوار البركة - دير البلح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                    <label for="request-origin-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">نقطة الانطلاق (من)</label>
+                    <input id="request-origin-name" type="text" x-model="form.origin_name" list="known-places" autocomplete="off" required placeholder="مثال: دوار البركة - دير البلح" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الوجهة (إلى)</label>
-                    <input type="text" x-model="form.destination_name" list="known-places" autocomplete="off" required placeholder="مثال: ميدان فلسطين - غزة" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                    <label for="request-destination-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الوجهة (إلى)</label>
+                    <input id="request-destination-name" type="text" x-model="form.destination_name" list="known-places" autocomplete="off" required placeholder="مثال: ميدان فلسطين - غزة" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                 </div>
 
                 <div>
@@ -153,30 +153,30 @@
 
                 <div class="grid grid-cols-2 gap-2">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">تاريخ المشوار</label>
-                        <input type="date" x-model="form.departure_date" required class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                        <label for="request-departure-date" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">تاريخ المشوار</label>
+                        <input id="request-departure-date" type="date" x-model="form.departure_date" required class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الوقت المفضل</label>
-                        <input type="text" x-model="form.departure_window" required placeholder="مثال: 08:00 - 09:00 صباحاً" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                        <label for="request-departure-window" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">الوقت المفضل</label>
+                        <input id="request-departure-window" type="text" x-model="form.departure_window" required placeholder="مثال: 08:00 - 09:00 صباحاً" class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">عدد المقاعد المطلوبة</label>
-                    <input type="text" inputmode="numeric" x-model="form.seats_needed" pattern="\d+" title="اكتب عدد المقاعد بالأرقام، مثل 3" required class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+                    <label for="request-seats-needed" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">عدد المقاعد المطلوبة</label>
+                    <input id="request-seats-needed" type="text" inputmode="numeric" x-model="form.seats_needed" pattern="\d+" title="اكتب عدد المقاعد بالأرقام، مثل 3" required class="w-full h-11 px-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ملاحظات إضافية للسائق (اختياري)</label>
-                    <textarea x-model="form.notes" rows="2" placeholder="مثال: حقائب سفر، يفضل سيارة مكيفة، إلخ." class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"></textarea>
+                    <label for="request-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ملاحظات إضافية للسائق (اختياري)</label>
+                    <textarea id="request-notes" x-model="form.notes" rows="2" placeholder="مثال: حقائب سفر، يفضل سيارة مكيفة، إلخ." class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:ring-2 focus:ring-teal-500 outline-none"></textarea>
                 </div>
 
                 <p x-show="formProblem" x-text="formProblem" role="alert" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-200 text-sm font-bold leading-relaxed"></p>
 
                 <div class="flex items-center gap-2 pt-2">
                     <button type="submit" :disabled="submitting" class="flex-1 h-12 bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-bold text-sm rounded-xl shadow-sm transition active:scale-95">
-                        <span x-show="!submitting">نشر طلب المشوار ➔</span>
+                        <span x-show="!submitting">نشر طلب المشوار ←</span>
                         <span x-show="submitting">جاري الحفظ...</span>
                     </button>
                     <button type="button" @click="showCreateModal = false" class="px-5 h-12 bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm rounded-xl transition">

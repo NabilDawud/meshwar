@@ -26,15 +26,15 @@
                     <span class="text-2xl animate-bounce">🎉</span>
                     <span class="font-black text-sm">تم قبول عرضك لمشوار خاص!</span>
                 </div>
-                <span class="px-2.5 py-1 rounded-full bg-white/20 text-xs font-bold font-mono" x-text="acceptedJobsCount + ' مشوار مؤكد'"></span>
+                <span class="px-2.5 py-1 rounded-full bg-white/20 text-xs font-bold font-mono" x-text="counted(acceptedJobsCount, 'specialTrips')"></span>
             </div>
             <p class="text-xs text-emerald-50 leading-relaxed">
-                وافق الراكب على عرض السعر المقدم من طرفك. تم فك قفل رقم هاتف الراكب للتنسيق المباشر والبدء في تنفيذ المشوار.
+                وافق الراكب على عرض السعر المقدم من طرفك. رقم هاتف الراكب ظاهر لك الآن، فاتصل به واتفقا على التفاصيل.
             </p>
             <div class="flex items-center gap-2 pt-1">
                 <button @click="setTab('accepted')" class="px-3.5 py-1.5 bg-white text-emerald-800 font-bold text-xs rounded-xl hover:bg-emerald-50 transition shadow-sm flex items-center gap-1">
                     <span>عرض المشاوير المقبولة للتنفيذ</span>
-                    <span>➔</span>
+                    <span>←</span>
                 </button>
             </div>
         </div>
@@ -45,7 +45,7 @@
     <!-- Notification Toast -->
     <div x-show="notification" x-cloak class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-between">
         <span x-text="notification"></span>
-        <button @click="notification = null" class="px-2">✕</button>
+        <button @click="notification = null" aria-label="إخفاء" class="px-2">✕</button>
     </div>
 
     <!-- Tab Filters (All, Accepted, Open) - Server-Side Filtering -->
@@ -90,13 +90,13 @@
                     <div>
                         <div class="flex items-center gap-2">
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="r.origin_name"></span>
-                            <span class="text-slate-400 text-xs">➔</span>
+                            <span class="text-slate-400 text-xs">←</span>
                             <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="r.destination_name"></span>
                         </div>
                         <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-1">
                             <span>الراكب: <b class="text-slate-600 dark:text-slate-300" x-text="r.rider_name"></b></span>
                             <span>•</span>
-                            <span x-text="r.offers_count + ' عروض مقدمة'"></span>
+                            <span x-text="counted(r.offers_count, 'offers')"></span>
                         </div>
                     </div>
 
@@ -130,7 +130,7 @@
                     </div>
                     <div>
                         <span class="text-slate-400 block text-[10px]">المقاعد المطلوبة</span>
-                        <span class="font-bold text-slate-700 dark:text-slate-300" x-text="r.seats_needed + ' ركاب'"></span>
+                        <span class="font-bold text-slate-700 dark:text-slate-300" x-text="counted(r.seats_needed, 'seats')"></span>
                     </div>
                 </div>
 
@@ -149,7 +149,7 @@
                             <span class="font-mono font-black text-sm text-emerald-700 dark:text-emerald-300" x-text="(r.my_offer ? r.my_offer.price_ils : '') + ' ₪'"></span>
                         </div>
                         <p class="text-[11px] text-emerald-700 dark:text-emerald-300">
-                            تم فك قفل هاتف الراكب للتنسيق المباشر قبل التحرك:
+                            اتصل بالراكب قبل أن تتحرك:
                         </p>
                         <div class="flex items-center justify-between pt-1">
                             <span class="font-mono font-bold text-sm text-slate-800 dark:text-slate-100" x-text="r.rider_phone"></span>
@@ -248,13 +248,13 @@
                     <span class="text-xl">🏷️</span>
                     <h2 class="text-base font-black text-slate-800 dark:text-slate-100">تقديم عرض سعر للمشوار</h2>
                 </div>
-                <button @click="showOfferModal = false" class="text-slate-400 font-bold p-1">✕</button>
+                <button @click="showOfferModal = false" aria-label="إغلاق" class="text-slate-400 font-bold p-1">✕</button>
             </div>
 
             <template x-if="activeRequest">
                 <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs flex items-center justify-between">
                     <div>
-                        <span class="font-bold text-slate-700 dark:text-slate-300" x-text="activeRequest.origin_name + ' ➔ ' + activeRequest.destination_name"></span>
+                        <span class="font-bold text-slate-700 dark:text-slate-300" x-text="activeRequest.origin_name + ' ← ' + activeRequest.destination_name"></span>
                         <span class="text-[11px] text-slate-400 block" x-text="'المقاعد: ' + activeRequest.seats_needed + ' · التاريخ: ' + activeRequest.departure_date"></span>
                     </div>
                 </div>
@@ -262,9 +262,9 @@
 
             <form @submit.prevent="submitOffer" class="flex flex-col gap-3">
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">عرض السعر المطلوب (شيكل - ₪)</label>
+                    <label for="offer-price" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">عرض السعر المطلوب (شيكل - ₪)</label>
                     <div class="relative">
-                        <input type="text" inputmode="decimal" x-model="offerForm.price_ils" pattern="\d+(\.\d{1,2})?" title="اكتب السعر بالأرقام، مثل 70" required placeholder="مثال: 70" class="w-full h-11 px-3 pe-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-base font-mono font-bold focus:ring-2 focus:ring-teal-500 outline-none">
+                        <input type="text" inputmode="decimal" id="offer-price" x-model="offerForm.price_ils" pattern="\d+(\.\d{1,2})?" title="اكتب السعر بالأرقام، مثل 70" required placeholder="مثال: 70" class="w-full h-11 px-3 pe-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-base font-mono font-bold focus:ring-2 focus:ring-teal-500 outline-none">
                         <span class="absolute end-3 top-3 text-xs font-bold text-slate-400">₪</span>
                     </div>
                     <span class="text-xs text-slate-500 dark:text-slate-400 mt-1 block">من {{ \App\Models\SpecialOffer::MIN_PRICE }} إلى {{ \App\Models\SpecialOffer::MAX_PRICE }} ₪. السعر شامل كامل المشوار لجميع المقاعد المطلوبة</span>
@@ -272,8 +272,8 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ملاحظات العرض (اختياري)</label>
-                    <textarea x-model="offerForm.notes" rows="2" placeholder="مثال: سيارة خاصة مكيفة وجاهز للتحرك في الوقت المحدد مع حقائبكم" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"></textarea>
+                    <label for="offer-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ملاحظات العرض (اختياري)</label>
+                    <textarea id="offer-notes" x-model="offerForm.notes" rows="2" placeholder="مثال: سيارة خاصة مكيفة وجاهز للتحرك في الوقت المحدد مع حقائبكم" class="w-full p-3 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs focus:ring-2 focus:ring-teal-500 outline-none"></textarea>
                 </div>
 
                 <div class="pt-2 flex items-center gap-2">

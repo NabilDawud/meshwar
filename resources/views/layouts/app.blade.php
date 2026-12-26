@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>{{ config('app.name', 'مشوار - غزة') }}</title>
+    <title>@yield('title', 'المواصلات في غزة - مشوار')</title>
 
     <!-- Phones are shared, so what the app saves on one belongs to a single account. Runs before any other script. -->
     <script>
@@ -114,8 +114,9 @@
     <meta name="twitter:image" content="{{ asset('images/og-preview.png') }}">
 
     <!-- Favicon & Touch Icons -->
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="apple-touch-icon" href="/favicon.svg">
+    <link rel="apple-touch-icon" href="/images/icon-180.png">
 
     <!-- Mobile PWA Standalone Meta Tags -->
     <meta name="mobile-web-app-capable" content="yes">
@@ -153,7 +154,8 @@
                     <button 
                         @click="toggle()" 
                         class="relative p-2 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
-                        title="الإشعارات"
+                        aria-label="الإشعارات"
+                        :aria-expanded="open"
                     >
                         <span class="text-lg">🔔</span>
                         <template x-if="unreadCount > 0">
@@ -169,6 +171,7 @@
                         x-show="open" 
                         x-cloak 
                         @click="open = false" 
+                        aria-hidden="true"
                         class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 sm:hidden"
                     ></div>
 
@@ -189,7 +192,7 @@
                             <div class="flex items-center gap-2">
                                 <span class="font-black text-xs text-slate-800 dark:text-slate-100">الإشعارات والتنبيهات</span>
                                 <template x-if="unreadCount > 0">
-                                    <span class="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-bold text-[10px]" x-text="unreadCount + ' جديدة'"></span>
+                                    <span class="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-bold text-[10px]" x-text="counted(unreadCount, 'news')"></span>
                                 </template>
                             </div>
                             <template x-if="unreadCount > 0">
@@ -202,21 +205,22 @@
                         <!-- Notification List -->
                         <div class="overflow-y-auto flex-1 divide-y divide-slate-100 dark:divide-slate-700/60">
                             <template x-for="item in notifications" :key="item.id">
-                                <div 
+                                <button 
+                                    type="button"
                                     @click="handleClick(item)"
-                                    class="p-3.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer transition flex items-start gap-3"
+                                    class="w-full text-start p-3.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer transition flex items-start gap-3"
                                     :class="item.read ? 'opacity-70' : 'bg-teal-50/40 dark:bg-teal-950/20'"
                                 >
                                     <span class="text-xl shrink-0 p-1 rounded-xl bg-slate-100 dark:bg-slate-700" x-text="item.icon || '🔔'"></span>
-                                    <div class="flex-1 min-w-0">
-                                        <div class="flex items-center justify-between gap-1">
+                                    <span class="flex-1 min-w-0">
+                                        <span class="flex items-center justify-between gap-1">
                                             <span class="font-bold text-xs text-slate-800 dark:text-slate-100 truncate" x-text="item.title"></span>
                                             <span class="text-[10px] text-slate-400 shrink-0 font-medium" x-text="item.time_ago"></span>
-                                        </div>
-                                        <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed line-clamp-2" x-text="item.message"></p>
-                                    </div>
-                                    <span x-show="!item.read" class="w-2 h-2 rounded-full bg-teal-500 shrink-0 mt-1.5"></span>
-                                </div>
+                                        </span>
+                                        <span class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed line-clamp-2" x-text="item.message"></span>
+                                    </span>
+                                    <span x-show="!item.read" role="img" aria-label="لم تُقرأ" class="w-2 h-2 rounded-full bg-teal-500 shrink-0 mt-1.5"></span>
+                                </button>
                             </template>
 
                             <div x-show="notifications.length === 0" class="p-8 text-center text-xs text-slate-400 flex flex-col items-center gap-1.5">

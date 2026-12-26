@@ -55,8 +55,8 @@ class PlanTripCommand extends Command
                 $this->line("  🔄 نقطة التبديل: <fg=yellow>{$itin['transfer_junction']}</>");
                 $this->line("  ⏳ {$itin['transfer_wait_arabic']}");
                 $this->line("  💰 إجمالي الأجرة لجميع المراحل: <fg=green>{$itin['total_fare_ils']} ₪</>");
-                $this->line("    1️⃣ المرحلة الأولى: {$itin['leg_1']['from']} ➔ {$itin['leg_1']['to']} ({$itin['leg_1']['vehicle']['type_arabic']}) - {$itin['leg_1']['fare_ils']} ₪");
-                $this->line("    2️⃣ المرحلة الثانية: {$itin['leg_2']['from']} ➔ {$itin['leg_2']['to']} ({$itin['leg_2']['vehicle']['type_arabic']}) - {$itin['leg_2']['fare_ils']} ₪");
+                $this->line("    1️⃣ المرحلة الأولى: {$itin['leg_1']['from']} ← {$itin['leg_1']['to']} ({$itin['leg_1']['vehicle']['type_arabic']}) - {$itin['leg_1']['fare_ils']} ₪");
+                $this->line("    2️⃣ المرحلة الثانية: {$itin['leg_2']['from']} ← {$itin['leg_2']['to']} ({$itin['leg_2']['vehicle']['type_arabic']}) - {$itin['leg_2']['fare_ils']} ₪");
             }
             $this->newLine();
         }

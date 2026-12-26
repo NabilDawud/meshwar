@@ -9,6 +9,8 @@
     };
 @endphp
 
+@section('title', $question.' - مشوار')
+
 @section('content')
 <form method="POST" action="{{ route('admin.stops.update', [$stop['id'], $status]) }}" class="p-4 sm:p-6 flex flex-col gap-5">
     @csrf

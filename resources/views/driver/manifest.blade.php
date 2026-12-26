@@ -11,7 +11,7 @@
             <p class="text-xs text-slate-500">تأكيد الركاب قبل الانطلاق والاتصال الهاتفي المباشر</p>
         </div>
         <a href="{{ route('driver.dashboard') }}" class="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold rounded-xl hover:bg-slate-200 transition">
-            ↩️ لوحة السائق
+            → لوحة السائق
         </a>
     </div>
 
@@ -50,12 +50,12 @@
         <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs">
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">
                 <span class="text-slate-400 block text-[11px]">المقاعد المحجوزة:</span>
-                <span class="font-bold text-slate-800 dark:text-slate-200 text-sm" x-text="bookedSeats === null ? '—' : bookedSeats + ' ركاب'"></span>
+                <span class="font-bold text-slate-800 dark:text-slate-200 text-sm" x-text="bookedSeats === null ? '—' : counted(bookedSeats, 'seats')"></span>
                 <span x-show="streetSeats > 0" x-cloak class="block mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">ومعك بدون حجز: <span x-text="streetSeats"></span></span>
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">
                 <span class="text-slate-400 block text-[11px]">المقاعد الشاغرة:</span>
-                <span class="font-bold text-teal-600 dark:text-teal-400 text-sm" x-text="freeSeats === null ? '—' : freeSeats + ' مقاعد'"></span>
+                <span class="font-bold text-teal-600 dark:text-teal-400 text-sm" x-text="freeSeats === null ? '—' : counted(freeSeats, 'seats')"></span>
             </div>
         </div>
     </div>
@@ -96,8 +96,10 @@
                             </span>
                             <div>
                                 <span class="font-bold text-sm text-slate-800 dark:text-slate-100 block" x-text="r.rider_name"></span>
-                                <span class="text-[11px] text-slate-400">
-                                    <span x-text="r.seats + ' مقعد'"></span> · الركوب: <span class="font-bold text-slate-700 dark:text-slate-300" x-text="r.pickup_stop"></span> · الأجرة: <span class="font-bold text-teal-600 dark:text-teal-400 font-mono" x-text="Number(r.fare_ils) > 0 ? fareText(r.fare_ils) : 'بلا أجرة محددة'"></span>
+                                <span class="block text-xs leading-relaxed text-slate-600 dark:text-slate-300">من <span class="font-bold text-slate-800 dark:text-slate-100" x-text="r.pickup_stop"></span></span>
+                                <span x-show="r.dropoff_stop" class="block text-xs leading-relaxed text-slate-600 dark:text-slate-300">إلى <span class="font-bold text-slate-800 dark:text-slate-100" x-text="r.dropoff_stop"></span></span>
+                                <span class="block text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                                    <span x-text="counted(r.seats, 'seats')"></span> · الأجرة: <span class="font-bold text-teal-600 dark:text-teal-400 font-mono" x-text="Number(r.fare_ils) > 0 ? fareText(r.fare_ils) : 'بلا أجرة محددة'"></span>
                                 </span>
                             </div>
                         </div>
@@ -177,7 +179,7 @@
 
                     <!-- Live Location Share Status & Actions (Only when confirmed and before boarding) -->
                     <template x-if="r.status === 'confirmed'">
-                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-700 flex items-center justify-between text-xs">
+                        <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 text-xs">
                             <div class="flex items-center gap-1.5">
                                 <span>📍</span>
                                 <span class="font-bold">الموقع المباشر:</span>
@@ -201,10 +203,14 @@
 
                             <!-- Active Location View -->
                             <template x-if="r.location_share && r.location_share.is_active">
-                                <span class="text-teal-600 dark:text-teal-400 font-bold flex items-center gap-1.5 text-[11px]">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-teal-500 animate-ping"></span>
-                                    <span x-text="r.location_share.last_latitude ? ('موقع الراكب متصل (' + r.location_share.last_latitude + ', ' + r.location_share.last_longitude + ')') : 'وافق الراكب على المشاركة 📍'"></span>
-                                </span>
+                                <div class="w-full flex items-center justify-between gap-2 leading-relaxed text-slate-700 dark:text-slate-200">
+                                    <p x-show="r.location_share.last_latitude === null">وافق الراكب، ولم يصل موقعه بعد.</p>
+                                    <p x-show="r.location_share.last_latitude !== null">
+                                        أقرب محطة: <span class="font-bold" x-text="r.location_share.nearest_stop"></span>
+                                        <span class="block" x-text="'آخر موقع: ' + ageText(Date.parse(r.location_share.last_shared_at), Date.now())"></span>
+                                    </p>
+                                    <button type="button" x-show="r.location_share.last_latitude !== null" @click="openMap(r)" class="min-h-11 px-3 shrink-0 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-sm font-bold">على الخريطة</button>
+                                </div>
                             </template>
                         </div>
                     </template>
@@ -212,12 +218,31 @@
             </div>
         </template>
     </div>
+
+    <!-- Where one rider is. It follows the rider and closes when the sharing ends. -->
+    <div x-show="mappedId !== null" x-cloak @keydown.escape.window="mappedId = null" class="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 bg-slate-900/60">
+        <div role="dialog" aria-modal="true" aria-labelledby="rider-place-title" @click.outside="mappedId = null" class="w-full max-w-md p-4 rounded-3xl bg-white dark:bg-slate-800 flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="rider-place-title" class="font-black text-slate-800 dark:text-slate-100" x-text="'موقع ' + (mapped()?.rider_name ?? 'الراكب')"></h2>
+                <button type="button" @click="mappedId = null" aria-label="إغلاق" class="shrink-0 min-w-11 min-h-11 rounded-xl bg-slate-100 dark:bg-slate-700">✕</button>
+            </div>
+            <div id="rider-place-map" x-show="!mapFailed" class="w-full h-80 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-900"></div>
+            <p x-show="mapFailed" role="status" class="p-6 text-center text-sm font-bold text-slate-600 dark:text-slate-300">لم نتمكن من تحميل الخريطة.</p>
+        </div>
+    </div>
 </div>
 
 @push('scripts')
 <script>
 function driverManifestState() {
+    // Kept out of the data that Alpine watches, because the map changes itself all the time
+    let mapTools = null;
+    let map = null;
+    let marker = null;
+
     return {
+        mappedId: null,
+        mapFailed: false,
         routeName: '',
         isTripActive: false,
         bookedSeats: null,
@@ -269,6 +294,41 @@ function driverManifestState() {
                 this.todayCount = data.today_count;
                 this.tomorrowCount = data.tomorrow_count;
             }
+            this.moveMarker();
+        },
+
+        // The rider whose place is on the map, as long as they share it
+        mapped() {
+            return this.riders.find(rider => rider.id === this.mappedId && (rider.location_share?.last_latitude ?? null) !== null);
+        },
+
+        async openMap(rider) {
+            this.mappedId = rider.id;
+            this.mapFailed = false;
+            const place = [rider.location_share.last_longitude, rider.location_share.last_latitude];
+
+            try {
+                mapTools ??= await loadGazaMap();
+            } catch (e) {
+                this.mapFailed = true;
+                return;
+            }
+
+            map ??= mapTools.gazaMap('rider-place-map', place);
+            marker ??= new mapTools.Marker({ color: '#0f766e' }).setLngLat(place).addTo(map);
+            map.resize();
+            map.jumpTo({ center: place, zoom: 14 });
+            this.moveMarker();
+        },
+
+        moveMarker() {
+            const share = this.mapped()?.location_share;
+            if (!share) {
+                this.mappedId = null;
+                return;
+            }
+
+            marker?.setLngLat([share.last_longitude, share.last_latitude]);
         },
 
         async fetchManifest(showLoader = true) {

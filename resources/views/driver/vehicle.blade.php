@@ -1,5 +1,7 @@
 @extends('layouts.app')
 
+@section('title', 'مركبتي - مشوار')
+
 @section('content')
 <div class="p-4 flex flex-col gap-4" x-data="vehicleForm({
     type: @js(old('type', $vehicle->type ?? 'ajala')),
@@ -16,15 +18,14 @@
             <span>→</span>
             <span>العودة للوحة القيادة</span>
         </a>
-        <h1 class="text-base font-black text-slate-800 dark:text-slate-100">تسجيل المركبة (1:1)</h1>
+        <h1 class="text-base font-black text-slate-800 dark:text-slate-100">تسجيل المركبة</h1>
     </div>
 
     <!-- Offline & Wi-Fi Policy Alert Banner -->
     <div class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
         <span class="text-xl">📶</span>
         <div class="flex-1 leading-relaxed">
-            <span class="font-bold">استراتيجية غزة للإنترنت الضعيف:</span>
-            <span>يتم ضغط الصور وتصغير أبعادها داخل الهاتف تلقائياً قبل الحفظ لتوفير حزم البيانات، وتُخزن محلياً للمشاهدة بدون إنترنت.</span>
+            نصغّر الصور على هاتفك قبل إرسالها، لتصل بسرعة حتى مع إنترنت ضعيف.
         </div>
     </div>
 
@@ -84,19 +85,20 @@
                 <button 
                     type="button" 
                     @click="seatCount = Math.max(1, seatCount - 1)"
+                    aria-label="مقعد أقل"
                     class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold text-xl flex items-center justify-center active:scale-95 transition"
                 >
                     -
                 </button>
 
                 <div class="flex-1 h-12 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center font-mono font-black text-xl text-teal-600 dark:text-teal-400">
-                    <span x-text="seatCount"></span>
-                    <span class="text-xs font-normal text-slate-400 ms-1">ركاب</span>
+                    <span x-text="counted(seatCount, 'seats')"></span>
                 </div>
 
                 <button 
                     type="button" 
                     @click="seatCount = Math.min(60, seatCount + 1)"
+                    aria-label="مقعد إضافي"
                     class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold text-xl flex items-center justify-center active:scale-95 transition"
                 >
                     +
@@ -122,7 +124,7 @@
         <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <div>
                 <span class="font-bold text-xs text-slate-800 dark:text-slate-100 block">حالة المركبة</span>
-                <span class="text-[11px] text-slate-400" x-text="status === 'active' ? 'جاهزة لنقل الركاب' : 'تحت الصيانة (تجميد الحجوزات)'"></span>
+                <span class="text-[11px] text-slate-400" x-text="status === 'active' ? 'جاهزة لنقل الركاب' : 'في الصيانة، ولا يمكن حجزها'"></span>
             </div>
             <button 
                 type="button" 
@@ -151,6 +153,7 @@
                         <button 
                             type="button" 
                             @click="removePhoto(index)"
+                            :aria-label="'احذف الصورة ' + (index + 1)"
                             class="absolute top-1.5 end-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-bold shadow-md hover:bg-rose-700"
                         >
                             ✕
