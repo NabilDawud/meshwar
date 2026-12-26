@@ -38,6 +38,8 @@ GET /api/driver/route      Get authenticated driver's route (Status: 200, requir
 POST /api/driver/route     Save or update driver's route and leg fares (Status: 200, requires auth)
 POST /api/driver/route/status Update driver operational status on_route|temporary_route|off_route|skip_work (Status: 200, requires auth)
 POST /api/driver/position  Broadcast live GPS position during active trip (Status: 200, requires auth)
+GET /api/driver/street-passengers Today's passengers without a booking and the day's money, for their driver only (Status: 200, requires auth)
+POST /api/driver/street-passengers Add, change or remove a passenger without a booking; safe to send twice (Status: 200, requires auth)
 
 # Rider Bookings & Live Location Sharing (Milestone 5)
 GET /bookings              Rider bookings view: active reservations, driver tap-to-call & drift alerts (Status: 200, requires auth)
@@ -92,4 +94,5 @@ GET /api/qa-login          Zero-credential test login: ?as=driver | ?as=rider (S
 
 # Console Commands
 meshwar:admin {email} [--remove] Make a Google account the only admin, or take admin access away
+meshwar:forget-passengers Delete names and phone numbers of street passengers after 30 days (runs every hour)
 meshwar:plan-trip {from} {to} [--time=] CLI corridor pathfinding check

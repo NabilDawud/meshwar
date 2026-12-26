@@ -51,6 +51,7 @@
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">
                 <span class="text-slate-400 block text-[11px]">المقاعد المحجوزة:</span>
                 <span class="font-bold text-slate-800 dark:text-slate-200 text-sm" x-text="bookedSeats === null ? '—' : bookedSeats + ' ركاب'"></span>
+                <span x-show="streetSeats > 0" x-cloak class="block mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">ومعك بدون حجز: <span x-text="streetSeats"></span></span>
             </div>
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60">
                 <span class="text-slate-400 block text-[11px]">المقاعد الشاغرة:</span>
@@ -221,6 +222,7 @@ function driverManifestState() {
         isTripActive: false,
         bookedSeats: null,
         freeSeats: null,
+        streetSeats: 0,
         riders: [],
         loading: false,
         loadProblem: null,
@@ -259,6 +261,7 @@ function driverManifestState() {
             this.riders = data?.manifest ?? [];
             this.bookedSeats = data?.booked_seats ?? null;
             this.freeSeats = data?.free_seats ?? null;
+            this.streetSeats = data?.street_seats ?? 0;
             this.savedAt = savedAt;
             if (data) {
                 this.routeName = data.route_name;

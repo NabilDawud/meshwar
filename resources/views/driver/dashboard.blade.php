@@ -67,6 +67,8 @@
         <button type="button" @click="dashboardToast = null" class="text-xs px-2 font-black">✕</button>
     </div>
 
+    @includeWhen($route && $vehicle, 'driver.street-passengers')
+
     <!-- Quick Operational Status Bar (Active State Machine) -->
     @if($route)
         <div class="bg-white dark:bg-slate-800 rounded-3xl p-4 border border-slate-200 dark:border-slate-700 flex flex-col gap-2.5">

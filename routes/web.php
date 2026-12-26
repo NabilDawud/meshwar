@@ -12,6 +12,7 @@ use App\Http\Controllers\DemoBookingController;
 use App\Http\Controllers\Driver\DriverRouteController;
 use App\Http\Controllers\Driver\DriverScheduleController;
 use App\Http\Controllers\Driver\DriverVehicleController;
+use App\Http\Controllers\Driver\StreetPassengerController;
 use App\Http\Controllers\GazetteerController;
 use App\Http\Controllers\LocationShareController;
 use App\Http\Controllers\NotificationController;
@@ -138,6 +139,8 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
     Route::post('/api/driver/route/direction', [DriverRouteController::class, 'updateDirection'])->name('api.driver.route.direction');
     Route::post('/api/driver/route/two-way', [DriverRouteController::class, 'updateTwoWay'])->name('api.driver.route.two_way');
     Route::post('/api/driver/position', [DriverRouteController::class, 'updatePosition'])->name('api.driver.position');
+    Route::get('/api/driver/street-passengers', [StreetPassengerController::class, 'index'])->name('api.driver.street_passengers.index');
+    Route::post('/api/driver/street-passengers', [StreetPassengerController::class, 'store'])->name('api.driver.street_passengers.store');
 
     // Driver Weekly Schedules APIs
     Route::get('/api/driver/schedules', [DriverScheduleController::class, 'index'])->name('api.driver.schedules.index');

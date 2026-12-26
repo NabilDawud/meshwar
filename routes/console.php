@@ -10,4 +10,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('meshwar:forget-locations')->everyFiveMinutes();
+Schedule::command('meshwar:forget-passengers')->hourly();
 Schedule::command('model:prune', ['--model' => [DemoBooking::class]])->hourly();

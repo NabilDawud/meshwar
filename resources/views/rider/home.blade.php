@@ -900,8 +900,17 @@ function riderHome() {
             this.modalVehicle = null;
         },
 
+        // The list goes on refreshing behind the form, so the vehicle may have moved since the form opened
+        isStopStillAhead() {
+            const vehicle = this.vehicles.find(({ vehicle_id }) => vehicle_id === this.modalVehicle.vehicle_id) ?? this.modalVehicle;
+            const question = passedStopQuestion(vehicle, { pickup: this.modalPickup, dropoff: this.modalDropoff, day: this.modalTravelDate });
+
+            return question === null || confirm(question);
+        },
+
         async confirmModalBooking(bookAgain = false) {
             if (!this.modalVehicle || this.isBookingSubmitting) return;
+            if (!bookAgain && !this.isStopStillAhead()) return;
             this.isBookingSubmitting = true;
 
             const { ok, isRefused, problem, data } = await outbox.add({

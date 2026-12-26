@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Booking;
 use App\Models\DemoBooking;
 use App\Models\DriverRoute;
+use App\Models\StreetPassenger;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\MishwarNotification;
@@ -124,7 +125,7 @@ class BookingController extends Controller
                 ->lockForUpdate()
                 ->get();
 
-            $freeSeats = $vehicle->freeSeats($taken->groupBy('route_id')->map->sum('seats'));
+            $freeSeats = $vehicle->freeSeats($taken->groupBy('route_id')->map->sum('seats'), StreetPassenger::seatsByDriver($day));
 
             if ($freeSeats < $seatsRequested) {
                 return response()->json([
@@ -310,6 +311,7 @@ class BookingController extends Controller
             });
 
         $takenByRoute = $ofThisDay->whereIn('status', Booking::TAKING_SEATS)->groupBy('route_id')->map->sum('seats');
+        $streetByDriver = StreetPassenger::seatsByDriver($parsedDate);
 
         return response()->json([
             'ok' => true,
@@ -321,7 +323,8 @@ class BookingController extends Controller
             'tomorrow_count' => (clone $onThisVehicle)->takingSeats()->onDay(GazaTime::today()->addDay())->count(),
             'is_trip_active' => (bool) $route->is_trip_active,
             'booked_seats' => $takenByRoute->sum(),
-            'free_seats' => $user->vehicle?->freeSeats($takenByRoute) ?? 0,
+            'street_seats' => (int) $streetByDriver->get($user->id, 0),
+            'free_seats' => $user->vehicle?->freeSeats($takenByRoute, $streetByDriver) ?? 0,
             'manifest' => $bookings,
         ]);
     }

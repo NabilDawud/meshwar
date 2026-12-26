@@ -218,6 +218,18 @@ class DriverRoute extends Model
     }
 
     /**
+     * Routes with a vehicle on a live trip, by the same rule as hasLivePosition().
+     *
+     * @param  Builder<DriverRoute>  $query
+     */
+    public function scopeOnTheRoad(Builder $query): void
+    {
+        $query->where('is_trip_active', true)
+            ->whereNotNull('last_latitude')
+            ->where('last_position_at', '>', now()->subHours(self::SILENT_TRIP_HOURS));
+    }
+
+    /**
      * Whether the vehicle is on a live trip, so that its position may be shown to riders.
      */
     public function hasLivePosition(): bool

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Driver;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\DriverRoute;
+use App\Models\StreetPassenger;
 use App\Services\BookingCancellation;
 use App\Services\GazaTime;
 use App\Services\GazetteerService;
@@ -323,6 +324,7 @@ class DriverRouteController extends Controller
 
         if (! ($validated['is_trip_active'] ?? $route->is_trip_active)) {
             $user->driverRoutes()->update(DriverRoute::NO_LIVE_TRIP);
+            StreetPassenger::allGetOff([$user->id]);
 
             return response()->json([
                 'ok' => true,
@@ -374,7 +376,9 @@ class DriverRouteController extends Controller
                 ], 422);
             }
 
-            if ($route->bookings()->where('status', 'boarded')->onDay(GazaTime::today())->exists()) {
+            $hasStreetPassenger = $route->hasLivePosition() && StreetPassenger::query()->onBoard()->where('driver_id', $user->id)->exists();
+
+            if ($hasStreetPassenger || $route->bookings()->where('status', 'boarded')->onDay(GazaTime::today())->exists()) {
                 return response()->json(['ok' => false, 'error' => 'معك راكب على هذا الخط الآن. أنهِ رحلته أولاً ثم احذف الخط.'], 422);
             }
 

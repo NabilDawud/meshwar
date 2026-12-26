@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Booking;
 use App\Models\SpecialRequest;
+use App\Models\StreetPassenger;
 use App\Services\GazaTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -219,7 +220,8 @@ class TripHistoryController extends Controller
             ->sortByDesc('completed_at')
             ->values();
 
-        $totalEarned = $trips->sum('fare_ils');
+        $streetEarned = (float) StreetPassenger::query()->where('driver_id', $user->id)->sum('paid_ils');
+        $totalEarned = $trips->sum('fare_ils') + $streetEarned;
 
         if ($request->has('page')) {
             $page = max(1, (int) $request->query('page', 1));
@@ -238,6 +240,7 @@ class TripHistoryController extends Controller
                 'stats' => [
                     'total_completed_trips' => $trips->count(),
                     'total_earned_ils' => (float) $totalEarned,
+                    'street_ils' => $streetEarned,
                     'average_rating' => $user->average_rating,
                     'ratings_count' => $user->ratings_count,
                 ],
@@ -256,6 +259,7 @@ class TripHistoryController extends Controller
             'stats' => [
                 'total_completed_trips' => $trips->count(),
                 'total_earned_ils' => (float) $totalEarned,
+                'street_ils' => $streetEarned,
                 'average_rating' => $user->average_rating,
                 'ratings_count' => $user->ratings_count,
             ],
