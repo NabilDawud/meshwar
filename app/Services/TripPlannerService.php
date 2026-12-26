@@ -47,7 +47,7 @@ class TripPlannerService
         // Each route with its stops, and where on it the trip starts and ends
         $lines = $routes->map(fn (DriverRoute $route): array => [
             'route' => $route,
-            'stops' => $route->stops,
+            'stops' => $route->stopsWithDanger(),
             'from' => $route->findStopMatch($from)['index'] ?? null,
             'to' => $route->findStopMatch($to)['index'] ?? null,
         ]);
@@ -216,12 +216,15 @@ class TripPlannerService
      */
     private function ride(array $line, ?int $from, ?int $to): ?array
     {
-        return match (true) {
-            $from === null || $to === null || $from === $to => null,
-            $from < $to => array_slice($line['stops'], $from, $to - $from + 1),
-            $line['route']->isTwoWay() => array_reverse(array_slice($line['stops'], $to, $from - $to + 1)),
-            default => null,
-        };
+        if ($from === null || $to === null || $from === $to || ($from > $to && ! $line['route']->isTwoWay())) {
+            return null;
+        }
+
+        $stops = array_slice($line['stops'], min($from, $to), abs($to - $from) + 1);
+        // What the way to this stop passes lies outside the ride
+        unset($stops[0]['closed_on_the_way']);
+
+        return $from < $to ? $stops : array_reverse($stops);
     }
 
     /**

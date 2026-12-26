@@ -208,10 +208,13 @@ class OfflineTripPlanner {
 
     // The stops in the order the rider passes them, or nothing when the vehicle doesn't go that way
     ride({ route, stops }, from, to) {
-        if (from === -1 || to === -1 || from === to) return null;
-        if (from < to) return stops.slice(from, to + 1);
+        if (from === -1 || to === -1 || from === to || (from > to && !route.is_two_way)) return null;
 
-        return route.is_two_way ? stops.slice(to, from + 1).reverse() : null;
+        const [first, ...others] = stops.slice(Math.min(from, to), Math.max(from, to) + 1);
+        // What the way to the first stop passes lies outside the ride
+        const ride = [{ ...first, closed_on_the_way: undefined }, ...others];
+
+        return from < to ? ride : ride.reverse();
     }
 
     formatLeg({ route, hours }, stops) {

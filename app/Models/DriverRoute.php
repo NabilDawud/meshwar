@@ -115,6 +115,22 @@ class DriverRoute extends Model
     }
 
     /**
+     * The open stops for the planner, each with the dangerous closed stops that the way to it passes.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function stopsWithDanger(): array
+    {
+        $closed = app(GazetteerService::class)->closedOnTheWay($this->fromJson($this->attributes['stops'] ?? null) ?? []);
+
+        return array_map(
+            fn (array $stop, array $names): array => $names === [] ? $stop : [...$stop, 'closed_on_the_way' => $names],
+            $this->stops,
+            $closed,
+        );
+    }
+
+    /**
      * Where the route starts now: the first open stop when the saved start is closed.
      *
      * @return Attribute<string|null, never>

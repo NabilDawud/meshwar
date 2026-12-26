@@ -41,6 +41,17 @@ export function routeLine(vehicle, { from, to } = {}, now = Date.now()) {
 }
 
 /**
+ * The warning about closed stops that a planned trip passes, on one vehicle or on both, or nothing when it passes none.
+ */
+export function dangerOnTheWay({ stops = [], leg_1: first, leg_2: second }) {
+    const passed = [...stops, ...(first?.stops ?? []), ...(second?.stops ?? [])].flatMap((stop) => stop.closed_on_the_way ?? []);
+
+    return passed.length === 0
+        ? ''
+        : `قد تمر هذه الرحلة قرب منطقة عسكرية خطرة، عند: ${[...new Set(passed)].join('، ')}. غالباً يسلك السائق طريقاً فرعياً، فاسأله عن الطريق قبل أن تتحرك.`;
+}
+
+/**
  * How many people get on and off at each stop. The names are in the order of the trip, so who goes the other way is left out.
  */
 export function peopleAtStops(names, rides) {

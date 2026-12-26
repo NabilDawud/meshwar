@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Booking;
 use App\Models\DriverRoute;
+use App\Models\StopStatus;
 use App\Services\GazetteerService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -33,6 +34,12 @@ class StopSafetyTest extends TestCase
     private const string DRIVER_NOTICE = 'محطات أوقفناها في مسارك';
 
     private const string NEAR_DANGER = 'قريبة من منطقة عسكرية خطرة';
+
+    private const string KHAN_YOUNIS = 'شارع جلال - وسط خان يونس';
+
+    private const string BANI_SUHEILA = 'دوار بني سهيلا';
+
+    private const string NETZARIM = 'مفترق الشهداء (نتساريم)';
 
     public function test_stop_list_leaves_out_closed_stops_and_marks_those_near_danger(): void
     {
@@ -318,12 +325,13 @@ class StopSafetyTest extends TestCase
      */
     public function test_every_status_in_the_real_stop_list_is_known_and_dated(): void
     {
-        $keys = ['id', 'name_ar', 'also', 'name_en', 'corridor', 'municipality', 'area', 'lat', 'lng', 'osm', 'type', 'status', 'status_checked_on'];
+        $keys = ['id', 'name_ar', 'also', 'name_en', 'corridor', 'municipality', 'area', 'lat', 'lng', 'osm', 'type', 'status', 'status_checked_on', 'status_changed_at', 'closed_because'];
 
         foreach (File::json(base_path('data/gaza-gazetteer.json')) as $stop) {
             $this->assertSame([], array_diff(array_keys($stop), $keys), $stop['id']);
             $this->assertContains($stop['status'] ?? null, [null, 'closed', 'warning'], $stop['id']);
             $this->assertSame(isset($stop['status']), isset($stop['status_checked_on']), $stop['id']);
+            $this->assertSame(isset($stop['closed_because']) ? ['closed', 'near_danger'] : null, isset($stop['closed_because']) ? [$stop['status'], $stop['closed_because']] : null, $stop['id']);
         }
     }
 
@@ -340,6 +348,97 @@ class StopSafetyTest extends TestCase
         $this->assertSame('warning', $stop['status']);
     }
 
+    /**
+     * The map puts these five outside the danger area, but less than one kilometre from it. Nabil decided on 26 December
+     * 2026 to close them, so a new measurement alone is no reason to open them.
+     */
+    #[TestWith(['north_jabalia_camp'])]
+    #[TestWith(['north_al_falouja'])]
+    #[TestWith(['gaza_kuwait_roundabout'])]
+    #[TestWith(['gaza_al_shujaia'])]
+    #[TestWith(['gaza_netzarim'])]
+    public function test_stop_that_nabil_closed_near_danger_gives_the_true_reason(string $id): void
+    {
+        $gazetteer = new GazetteerService(File::json(base_path('data/gaza-gazetteer.json')));
+        $name = $gazetteer->find($id, null)['name_ar'];
+
+        $reason = $gazetteer->closedReason($name);
+
+        $this->assertSame("أوقفنا محطة «{$name}» لأنها قريبة من منطقة عسكرية خطرة.", $reason);
+        $this->assertFalse($gazetteer->isInsideDanger($id));
+    }
+
+    public function test_trip_names_the_closed_stop_its_route_used_to_pass(): void
+    {
+        $this->mainRoad('khan_younis_center_jalal', 'khan_younis_bani_suheila', 'deir_al_balah_al_baraka');
+        $this->markStops(['khan_younis_bani_suheila' => 'closed']);
+
+        $there = $this->plan(self::KHAN_YOUNIS, $this->nameOf('deir_al_balah_al_baraka'));
+        $back = $this->plan($this->nameOf('deir_al_balah_al_baraka'), self::KHAN_YOUNIS);
+
+        $this->assertSame([self::BANI_SUHEILA], $this->closedOnTheWay($there));
+        $this->assertSame([self::BANI_SUHEILA], $this->closedOnTheWay($back));
+    }
+
+    public function test_trip_names_a_closed_stop_near_its_way_that_was_never_on_the_route(): void
+    {
+        $this->mainRoad('deir_al_balah_al_baraka', 'gaza_palestine_square');
+        $this->markStops(['gaza_netzarim' => 'closed']);
+
+        $trip = $this->plan($this->nameOf('deir_al_balah_al_baraka'), $this->nameOf('gaza_palestine_square'));
+
+        $this->assertSame([self::NETZARIM], $this->closedOnTheWay($trip));
+    }
+
+    #[TestWith(['khan_younis_center_jalal', 'deir_al_balah_al_baraka'])]
+    #[TestWith(['deir_al_balah_al_baraka', 'khan_younis_center_jalal'])]
+    public function test_trip_that_ends_before_the_closed_stop_has_no_warning(string $from, string $to): void
+    {
+        $this->mainRoad('khan_younis_center_jalal', 'deir_al_balah_al_baraka', 'gaza_netzarim', 'gaza_palestine_square');
+        $this->markStops(['gaza_netzarim' => 'closed']);
+
+        $trip = $this->plan($this->nameOf($from), $this->nameOf($to));
+
+        $this->assertSame([], $this->closedOnTheWay($trip->assertJsonPath('found', true)));
+    }
+
+    public function test_trip_along_the_coast_has_no_warning_about_the_main_road(): void
+    {
+        $this->coastRoute();
+        $this->markStops(['gaza_netzarim' => 'closed', 'gaza_kuwait_roundabout' => 'closed']);
+
+        $trip = $this->plan(self::BEACH, self::PORT);
+
+        $this->assertSame([], $this->closedOnTheWay($trip->assertJsonPath('found', true)));
+    }
+
+    public function test_stop_closed_for_another_reason_is_not_called_a_danger(): void
+    {
+        $this->coastRoute();
+        StopStatus::create(['stop_id' => 'gaza_al_nabulsi', 'status' => 'closed', 'checked_on' => today()]);
+        $this->markStops([]);
+
+        $trip = $this->plan(self::BEACH, self::PORT);
+
+        $trip->assertJsonPath('itineraries.0.stops.*.name', [self::BEACH, self::PORT]);
+        $this->assertSame([], $this->closedOnTheWay($trip));
+    }
+
+    public function test_phone_gets_the_closed_stops_on_the_way_for_the_time_without_internet(): void
+    {
+        $this->mainRoad('deir_al_balah_al_baraka', 'gaza_netzarim', 'gaza_palestine_square');
+        $this->markStops(['gaza_netzarim' => 'closed']);
+
+        $this->getJson('/api/routes/graph')->assertOk()
+            ->assertJsonMissingPath('routes.0.stops.0.closed_on_the_way')
+            ->assertJsonPath('routes.0.stops.1.closed_on_the_way', [self::NETZARIM]);
+    }
+
+    public function test_planner_page_has_a_place_for_the_danger_on_the_way(): void
+    {
+        $this->get('/plan')->assertOk()->assertSee('x-text="dangerOnTheWay(itin)"', escape: false);
+    }
+
     private function coastRoute(): DriverRoute
     {
         return $this->createRoute($this->createDriver(), [
@@ -352,6 +451,30 @@ class StopSafetyTest extends TestCase
                 ['order' => 3, 'id' => 'deir_al_balah_beach', 'name' => self::BEACH, 'lat' => 31.412, 'lng' => 34.341, 'fare_ils' => 7],
             ],
         ]);
+    }
+
+    /**
+     * A route through these stops, each at its place on the map.
+     */
+    private function mainRoad(string ...$ids): DriverRoute
+    {
+        return $this->createRoute($this->createDriver(), [
+            'start_point' => $this->nameOf($ids[0]),
+            'stops' => array_map(fn (string $id): array => ['id' => $id, 'name' => $this->nameOf($id), 'fare_ils' => 5], $ids),
+        ]);
+    }
+
+    private function nameOf(string $id): string
+    {
+        return app(GazetteerService::class)->find($id, null)['name_ar'];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function closedOnTheWay(TestResponse $trip): array
+    {
+        return collect($trip->json('itineraries.0.stops'))->pluck('closed_on_the_way')->filter()->flatten()->all();
     }
 
     private function plan(string $from, string $to): TestResponse

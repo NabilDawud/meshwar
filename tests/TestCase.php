@@ -31,7 +31,7 @@ abstract class TestCase extends BaseTestCase
     {
         $stops = array_map(
             fn (array $stop): array => [
-                ...Arr::except($stop, ['status', 'status_checked_on']),
+                ...Arr::except($stop, ['status', 'status_checked_on', 'status_changed_at', 'closed_because']),
                 ...(isset($statuses[$stop['id']]) ? ['status' => $statuses[$stop['id']], 'status_checked_on' => '2026-12-25'] : []),
             ],
             File::json(base_path('data/gaza-gazetteer.json')),
