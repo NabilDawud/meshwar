@@ -356,6 +356,22 @@ class DriverRoute extends Model
     }
 
     /**
+     * Whether this route goes from one place to another, as people typed them. A name of one or two letters is part of
+     * almost every stop, so it says nothing.
+     */
+    public function passes(string $from, string $to): bool
+    {
+        if (min(mb_strlen(trim($from)), mb_strlen(trim($to))) < 3) {
+            return false;
+        }
+
+        $start = $this->findStopMatch($from);
+        $end = $this->findStopMatch($to);
+
+        return $start !== null && $end !== null && $this->whyNoTripBetween($start['stop']['name'], $end['stop']['name']) === null;
+    }
+
+    /**
      * Why nobody can ride this route from one stop to another, or null when they can.
      */
     public function whyNoTripBetween(string $pickup, string $dropoff): ?string

@@ -83,11 +83,20 @@
                     <p class="break-words" x-text="msg.message"></p>
                 </div>
                 <div class="flex items-center gap-1.5 mt-1 px-1 text-[10px] text-slate-400">
-                    <span x-text="msg.time_arabic || 'الآن'"></span>
-                    <template x-if="msg.pending">
+                    <span x-text="msg.time_arabic ?? gazaClock(msg.savedAt)"></span>
+                    <template x-if="msg.outboxId && !msg.refusal">
                         <span class="text-amber-500 font-bold">⏳ في انتظار الإرسال</span>
                     </template>
                 </div>
+                <template x-if="msg.refusal">
+                    <div role="alert" class="max-w-[85%] px-1 text-xs text-rose-700 dark:text-rose-300 leading-relaxed">
+                        <p class="font-bold" x-text="'✕ لم تُرسل: ' + msg.refusal"></p>
+                        <div class="flex gap-4">
+                            <button type="button" @click="outbox.sendAgain(msg.outboxId)" class="min-h-11 font-bold underline">أرسلها مرة أخرى</button>
+                            <button type="button" @click="outbox.remove(msg.outboxId)" class="min-h-11 font-bold underline">حذف</button>
+                        </div>
+                    </div>
+                </template>
             </div>
         </template>
     </div>
@@ -124,6 +133,7 @@ function chatThreadState(offerId) {
         chatData: null,
         serverMessages: [],
         waitingMessages: [],
+        hasWholeChat: false,
         loadProblem: null,
         savedAt: null,
         newMessage: '',
@@ -136,6 +146,7 @@ function chatThreadState(offerId) {
             if (saved) {
                 this.show(saved.value, saved.at);
                 this.loading = false;
+                this.scrollToBottom();
             }
 
             this.refreshWaiting();
@@ -167,15 +178,7 @@ function chatThreadState(offerId) {
         },
 
         refreshWaiting() {
-            this.waitingMessages = outbox.items
-                .filter(item => item.url === `/api/chat/${this.offerId}` && !item.isRefused)
-                .map(item => ({
-                    client_mutation_id: item.body.client_mutation_id,
-                    message: item.body.message,
-                    is_me: true,
-                    pending: true,
-                    time_arabic: gazaClock(item.savedAt),
-                }));
+            this.waitingMessages = chatMessages.waitingMessages(outbox.items, this.offerId);
         },
 
         show(data, savedAt) {
@@ -184,16 +187,22 @@ function chatThreadState(offerId) {
             this.savedAt = savedAt;
         },
 
+        // The whole conversation once, and after that only what is newer
         async fetchMessages() {
-            const { ok, data, problem } = await server.get(`/api/chat/${this.offerId}`);
+            const last = this.hasWholeChat ? Math.max(0, ...this.serverMessages.map(({ id }) => id)) : 0;
+            const { ok, data, problem } = await server.get(`/api/chat/${this.offerId}?after=${last}`);
             this.loading = false;
             this.loadProblem = problem;
             if (!ok) return;
 
-            const isNew = data.messages.length !== this.serverMessages.length;
-            this.show(data, Date.now());
-            savedCopies.keep('chat_' + this.offerId, data);
-            if (isNew) {
+            const messages = chatMessages.mergeMessages(last > 0 ? this.serverMessages : [], data.messages);
+            const isNew = messages.length > this.serverMessages.length;
+            const wasAtBottom = chatMessages.isAtBottom(document.getElementById('chat-messages-container'));
+
+            this.hasWholeChat = true;
+            this.show({ ...data, messages }, Date.now());
+            savedCopies.keep('chat_' + this.offerId, { ...data, messages });
+            if (isNew && wasAtBottom) {
                 this.scrollToBottom();
             }
         },

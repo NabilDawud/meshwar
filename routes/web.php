@@ -28,6 +28,7 @@ use App\Http\Controllers\VehiclePhotoController;
 use App\Http\Middleware\RequireAdmin;
 use App\Models\User;
 use App\Services\GazaTime;
+use App\Services\GazetteerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -184,7 +185,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
     Route::post('/api/location-shares/{id}/end', [LocationShareController::class, 'end'])->name('api.location.end');
 
     // Milestone 6: Special Requests (مراسلة), Offers & Direct Chat
-    Route::get('/requests', function () {
+    Route::get('/requests', function (GazetteerService $gazetteer) {
         /** @var User $user */
         $user = Auth::user();
 
@@ -192,7 +193,7 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
             return redirect()->route('driver.offers');
         }
 
-        return view('rides.requests');
+        return view('rides.requests', ['stops' => $gazetteer->stops()]);
     })->name('rides.requests');
 
     Route::get('/requests/{id}', function ($id) {

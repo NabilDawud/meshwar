@@ -186,7 +186,7 @@ class AdminAccountsTest extends TestCase
         $offer = $this->createOffer($request, $driver);
         $this->suspend($driver);
 
-        $response = $this->actingAs($rider)->postJson("/api/requests/{$request->id}/offers/{$offer->id}/accept");
+        $response = $this->actingAs($rider)->postJson("/api/requests/{$request->id}/offers/{$offer->id}/accept", ['price_ils' => 40]);
 
         $response->assertUnprocessable()->assertJsonPath('error', 'هذا العرض لم يعد متاحاً. اختر عرضاً آخر.');
         $this->assertSame('open', $request->refresh()->status);

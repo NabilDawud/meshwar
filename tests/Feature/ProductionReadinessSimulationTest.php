@@ -234,6 +234,13 @@ class ProductionReadinessSimulationTest extends TestCase
             'role' => 'driver',
         ]);
 
+        Vehicle::create([
+            'driver_id' => $driver->id,
+            'type' => 'car',
+            'seat_count' => 4,
+            'status' => 'active',
+        ]);
+
         // Post request
         $reqRes = $this->actingAs($rider)->postJson(route('api.requests.store'), [
             'origin_name' => 'رفح',
@@ -251,7 +258,7 @@ class ProductionReadinessSimulationTest extends TestCase
         $offId = $offRes->json('offer.id');
 
         // Accept offer
-        $this->actingAs($rider)->postJson(route('api.offers.accept', ['id' => $reqId, 'offerId' => $offId]));
+        $this->actingAs($rider)->postJson(route('api.offers.accept', ['id' => $reqId, 'offerId' => $offId]), ['price_ils' => 80]);
 
         // Driver verifies acceptance and phone unlock
         $driverBoard = $this->actingAs($driver)->getJson(route('api.requests.index'));

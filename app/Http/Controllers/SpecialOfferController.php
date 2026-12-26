@@ -8,6 +8,7 @@ use App\Notifications\MishwarNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class SpecialOfferController extends Controller
 {
@@ -27,7 +28,7 @@ class SpecialOfferController extends Controller
         $specialRequest = SpecialRequest::findOrFail($requestId);
 
         $validated = $request->validate([
-            'price_ils' => ['required', 'numeric', 'min:5', 'max:5000'],
+            'price_ils' => ['required', 'numeric', 'min:'.SpecialOffer::MIN_PRICE, 'max:'.SpecialOffer::MAX_PRICE],
             'notes' => ['nullable', 'string', 'max:500'],
             'client_mutation_id' => ['nullable', 'string', 'max:64'],
         ]);
@@ -56,23 +57,33 @@ class SpecialOfferController extends Controller
             }
         }
 
-        if (! $specialRequest->isAwaitingOffers()) {
-            return response()->json(['error' => 'عذراً، هذا الطلب لم يعد متاحاً لتلقي العروض'], 422);
+        $problem = $specialRequest->whyNotWith($user->vehicle);
+
+        if ($problem !== null) {
+            return response()->json(['error' => $problem], 422);
         }
 
-        // Create or update driver's offer on this request
-        $offer = SpecialOffer::updateOrCreate(
-            [
-                'request_id' => $specialRequest->id,
-                'driver_id' => $user->id,
-            ],
-            [
-                'price_ils' => $validated['price_ils'],
-                'notes' => $validated['notes'] ?? null,
-                'status' => 'pending',
-                'client_mutation_id' => $mutationId,
-            ]
-        );
+        // Create or update driver's offer, unless the rider chose one a moment ago
+        $offer = DB::transaction(function () use ($specialRequest, $user, $validated, $mutationId): ?SpecialOffer {
+            $isAwaitingOffers = SpecialRequest::query()->lockForUpdate()->findOrFail($specialRequest->id)->isAwaitingOffers();
+
+            return $isAwaitingOffers ? SpecialOffer::updateOrCreate(
+                [
+                    'request_id' => $specialRequest->id,
+                    'driver_id' => $user->id,
+                ],
+                [
+                    'price_ils' => $validated['price_ils'],
+                    'notes' => $validated['notes'] ?? null,
+                    'status' => 'pending',
+                    'client_mutation_id' => $mutationId,
+                ]
+            ) : null;
+        });
+
+        if ($offer === null) {
+            return response()->json(['error' => 'عذراً، هذا الطلب لم يعد متاحاً لتلقي العروض'], 422);
+        }
 
         // Notify rider of new offer
         $rider = $specialRequest->rider;

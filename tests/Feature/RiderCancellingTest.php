@@ -149,7 +149,7 @@ class RiderCancellingTest extends TestCase
         $offer = $this->createOffer($request, $driver);
         SpecialRequest::retrieved(fn () => DB::table('special_requests')->update(['status' => 'cancelled']));
 
-        $response = $this->actingAs($rider)->postJson("/api/requests/{$request->id}/offers/{$offer->id}/accept");
+        $response = $this->actingAs($rider)->postJson("/api/requests/{$request->id}/offers/{$offer->id}/accept", ['price_ils' => 40]);
 
         $response->assertUnprocessable();
         $this->assertSame('cancelled', DB::table('special_requests')->value('status'));

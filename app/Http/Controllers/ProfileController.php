@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Booking;
-use App\Models\SpecialOffer;
 use App\Models\SpecialRequest;
 use App\Models\User;
+use App\Services\GazaTime;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,10 +39,10 @@ class ProfileController extends Controller
         $user = Auth::user();
 
         // Safety enforcement: cannot change identity or phone during an active in-progress trip
-        if ($this->hasActiveTrip($user)) {
-            throw ValidationException::withMessages([
-                'profile' => 'لا يمكن تعديل البيانات الشخصية أثناء وجود رحلة جارية، لضمان سلامة وتنسيق المشوار.',
-            ]);
+        $problem = $this->tripOfNow($user);
+
+        if ($problem !== null) {
+            throw ValidationException::withMessages(['profile' => $problem]);
         }
 
         $validated = $request->validate([
@@ -96,48 +97,46 @@ class ProfileController extends Controller
     }
 
     /**
-     * Check if the user is currently engaged in an active trip.
+     * The trip that is happening now and how to finish it, or null when there is none. A trip of an earlier day that
+     * nobody finished doesn't count.
      */
-    protected function hasActiveTrip(User $user): bool
+    private function tripOfNow(User $user): ?string
     {
-        if ($user->role === 'rider') {
-            // Check for boarded bookings
-            $hasBoardedBooking = Booking::query()
-                ->where('rider_id', $user->id)
-                ->whereIn('status', ['boarded', 'in_progress'])
-                ->exists();
+        $isDriver = $user->role === 'driver';
 
-            if ($hasBoardedBooking) {
-                return true;
-            }
+        $boarded = Booking::query()
+            ->where('status', 'boarded')
+            ->onDay(GazaTime::today())
+            ->when(
+                $isDriver,
+                fn (Builder $query) => $query->whereIn('route_id', $user->driverRoutes()->select('id')),
+                fn (Builder $query) => $query->where('rider_id', $user->id),
+            )
+            ->first();
 
-            // Check for in-progress special requests
-            return SpecialRequest::query()
-                ->where('rider_id', $user->id)
-                ->where('status', 'accepted')
-                ->exists();
+        if ($boarded !== null) {
+            $trip = $boarded->pickup_stop === null ? '' : " من {$boarded->pickup_stop} إلى {$boarded->dropoff_stop}";
+
+            return $isDriver
+                ? "معك الآن راكب{$trip}. أكّد وصوله في كشف الركاب، ثم عدّل بياناتك."
+                : "أنت الآن في رحلة{$trip}. عدّل بياناتك بعد أن يؤكد السائق وصولك.";
         }
 
-        if ($user->role === 'driver') {
-            $hasBoardedPassenger = Booking::query()
-                ->whereIn('route_id', $user->driverRoutes()->select('id'))
-                ->whereIn('status', ['boarded', 'in_progress'])
-                ->exists();
+        $special = SpecialRequest::query()
+            ->whereDate('departure_date', GazaTime::today())
+            ->when(
+                $isDriver,
+                fn (Builder $query) => $query->acceptedFrom($user),
+                fn (Builder $query) => $query->where('status', 'accepted')->where('rider_id', $user->id),
+            )
+            ->first();
 
-            if ($hasBoardedPassenger) {
-                return true;
-            }
-
-            // Check for active accepted special offer
-            return SpecialOffer::query()
-                ->where('driver_id', $user->id)
-                ->where('status', 'accepted')
-                ->whereHas('request', function ($q) {
-                    $q->where('status', 'accepted');
-                })
-                ->exists();
+        if ($special === null) {
+            return null;
         }
 
-        return false;
+        return "لديك مشوار خاص اليوم من {$special->origin_name} إلى {$special->destination_name}. ".($isDriver
+            ? 'اضغط «إنهاء المشوار بعد الوصول» في صفحة المشاوير الخاصة، ثم عدّل بياناتك.'
+            : 'عدّل بياناتك بعد أن يؤكد السائق انتهاءه، أو بعد أن تلغيه.');
     }
 }

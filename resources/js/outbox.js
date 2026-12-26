@@ -88,6 +88,14 @@ export class Outbox extends EventTarget {
     }
 
     /**
+     * Send something that was refused once more. It stays here if the answer is the same.
+     */
+    async sendAgain(id) {
+        this.#update((items) => items.map((item) => (item.id === id ? { ...item, isRefused: false, problem: null } : item)));
+        await this.send();
+    }
+
+    /**
      * Try everything that still waits, one after the other.
      */
     async send() {

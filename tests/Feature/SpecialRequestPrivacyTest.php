@@ -99,7 +99,7 @@ class SpecialRequestPrivacyTest extends TestCase
     public function test_nobody_can_write_to_a_driver_who_was_not_chosen_or_get_messages_from_them(string $sender): void
     {
         [$rider, $chosenDriver, $otherDriver, $chosenOffer, $otherOffer] = $this->twoOffers();
-        $this->actingAs($rider)->postJson("/api/requests/{$chosenOffer->request_id}/offers/{$chosenOffer->id}/accept")->assertOk();
+        $this->actingAs($rider)->postJson("/api/requests/{$chosenOffer->request_id}/offers/{$chosenOffer->id}/accept", ['price_ils' => 40])->assertOk();
         $notifications = $rider->notifications()->count();
 
         $this->actingAs($sender === 'rider' ? $rider : $otherDriver);
@@ -117,7 +117,7 @@ class SpecialRequestPrivacyTest extends TestCase
     public function test_rider_and_chosen_driver_can_keep_writing(string $status): void
     {
         [$rider, $chosenDriver, , $chosenOffer] = $this->twoOffers();
-        $this->actingAs($rider)->postJson("/api/requests/{$chosenOffer->request_id}/offers/{$chosenOffer->id}/accept")->assertOk();
+        $this->actingAs($rider)->postJson("/api/requests/{$chosenOffer->request_id}/offers/{$chosenOffer->id}/accept", ['price_ils' => 40])->assertOk();
         $chosenOffer->request->update(['status' => $status]);
 
         $this->actingAs($rider)->postJson("/api/chat/{$chosenOffer->id}", ['message' => 'نسيت حقيبتي'])->assertCreated();

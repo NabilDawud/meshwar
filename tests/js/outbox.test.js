@@ -278,3 +278,30 @@ test('a refusal without a question is not asked about', async () => {
 
     assert.equal(answer.isRefused, true);
 });
+
+test('something refused can be sent again, and is saved only once', async () => {
+    const { openPage, requests, storage } = phone(noInternet, full, saved);
+    const page = openPage();
+    await page.add(dayOff);
+    await page.send();
+    const [refused] = page.items;
+
+    await page.sendAgain(refused.id);
+
+    assert.equal(refused.isRefused, true);
+    assert.equal(requests.length, 3);
+    assert.equal(new Set(requests.map((request) => request.client_mutation_id)).size, 1);
+    assert.equal(new Outbox(storage).items.length, 0);
+});
+
+test('something refused twice stays on the phone with the reason', async () => {
+    const page = phone(noInternet, full).openPage();
+    await page.add(dayOff);
+    await page.send();
+
+    await page.sendAgain(page.items[0].id);
+
+    assert.equal(page.items.length, 1);
+    assert.equal(page.items[0].isRefused, true);
+    assert.equal(page.items[0].problem, 'full');
+});

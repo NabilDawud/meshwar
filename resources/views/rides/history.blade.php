@@ -143,13 +143,13 @@
                                 <span>⭐</span>
                                 <span>كيف كانت تجربتك مع السائق؟</span>
                             </span>
-                            <span class="text-[11px] text-teal-600 dark:text-teal-400 font-bold" x-text="getRatingLabel(getRatingValue(trip))"></span>
+                            <span class="text-[11px] text-teal-600 dark:text-teal-400 font-bold" x-text="getRatingLabel(ratingOf(trip).stars)"></span>
                         </div>
 
                         <!-- 1-5 Star Picker -->
                         <div class="flex items-center justify-center gap-2 py-1 text-2xl select-none">
                             <template x-for="star in 5" :key="star">
-                                <button type="button" @click="setTripRating(trip, star)" class="transition transform hover:scale-125 focus:outline-none" :class="star <= getRatingValue(trip) ? 'text-amber-400 drop-shadow-sm' : 'text-slate-300 dark:text-slate-600'">
+                                <button type="button" @click="ratingOf(trip).stars = star" :aria-label="`${star} من 5: ${getRatingLabel(star)}`" :aria-pressed="star === ratingOf(trip).stars" class="transition transform hover:scale-125 focus:outline-none" :class="star <= ratingOf(trip).stars ? 'text-amber-400 drop-shadow-sm' : 'text-slate-300 dark:text-slate-600'">
                                     ★
                                 </button>
                             </template>
@@ -158,7 +158,7 @@
                         <!-- Optional Feedback Input -->
                         <input 
                             type="text" 
-                            x-model="trip.newComment" 
+                            x-model="ratingOf(trip).comment" 
                             placeholder="اكتب ملاحظة أو إشادة بالسائق (اختياري)..." 
                             class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-teal-500"
                             maxlength="500"
@@ -166,11 +166,11 @@
 
                         <button 
                             @click="submitRating(trip)" 
-                            :disabled="getRatingValue(trip) === 0 || trip.submitting" 
+                            :disabled="ratingOf(trip).stars === 0 || ratingOf(trip).isSending" 
                             class="w-full py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white font-bold text-xs rounded-xl shadow-sm transition active:scale-95 flex items-center justify-center gap-1.5"
                         >
-                            <span x-show="!trip.submitting">إرسال التقييم</span>
-                            <span x-show="trip.submitting" class="animate-spin">⏳</span>
+                            <span x-show="!ratingOf(trip).isSending">إرسال التقييم</span>
+                            <span x-show="ratingOf(trip).isSending" class="animate-spin">⏳</span>
                         </button>
                     </div>
                 </template>
@@ -216,6 +216,7 @@ function riderHistoryState() {
         savedAt: null,
         successMessage: null,
         waitingRatings: [],
+        filledIn: {},
         pagination: {
             current_page: 1,
             last_page: 1,
@@ -247,20 +248,15 @@ function riderHistoryState() {
             window.addEventListener('offline', () => this.fetchHistory(this.pagination.current_page));
         },
 
-        ratingId(trip) {
-            return `rating-${trip.trip_type}-${trip.id}`;
+        ratingId: ratings.ratingId,
+
+        // The stars and the comment the rider has filled in for a trip
+        ratingOf(trip) {
+            return this.filledIn[this.ratingId(trip)];
         },
 
         refreshWaiting() {
             this.waitingRatings = outbox.items.filter(item => !item.isRefused).map(item => item.id);
-        },
-
-        getRatingValue(trip) {
-            return trip.newRating || 5;
-        },
-
-        setTripRating(trip, star) {
-            trip.newRating = star;
         },
 
         getRatingLabel(star) {
@@ -275,12 +271,8 @@ function riderHistoryState() {
         },
 
         show(data, savedAt) {
-            this.trips = (data.trips || []).map(t => ({
-                ...t,
-                newRating: 5,
-                newComment: '',
-                submitting: false,
-            }));
+            this.filledIn = ratings.withRatings(this.filledIn, data.trips || []);
+            this.trips = data.trips || [];
             this.totalTrips = data.total_trips;
             this.totalSpent = data.total_spent_ils;
             this.savedAt = savedAt;
@@ -306,7 +298,8 @@ function riderHistoryState() {
         },
 
         async submitRating(trip) {
-            trip.submitting = true;
+            const filledIn = this.ratingOf(trip);
+            filledIn.isSending = true;
             const { ok, isRefused, problem } = await outbox.add({
                 id: this.ratingId(trip),
                 label: 'تقييم رحلة',
@@ -315,11 +308,11 @@ function riderHistoryState() {
                 body: {
                     trip_type: trip.trip_type,
                     trip_id: trip.id,
-                    rating: this.getRatingValue(trip),
-                    comment: trip.newComment || null
+                    rating: filledIn.stars,
+                    comment: filledIn.comment || null
                 }
             });
-            trip.submitting = false;
+            filledIn.isSending = false;
 
             if (isRefused) {
                 alert(problem);

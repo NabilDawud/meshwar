@@ -198,3 +198,15 @@ self.addEventListener('fetch', (event) => {
         event.respondWith(serverOrSavedFile(request));
     }
 });
+
+// Someone tapped an alert. Its page may already be open, perhaps with something half written, so that one comes first.
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+
+    const page = new URL(event.notification.data?.url ?? '/', self.location.origin).href;
+    event.waitUntil(self.clients.matchAll({ type: 'window' }).then((windows) => {
+        const open = windows.find(({ url }) => url === page);
+
+        return open ? open.focus() : self.clients.openWindow(page);
+    }));
+});

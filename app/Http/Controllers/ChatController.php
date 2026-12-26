@@ -6,6 +6,7 @@ use App\Models\ChatMessage;
 use App\Models\SpecialOffer;
 use App\Notifications\MishwarNotification;
 use App\Services\GazaTime;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,9 +14,10 @@ use Illuminate\Support\Facades\Auth;
 class ChatController extends Controller
 {
     /**
-     * Retrieve chat messages for a specific offer thread.
+     * Retrieve chat messages for a specific offer thread, all of them or only those after the last one on the phone. The
+     * last half minute always comes along, because two messages written in the same moment can be saved in either order.
      */
-    public function getMessages(int $offerId): JsonResponse
+    public function getMessages(Request $request, int $offerId): JsonResponse
     {
         $user = Auth::user();
 
@@ -27,9 +29,15 @@ class ChatController extends Controller
             return response()->json(['error' => 'غير مصرح لك بالاطلاع على هذه المحادثة'], 403);
         }
 
+        $after = $request->integer('after');
+
         $messages = ChatMessage::where('offer_id', $offer->id)
+            ->when($after > 0, fn (Builder $query) => $query->where(fn (Builder $newer) => $newer
+                ->where('id', '>', $after)
+                ->orWhere('created_at', '>=', now()->subSeconds(30))))
             ->with('sender:id,name,role')
-            ->orderBy('created_at', 'asc')
+            ->orderBy('created_at')
+            ->orderBy('id')
             ->get()
             ->map(fn (ChatMessage $m) => [
                 'id' => $m->id,

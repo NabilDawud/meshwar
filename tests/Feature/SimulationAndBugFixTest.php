@@ -77,7 +77,7 @@ class SimulationAndBugFixTest extends TestCase
         $acceptResponse = $this->actingAs($rider)->postJson(route('api.offers.accept', [
             'id' => $requestId,
             'offerId' => $offerId,
-        ]));
+        ]), ['price_ils' => 70]);
         $acceptResponse->assertStatus(200)
             ->assertJsonPath('request.status', 'accepted')
             ->assertJsonPath('request.accepted_offer_id', $offerId);

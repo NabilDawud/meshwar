@@ -55,6 +55,9 @@ class PhoneCache {
 export class Phone {
     caches = new Map();
     requests = [];
+    windows = [];
+    opened = [];
+    focused = [];
     now = Date.parse('2027-01-02T09:00:00Z');
 
     constructor(site) {
@@ -84,7 +87,11 @@ export class Phone {
             location: new URL(`${ORIGIN}/sw.js?v=${version}`),
             addEventListener: (name, listener) => { listeners[name] = listener; },
             skipWaiting: async () => {},
-            clients: { claim: async () => {} },
+            clients: {
+                claim: async () => {},
+                matchAll: async () => phone.windows.map((address) => ({ url: absolute(address), focus: async () => phone.focused.push(address) })),
+                openWindow: async (address) => phone.opened.push(address.replace(ORIGIN, '')),
+            },
         };
 
         vm.runInNewContext(readFileSync(new URL('../../public/sw.js', import.meta.url), 'utf8'), {
