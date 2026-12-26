@@ -88,9 +88,9 @@
             // Storage is blocked, so nothing can be saved on this phone
         }
 
-        // A stop's name as every list shows it
+        // A stop's name as every list shows it, with the other name people know it by
         function stopLabel(stop) {
-            return (stop.status === 'warning' ? '⚠️ ' : '') + (stop.name_ar ?? stop.name);
+            return (stop.status === 'warning' ? '⚠️ ' : '') + (stop.name_ar ?? stop.name) + (stop.also ? ` (${stop.also})` : '');
         }
     </script>
 

@@ -254,7 +254,7 @@ class StopSafetyTest extends TestCase
         $this->markStops(['gaza_al_nabulsi' => 'warning']);
         $this->actingAs($role === 'driver' ? $this->createDriver() : $this->createRider());
 
-        $this->get($page)->assertOk()->assertSeeInOrder([self::NEAR_DANGER, '2026-12-25']);
+        $this->get($page)->assertOk()->assertSeeInOrder([self::NEAR_DANGER, 'أو أبعد قليلاً', '2026-12-25']);
     }
 
     #[TestWith(['/', 'rider'])]
@@ -318,13 +318,26 @@ class StopSafetyTest extends TestCase
      */
     public function test_every_status_in_the_real_stop_list_is_known_and_dated(): void
     {
-        $keys = ['id', 'name_ar', 'name_en', 'corridor', 'municipality', 'lat', 'lng', 'osm', 'type', 'status', 'status_checked_on'];
+        $keys = ['id', 'name_ar', 'also', 'name_en', 'corridor', 'municipality', 'area', 'lat', 'lng', 'osm', 'type', 'status', 'status_checked_on'];
 
         foreach (File::json(base_path('data/gaza-gazetteer.json')) as $stop) {
             $this->assertSame([], array_diff(array_keys($stop), $keys), $stop['id']);
             $this->assertContains($stop['status'] ?? null, [null, 'closed', 'warning'], $stop['id']);
             $this->assertSame(isset($stop['status']), isset($stop['status_checked_on']), $stop['id']);
         }
+    }
+
+    /**
+     * Both lie a little more than one kilometre from the Yellow Line. Nabil decided on 26 December 2026 to warn about them
+     * anyway, so a new measurement alone is no reason to remove the warning.
+     */
+    #[TestWith(['gaza_asqula'])]
+    #[TestWith(['gaza_al_sidra'])]
+    public function test_stop_that_nabil_marked_by_hand_keeps_its_warning(string $id): void
+    {
+        $stop = collect(File::json(base_path('data/gaza-gazetteer.json')))->firstWhere('id', $id);
+
+        $this->assertSame('warning', $stop['status']);
     }
 
     private function coastRoute(): DriverRoute

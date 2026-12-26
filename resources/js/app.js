@@ -6,6 +6,7 @@ import { Outbox } from './outbox.js';
 import { passedStopQuestion } from './passed-stop.js';
 import { ageText, positionAge, SavedCopies } from './saved-copy.js';
 import { ask } from './server.js';
+import { stopGroups } from './stop-groups.js';
 import { streetPassengers } from './street-passengers.js';
 import { waitingPanel } from './waiting-panel.js';
 
@@ -45,6 +46,7 @@ window.positionAge = positionAge;
 window.waitingPanel = waitingPanel;
 window.streetPassengers = streetPassengers;
 window.passedStopQuestion = passedStopQuestion;
+window.stopGroups = stopGroups;
 window.gazaClock = gazaClock;
 window.gazaDay = gazaDay;
 window.fareBetween = fareBetween;
