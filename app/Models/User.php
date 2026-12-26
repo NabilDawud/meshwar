@@ -9,7 +9,6 @@ use Carbon\CarbonInterface;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -155,9 +154,12 @@ class User extends Authenticatable
         return $this->ratingsReceived()->count();
     }
 
-    protected function phone(): Attribute
+    /**
+     * People write their number in many ways. It is saved in one.
+     */
+    public function setPhoneAttribute(?string $phone): void
     {
-        return Attribute::set(PhoneNumber::saved(...));
+        $this->attributes['phone'] = PhoneNumber::saved($phone);
     }
 
     /**
