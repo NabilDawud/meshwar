@@ -10,18 +10,20 @@ use Illuminate\Support\Collection;
  * The stops the app knows, from data/gaza-gazetteer.json, with the changes the admin made on top.
  *
  * A stop with the status "closed" lies inside the Yellow Line, a military danger area on OpenStreetMap
- * (way 1313327399). With "closed_because": "near_danger" it lies less than one kilometre outside, and Nabil closed it. A
- * stop with the status "warning" lies less than one kilometre from it, or Nabil marked it by hand: gaza_asqula and
- * gaza_al_sidra, a little further away. Stops are closed and opened on the admin page. The file only changes after a new
- * check of the map, with the day of that check, and "status_changed_at" when phones have to drop a list from that same
- * day. In a large town "area" splits the lists on the pages, and "also" is another name people know the stop by.
+ * (way 1313327399). With "closed_because": "near_danger" it lies less than one kilometre outside, and Nabil closed it;
+ * north_al_falouja stayed closed when its real place turned out to be a little further away. A stop with the status
+ * "warning" lies less than one kilometre from it, or Nabil marked it by hand: gaza_asqula and gaza_al_sidra, a little
+ * further away. Stops are closed and opened on the admin page. The file only changes after a new check of the map, with
+ * the day of that check, and "status_changed_at" when phones have to drop a list from that same day. In a large town
+ * "area" splits the lists on the pages, and "also" is another name people know the stop by.
  */
 class GazetteerService
 {
     /**
-     * A way that passes a closed stop at less than this may lead through danger. It is the distance of the warnings too.
+     * A straight line that passes a closed stop at less than this may lead through danger. Roads bend, so it is more than
+     * the one kilometre of the warnings: with one kilometre, trips on Salah al-Din Road past Netzarim had no warning.
      */
-    private const int NEAR_METERS = 1000;
+    private const int PASSING_METERS = 1500;
 
     /**
      * Every stop by its id and by its name, because older routes were saved without ids.
@@ -247,7 +249,7 @@ class GazetteerService
         $along = ($closedEast * $east + $closedNorth * $north) / $length;
         $aside = abs($closedEast * $north - $closedNorth * $east) / $length;
 
-        return $along > 0 && $along < $length && $aside < self::NEAR_METERS;
+        return $along > 0 && $along < $length && $aside < self::PASSING_METERS;
     }
 
     /**

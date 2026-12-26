@@ -349,14 +349,15 @@ class StopSafetyTest extends TestCase
     }
 
     /**
-     * The map puts these five outside the danger area, but less than one kilometre from it. Nabil decided on 26 December
-     * 2026 to close them, so a new measurement alone is no reason to open them.
+     * The map puts these six outside the danger area, but close to it. Nabil decided on 26 December 2026 to close such
+     * stops, so a new measurement alone is no reason to open them: the real place of north_al_falouja is 1.4 km away.
      */
     #[TestWith(['north_jabalia_camp'])]
     #[TestWith(['north_al_falouja'])]
     #[TestWith(['gaza_kuwait_roundabout'])]
     #[TestWith(['gaza_al_shujaia'])]
     #[TestWith(['gaza_netzarim'])]
+    #[TestWith(['north_beit_lahia'])]
     public function test_stop_that_nabil_closed_near_danger_gives_the_true_reason(string $id): void
     {
         $gazetteer = new GazetteerService(File::json(base_path('data/gaza-gazetteer.json')));
