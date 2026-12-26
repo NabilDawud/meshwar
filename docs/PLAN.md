@@ -2,15 +2,15 @@
 
 ## 1. Architecture & Stack Foundations
 - **Backend**: Laravel 13 running on PHP 8.4.
-- **Database**: MySQL 9.7 (`meshwar` database, UTF8mb4 Unicode).
+- **Database**: MySQL 8.0 (`meshwar` database, UTF8mb4 Unicode).
 - **Authentication**: 
-  - **Laravel Fortify** (headless backend authentication).
+  - **Laravel Fortify** is installed, but its password and registration pages are switched off.
   - **Laravel Socialite** (Google OAuth with automatic local mock fallback in development, auto-switching to real Google OAuth when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are provided in `.env`).
   - Single login screen for everyone ("Continue with Google"). On first login, the user selects either **Rider** (راكب) or **Driver** (سائق). The selection is permanently stored on the user record; future logins immediately route to their respective home screen.
 - **Frontend**: Blade + Tailwind CSS (RTL layout using logical properties: `ms-*`, `me-*`, `ps-*`, `pe-*`, `start-*`, `end-*`) + Alpine.js for lightweight client interactivity.
-- **Maps**: MapLibre GL JS with vector tiles and `@mapbox/mapbox-gl-rtl-text` for full Arabic bidirectional label rendering.
+- **Maps**: MapLibre GL JS with OpenStreetMap map tiles.
 - **Deployment & QA Contract**:
-  - Dokku server destination: `https://mishwar.apps.taqat.academy`.
+  - Dokku server destination: `https://meshwar.apps.taqat.academy`.
   - Production container: PHP 8.4 FrankenPHP / Nginx multi-stage `Dockerfile` with startup database migration gate (`php artisan migrate --force`).
   - Health check endpoint: `GET /api/health` returning `{"ok":true,"commit":env('GIT_REV')}`.
   - QA login endpoint: `GET /api/qa-login?role=driver|rider` (active only when `QA_MODE=1`, returns 404 otherwise).
@@ -53,8 +53,8 @@
 
 ## 3. Offline-First & Mobile PWA Engineering
 
-1. **App Shell & Data Caching (Workbox)**:
-   - Full HTML shell, CSS, JavaScript, web fonts, and vector map styles cached locally via Service Worker.
+1. **App Shell & Data Caching (our own `public/sw.js`)**:
+   - Full HTML shell, CSS, JavaScript, web fonts, and visited map tiles cached locally via Service Worker.
    - Application boots with zero internet, presenting the cached interface and last-known data with data age indicators.
 2. **Local-First Writes (IndexedDB Outbox)**:
    - Every user mutation (booking, offer, request, chat message) writes immediately to local IndexedDB.

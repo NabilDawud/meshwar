@@ -1,59 +1,36 @@
-# Production Deployment & CI/CD Guide
+# Checks and Deployment Guide
 
-This project uses **GitHub Actions** for automated Continuous Integration (CI) and Continuous Deployment (CD) to the Dokku server at `meshwar.apps.taqat.academy`.
-
----
-
-## 1. Automated Pipeline Overview
-
-Every `push` and `pull_request` to `main` triggers `.github/workflows/ci-cd.yml` which executes:
-
-1. **PHP 8.4 & Node.js 24 environment setup**
-2. **Code Style Verification:** `vendor/bin/pint --test`
-3. **Frontend Compilation:** `npm ci && npm run build`
-4. **Automated Test Suite:** `php artisan test --compact` (All 82 tests must pass)
-5. **Production Caching Gate:** `config:cache`, `route:cache`, `view:cache`
-6. **Automatic Dokku Deploy (on `main` push):** Pushes the verified code to the Dokku production container.
-7. **Package Security:** `composer audit` and `npm audit`, as a check of their own
+GitHub checks every change. It does not update the live site: the owner starts that by hand on the hosting platform.
 
 ---
 
-## 2. Configuring GitHub Secrets for Automatic Deployment
+## 1. Checks on GitHub
 
-To enable Stage 2 (automatic push to Dokku), add two secrets in your GitHub repository:
+Every pull request to `main`, and every push to it, runs `.github/workflows/ci-cd.yml`:
 
-1. Go to your repository on GitHub:
-   `https://github.com/NabilDawud/meshwar/settings/secrets/actions`
-2. Click **New repository secret**:
-   - **`DOKKU_HOST`**:
-     ```
-     apps.taqat.academy
-     ```
-   - **`DOKKU_SSH_PRIVATE_KEY`**:
-     Paste your SSH private key that has deploy access to the Dokku server (`dokku@apps.taqat.academy`).
-
-*(If these secrets are not configured, the CI quality checks will still run and protect your codebase, and the deploy job will output a friendly notice).*
+1. **Code style:** `vendor/bin/pint --test`
+2. **Frontend build:** `npm ci && npm run build`
+3. **Tests of the phone scripts:** `npm test`
+4. **PHP tests:** `php artisan test --compact`, once on SQLite and once on MySQL 8.0
+5. **Production caching:** `config:cache`, `route:cache`, `view:cache`
+6. **Package security:** `composer audit` and `npm audit`, as a check of their own
 
 ---
 
-## 3. Manual Dokku Deployment (Alternative)
+## 2. Updating the Live Site
 
-If you prefer to deploy manually from your terminal:
+1. Merge the pull request into `main` when its checks are green.
+2. If the change converts or removes saved data, make a database backup first.
+3. Start a redeploy of `main` from the project on the Taqat platform.
+4. Open <https://meshwar.apps.taqat.academy/api/health>. The value of `commit` is different after every redeploy. It is the platform's own number, not a commit of this repository. The new version can take a few minutes to appear.
 
-```bash
-# Add Dokku remote once (if not already added)
-git remote add dokku dokku@apps.taqat.academy:meshwar
-
-# Push main to deploy
-git push dokku main
-```
+The `Dockerfile` builds the container. When it starts, it runs the database migrations first. If one fails, the web server does not start.
 
 ---
 
-## 4. Production Environment Variables Checklist
+## 3. Production Environment Variables
 
-Ensure these key variables are set on the Dokku container (`dokku config:set meshwar KEY=VALUE`):
-
+- `APP_KEY=<the same key for every deploy; with another one, everybody has to sign in again>`
 - `APP_ENV=production`
 - `APP_DEBUG=false`
 - `APP_URL=https://meshwar.apps.taqat.academy`
@@ -64,5 +41,7 @@ Ensure these key variables are set on the Dokku container (`dokku config:set mes
 - `DB_PASSWORD=<mysql-password>`
 - `GOOGLE_CLIENT_ID=<your-google-oauth-client-id>`
 - `GOOGLE_CLIENT_SECRET=<your-google-oauth-client-secret>`
+- `GOOGLE_REDIRECT_URI=https://meshwar.apps.taqat.academy/auth/google/callback`
 - `PORT=80`
-- `QA_MODE=0`
+
+Never set `QA_MODE` in production. It opens a sign-in without Google, which is for tests only.

@@ -11,8 +11,8 @@ Deployment automation and infrastructure rules for the Dokku-managed "Taqat apps
 
 1. **Production Destination**:
    - Host: Dokku server "Taqat apps".
-   - Application Name: `mishwar`.
-   - Production Domain: `https://mishwar.apps.taqat.academy`.
+   - Application Name: `meshwar`.
+   - Production Domain: `https://meshwar.apps.taqat.academy`.
    - Managed Services: Pre-provisioned MySQL database (`DB_HOST`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` or `DATABASE_URL`), automated TLS termination, and internal port routing.
 2. **Container & Build Architecture**:
    - Build using a lightweight production **PHP 8.4 + Nginx / FrankenPHP** `Dockerfile`.
@@ -20,7 +20,7 @@ Deployment automation and infrastructure rules for the Dokku-managed "Taqat apps
    - Startup command must run database migrations (`php artisan migrate --force`) *before* serving requests.
    - **Hard gate**: If database migrations fail, the container must terminate immediately with a non-zero exit code to prevent deploying broken schema.
 3. **Continuous Deployment Health Gate**:
-   - Every commit merged into `main` automatically triggers Dokku deployment.
+   - A merge into `main` does not update the live site. The owner starts a redeploy from the Taqat platform.
    - Live health verification endpoint: `GET /api/health`.
    - Payload requirement:
      ```json
