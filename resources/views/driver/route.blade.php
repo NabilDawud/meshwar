@@ -109,21 +109,7 @@
                 class="flex-1 min-w-0 h-12 px-3 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs focus:border-teal-500 focus:outline-none"
             >
                 <option value="">-- اختر معلماً لإضافته للمسار --</option>
-                <optgroup label="محور طريق صلاح الدين">
-                    <template x-for="item in landmarks.filter(l => l.corridor === 'salah_al_din')" :key="item.id">
-                        <option :value="item.id" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
-                    </template>
-                </optgroup>
-                <optgroup label="محور شارع الرشيد الساحلي">
-                    <template x-for="item in landmarks.filter(l => l.corridor === 'al_rashid')" :key="item.id">
-                        <option :value="item.id" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
-                    </template>
-                </optgroup>
-                <optgroup label="المحاور العرضية والمدن">
-                    <template x-for="item in landmarks.filter(l => l.corridor === 'cross')" :key="item.id">
-                        <option :value="item.id" x-text="stopLabel(item) + ' (' + item.municipality + ')'"></option>
-                    </template>
-                </optgroup>
+                @include('rides.stop-options', ['value' => 'id'])
             </select>
             <button 
                 type="button" 

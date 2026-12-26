@@ -10,8 +10,10 @@ use Illuminate\Support\Collection;
  * The stops the app knows, from data/gaza-gazetteer.json, with the changes the admin made on top.
  *
  * A stop with the status "closed" lies inside the Yellow Line, a military danger area on OpenStreetMap
- * (way 1313327399). A stop with the status "warning" lies less than one kilometre from it. Stops are closed and
- * opened on the admin page. The file only changes after a new check of the map, with the day of that check.
+ * (way 1313327399). A stop with the status "warning" lies less than one kilometre from it, or Nabil marked it by hand:
+ * gaza_asqula and gaza_al_sidra, a little further away. Stops are closed and opened on the admin page. The file only
+ * changes after a new check of the map, with the day of that check. In a large town "area" splits the lists on the pages,
+ * and "also" is another name people know the stop by.
  */
 class GazetteerService
 {

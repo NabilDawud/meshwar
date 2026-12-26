@@ -88,7 +88,7 @@ POST /admin/demo/{on|off}      Turn the demo cars on or off; off also deletes ev
 GET /admin/log                 Everything the admin changed, from what to what, and when (Status: 200, requires admin)
 
 # Gazetteer & Health
-GET /api/gazetteer         Open stops from OpenStreetMap; those near the danger area carry status "warning" (Status: 200)
+GET /api/gazetteer         Open stops from OpenStreetMap, those of Gaza City with their area; stops near the danger area carry status "warning" (Status: 200)
 GET /api/health            Health check endpoint returning {"ok": true, "commit": "..."} (Status: 200)
 GET /api/qa-login          Zero-credential test login: ?as=driver | ?as=rider (Status: 200, QA_MODE=1, always 404 in production)
 

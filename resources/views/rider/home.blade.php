@@ -84,9 +84,7 @@
                     class="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <option value="">جميع نقاط الانطلاق</option>
-                    <template x-for="item in landmarks" :key="item.id">
-                        <option :value="item.name_ar" x-text="stopLabel(item)"></option>
-                    </template>
+                    @include('rides.stop-options', ['value' => 'name_ar'])
                 </select>
             </div>
 
@@ -99,9 +97,7 @@
                     class="h-10 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
                     <option value="">جميع نقاط الوصول</option>
-                    <template x-for="item in landmarks" :key="item.id">
-                        <option :value="item.name_ar" x-text="stopLabel(item)"></option>
-                    </template>
+                    @include('rides.stop-options', ['value' => 'name_ar'])
                 </select>
             </div>
 
