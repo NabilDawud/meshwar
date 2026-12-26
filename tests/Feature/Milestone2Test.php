@@ -66,7 +66,8 @@ class Milestone2Test extends TestCase
         $this->assertCount(5, $route->stops);
         $this->assertEquals('مواصي خان يونس - شارع الرشيد', $route->stops[0]['name']);
         $this->assertEquals(0, $route->stops[0]['fare_ils']);
-        $this->assertEquals(20, $route->stops[4]['fare_ils']);
+        $this->assertEquals(5, $route->stops[4]['fare_ils']);
+        $this->assertEquals(20, $route->stops[4]['fare_from_start']);
     }
 
     /**

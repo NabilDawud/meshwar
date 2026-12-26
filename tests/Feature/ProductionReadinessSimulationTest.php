@@ -114,7 +114,10 @@ class ProductionReadinessSimulationTest extends TestCase
             'start_point' => 'بني سهيلا',
             'first_trip_time' => '08:00',
             'status' => 'on_route',
-            'stops' => [],
+            'stops' => [
+                ['order' => 1, 'name' => 'بني سهيلا', 'fare_ils' => 0],
+                ['order' => 2, 'name' => 'دوار النابلسي - شارع الرشيد', 'fare_ils' => 5],
+            ],
         ]);
 
         $rider1 = User::create([

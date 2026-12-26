@@ -113,8 +113,7 @@ function demoBooking() {
         },
 
         fare() {
-            const fareAt = name => this.chosen?.stops.find(stop => stop.name === name)?.fare_ils ?? 0;
-            return (fareAt(this.dropoff) - fareAt(this.pickup)) * this.seats;
+            return fareBetween(this.chosen?.stops ?? [], this.pickup, this.dropoff) * this.seats;
         },
 
         // Unlike a real booking, this one never waits on the phone to be sent later

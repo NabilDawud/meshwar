@@ -107,8 +107,7 @@
                         <!-- Total Fare -->
                         <div class="flex items-center gap-1 font-mono font-black text-sm text-teal-600 dark:text-teal-400">
                             <span>إجمالي الأجرة:</span>
-                            <span class="text-base" x-text="itin.total_fare_ils"></span>
-                            <span>₪</span>
+                            <span class="text-base" x-text="fareText(itin.total_fare_ils)"></span>
                         </div>
                     </div>
 
@@ -147,7 +146,7 @@
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-1">
                             <div class="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100">
                                 <span>1️⃣ المرحلة الأولى: <span x-text="itin.leg_1?.from + ' ← ' + itin.leg_1?.to"></span></span>
-                                <span class="font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="itin.leg_1?.fare_ils + ' ₪'"></span>
+                                <span class="font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_1?.fare_ils)"></span>
                             </div>
                             <span class="text-slate-500 text-[11px]" x-text="'عبر: ' + itin.leg_1?.route_name + ' (' + itin.leg_1?.vehicle?.type_arabic + ')'"></span>
                         </div>
@@ -156,7 +155,7 @@
                         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-1">
                             <div class="flex items-center justify-between font-bold text-slate-800 dark:text-slate-100">
                                 <span>2️⃣ المرحلة الثانية: <span x-text="itin.leg_2?.from + ' ← ' + itin.leg_2?.to"></span></span>
-                                <span class="font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="itin.leg_2?.fare_ils + ' ₪'"></span>
+                                <span class="font-mono text-teal-600 dark:text-teal-400 font-bold" x-text="fareText(itin.leg_2?.fare_ils)"></span>
                             </div>
                             <span class="text-slate-500 text-[11px]" x-text="'عبر: ' + itin.leg_2?.route_name + ' (' + itin.leg_2?.vehicle?.type_arabic + ')'"></span>
                         </div>

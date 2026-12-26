@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Vehicle extends Model
 {
@@ -55,6 +57,36 @@ class Vehicle extends Model
     {
         $query->where('status', 'active')
             ->whereHas('driver', fn (Builder $driver) => $driver->whereNull('suspended_at'));
+    }
+
+    /**
+     * Why riders can't travel with this vehicle on a route on a day, or null when they can. The list of vehicles and the
+     * booking follow the same rule.
+     */
+    public function whyNotRunning(DriverRoute $route, CarbonInterface $day): ?string
+    {
+        $isToday = $day->isToday();
+
+        return match (true) {
+            $this->driver->suspended_at !== null => 'هذا السائق لم يعد متاحاً على مشوار. اختر سيارة أخرى.',
+            $this->status !== 'active' => 'هذه المركبة في الصيانة الآن. اختر مركبة أخرى.',
+            $isToday && $route->status === 'off_route' => 'السائق خارج الخط اليوم. اختر مركبة أخرى أو يوماً آخر.',
+            $isToday && $route->status === 'skip_work' => 'السائق لا يعمل اليوم. اختر مركبة أخرى أو يوماً آخر.',
+            // Starting a trip on a day off means that the driver works after all
+            ! $this->driver->worksOn($day->dayOfWeek) && ! ($isToday && $route->hasLivePosition()) => 'هذا اليوم إجازة السائق الأسبوعية. اختر مركبة أخرى أو يوماً آخر.',
+            ! $route->hasTrip() => 'محطات هذا الخط مغلقة الآن. اختر مركبة أخرى.',
+            default => null,
+        };
+    }
+
+    /**
+     * Seats nobody has booked on a day. All routes of the driver share them, so no seat is sold twice.
+     *
+     * @param  Collection<int, int>  $takenByRoute
+     */
+    public function freeSeats(Collection $takenByRoute): int
+    {
+        return max(0, $this->seat_count - $this->driver->driverRoutes->sum(fn (DriverRoute $route): int => (int) $takenByRoute->get($route->id, 0)));
     }
 
     /**

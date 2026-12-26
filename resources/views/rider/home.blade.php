@@ -65,6 +65,7 @@
                 <input 
                     type="date" 
                     :min="todayDate" 
+                    :max="lastDate" 
                     x-model="selectedDate" 
                     @change="fetchVehicles(1)"
                     class="h-8 px-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:border-teal-500"
@@ -293,11 +294,9 @@
                             <span class="text-xs font-bold text-slate-500">
                                 المقاعد الشاغرة: <span class="text-teal-600 dark:text-teal-400 font-black" x-text="vehicle.free_seats"></span>
                             </span>
-                            <template x-if="vehicle.segment_fare_ils">
-                                <span class="text-[11px] font-bold text-teal-700 dark:text-teal-300 mt-0.5">
-                                    الأجرة لمشوارك: <b class="font-mono text-xs" x-text="vehicle.segment_fare_ils"></b> ₪
-                                </span>
-                            </template>
+                            <span class="text-[11px] font-bold text-teal-700 dark:text-teal-300 mt-0.5">
+                                الأجرة لمشوارك: <b x-text="fareText(vehicle.segment_fare_ils)"></b>
+                            </span>
                         </div>
                         @auth
                             @if(Auth::user()->role === 'driver')
@@ -441,11 +440,11 @@
                 <label class="text-xs font-bold text-slate-700 dark:text-slate-300">نقطة الركوب (الصعود):</label>
                 <select 
                     x-model="modalPickup" 
-                    @change="calculateModalFare()"
+                    @change="keepDropoffPossible()"
                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
-                    <template x-for="(stop, sIdx) in (modalVehicle?.stops || [])" :key="'p_' + sIdx">
-                        <option :value="stop.name" x-text="stopLabel(stop) + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
+                    <template x-for="(stop, sIdx) in pickupStops()" :key="'p_' + sIdx">
+                        <option :value="stop.name" :selected="stop.name === modalPickup" x-text="stopLabel(stop)"></option>
                     </template>
                 </select>
             </div>
@@ -455,11 +454,10 @@
                 <label class="text-xs font-bold text-slate-700 dark:text-slate-300">نقطة النزول (الوصول):</label>
                 <select 
                     x-model="modalDropoff" 
-                    @change="calculateModalFare()"
                     class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                 >
-                    <template x-for="(stop, sIdx) in (modalVehicle?.stops || [])" :key="'d_' + sIdx">
-                        <option :value="stop.name" x-text="stopLabel(stop) + (stop.fare_ils !== undefined ? ' (' + stop.fare_ils + ' ₪)' : '')"></option>
+                    <template x-for="(stop, sIdx) in dropoffStops()" :key="'d_' + sIdx">
+                        <option :value="stop.name" :selected="stop.name === modalDropoff" x-text="stopLabel(stop)"></option>
                     </template>
                 </select>
             </div>
@@ -477,13 +475,13 @@
                 <div class="flex items-center gap-2">
                     <button 
                         type="button" 
-                        @click="if (modalSeats > 1) { modalSeats--; calculateModalFare(); }"
+                        @click="modalSeats = Math.max(1, modalSeats - 1)"
                         class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-black text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95"
                     >-</button>
                     <span class="w-8 text-center font-black font-mono text-sm text-teal-600 dark:text-teal-400" x-text="modalSeats"></span>
                     <button 
                         type="button" 
-                        @click="if (modalSeats < (modalVehicle?.free_seats || 1)) { modalSeats++; calculateModalFare(); }"
+                        @click="modalSeats = Math.min(modalVehicle?.free_seats || 1, modalSeats + 1)"
                         class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-black text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 active:scale-95"
                     >+</button>
                 </div>
@@ -495,12 +493,10 @@
                     <span class="text-lg">💰</span>
                     <div>
                         <span class="font-bold text-teal-900 dark:text-teal-100 block">الأجرة المحسوبة للمسار:</span>
-                        <span class="text-[10px] text-teal-700 dark:text-teal-300 font-mono" x-text="modalUnitFare + ' ₪ للمقعد الواحد × ' + modalSeats + ' مقاعد'"></span>
+                        <span class="text-[10px] text-teal-700 dark:text-teal-300 font-mono" x-show="modalFare() > 0" x-text="fareText(modalFare()) + ' للمقعد الواحد × ' + modalSeats"></span>
                     </div>
                 </div>
-                <div class="text-base font-black font-mono text-teal-700 dark:text-teal-300">
-                    <span x-text="modalTotalFare"></span> ₪
-                </div>
+                <div class="text-base font-black text-teal-700 dark:text-teal-300" x-text="fareText(modalFare() * modalSeats)"></div>
             </div>
 
             <!-- Action Buttons -->
@@ -536,8 +532,8 @@ function riderHome() {
     let markers = [];
 
     // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
-    const [today, tomorrow, dayAfter] = @js($isSavedCopy ? null : [today()->toDateString(), today()->addDay()->toDateString(), today()->addDays(2)->toDateString()])
-        ?? [0, 1, 2].map(days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10));
+    const [today, tomorrow, dayAfter, lastDay] = @js($isSavedCopy ? null : array_map(fn (int $days): string => today()->addDays($days)->toDateString(), [0, 1, 2, \App\Models\Booking::MAX_DAYS_AHEAD]))
+        ?? [0, 1, 2, @js(\App\Models\Booking::MAX_DAYS_AHEAD)].map(days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10));
 
     return {
         landmarks: [],
@@ -547,6 +543,7 @@ function riderHome() {
         todayDate: today,
         tomorrowDate: tomorrow,
         dayAfterDate: dayAfter,
+        lastDate: lastDay,
         selectedDate: today,
         modalTravelDate: today,
         searchFrom: '',
@@ -565,8 +562,6 @@ function riderHome() {
         modalPickup: '',
         modalDropoff: '',
         modalSeats: 1,
-        modalUnitFare: 0,
-        modalTotalFare: 0,
         isBookingSubmitting: false,
         mapFailed: false,
         pagination: {
@@ -856,42 +851,45 @@ function riderHome() {
             this.modalVehicle = vehicle;
             this.modalTravelDate = vehicle.travel_date || this.selectedDate || this.todayDate;
             this.modalSeats = 1;
-            const stops = vehicle.stops || [];
+            const names = vehicle.stops.map(stop => stop.name);
+            this.modalPickup = names.includes(this.searchFrom) ? this.searchFrom : names[0];
+            this.modalDropoff = names.includes(this.searchTo) ? this.searchTo : names.at(-1);
 
-            // Determine default pickup stop
-            if (this.searchFrom && stops.some(s => s.name === this.searchFrom)) {
-                this.modalPickup = this.searchFrom;
-            } else if (stops.length > 0) {
-                this.modalPickup = stops[0].name;
-            } else {
-                this.modalPickup = vehicle.start_point || '';
+            // From the last stop, or to the first one, the rider goes the way back
+            if (this.modalPickup === this.modalDropoff && vehicle.is_two_way) {
+                if (this.searchTo) {
+                    this.modalPickup = names.at(-1);
+                } else {
+                    this.modalDropoff = names[0];
+                }
             }
 
-            // Determine default dropoff stop
-            if (this.searchTo && stops.some(s => s.name === this.searchTo)) {
-                this.modalDropoff = this.searchTo;
-            } else if (stops.length > 0) {
-                this.modalDropoff = stops[stops.length - 1].name;
-            } else {
-                this.modalDropoff = '';
-            }
-
-            this.calculateModalFare();
+            this.keepDropoffPossible();
             this.showBookingModal = true;
         },
 
-        calculateModalFare() {
-            if (!this.modalVehicle) return;
-            const stops = this.modalVehicle.stops || [];
-            const pickupStop = stops.find(s => s.name === this.modalPickup);
-            const dropoffStop = stops.find(s => s.name === this.modalDropoff);
+        pickupStops() {
+            const stops = this.modalVehicle?.stops ?? [];
+            return this.modalVehicle?.is_two_way ? stops : stops.slice(0, -1);
+        },
 
-            const pFare = (pickupStop && pickupStop.fare_ils !== undefined) ? Number(pickupStop.fare_ils) : 0;
-            const dFare = (dropoffStop && dropoffStop.fare_ils !== undefined) ? Number(dropoffStop.fare_ils) : 0;
+        dropoffStops() {
+            const stops = this.modalVehicle?.stops ?? [];
+            const pickup = stops.findIndex(stop => stop.name === this.modalPickup);
+            return stops.filter((stop, index) => this.modalVehicle.is_two_way ? index !== pickup : index > pickup);
+        },
 
-            // Same sum as DriverRoute::calculateSegmentFare, which decides the fare that is saved
-            this.modalUnitFare = Math.abs(dFare - pFare) || 2;
-            this.modalTotalFare = this.modalUnitFare * this.modalSeats;
+        keepDropoffPossible() {
+            if (!this.pickupStops().some(stop => stop.name === this.modalPickup)) {
+                this.modalPickup = this.pickupStops()[0].name;
+            }
+            if (!this.dropoffStops().some(stop => stop.name === this.modalDropoff)) {
+                this.modalDropoff = this.dropoffStops().at(-1).name;
+            }
+        },
+
+        modalFare() {
+            return fareBetween(this.modalVehicle?.stops ?? [], this.modalPickup, this.modalDropoff);
         },
 
         closeBookingModal() {
@@ -899,11 +897,11 @@ function riderHome() {
             this.modalVehicle = null;
         },
 
-        async confirmModalBooking() {
+        async confirmModalBooking(bookAgain = false) {
             if (!this.modalVehicle || this.isBookingSubmitting) return;
             this.isBookingSubmitting = true;
 
-            const { ok, isRefused, problem } = await outbox.add({
+            const { ok, isRefused, problem, data } = await outbox.add({
                 label: 'حجز مقعد',
                 details: `من ${this.modalPickup} إلى ${this.modalDropoff}، ${this.modalTravelDate}، المقاعد: ${this.modalSeats}`,
                 url: '{{ route('api.bookings.store') }}',
@@ -913,11 +911,19 @@ function riderHome() {
                     seats: this.modalSeats,
                     pickup_stop: this.modalPickup,
                     dropoff_stop: this.modalDropoff,
-                    fare_ils: this.modalTotalFare
+                    book_again: bookAgain
                 },
                 whenRefused: { text: 'اختر مركبة أخرى', url: '{{ route('home') }}' }
             });
             this.isBookingSubmitting = false;
+
+            if (data?.already_booked) {
+                if (confirm(problem + '\nهل تريد حجزاً آخر على الرحلة نفسها؟')) {
+                    return this.confirmModalBooking(true);
+                }
+
+                return this.closeBookingModal();
+            }
 
             if (isRefused) {
                 alert(problem);

@@ -143,6 +143,7 @@
         <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
             ترتيب محطات الخط وأجرة كل مقطع (₪)
         </label>
+        <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">اكتب عند كل محطة أجرة المقطع من المحطة السابقة إليها فقط. يدفع الراكب مجموع المقاطع التي يركبها.</p>
 
         <div class="flex flex-col gap-2" x-show="stops.length > 0">
             <template x-for="(stop, index) in stops" :key="index">
@@ -186,16 +187,16 @@
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-700/60 text-xs">
                         <span class="text-slate-500 dark:text-slate-400">
                             <span x-show="index === 0">نقطة الانطلاق الأولى</span>
-                            <span x-show="index > 0">أجرة الوصول إلى هذه المحطة:</span>
+                            <span x-show="index > 0">أجرة المقطع من المحطة السابقة:</span>
                         </span>
                         <div class="flex items-center gap-1.5" x-show="index > 0">
                             <input 
-                                type="number" 
-                                min="0" 
-                                step="1" 
-                                x-model.number="stop.fare_ils" 
+                                type="text" 
+                                inputmode="decimal" 
+                                x-model="stop.fare_ils" 
+                                :aria-label="'أجرة المقطع من المحطة السابقة إلى ' + stop.name" 
                                 placeholder="0" 
-                                class="w-16 h-8 px-2 text-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 font-mono font-bold text-teal-600 dark:text-teal-400 text-xs focus:outline-none"
+                                class="w-20 h-11 px-2 text-center rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 font-bold text-teal-700 dark:text-teal-300 text-base focus:border-teal-500 focus:outline-none"
                             >
                             <span class="font-bold text-slate-500">₪</span>
                         </div>
@@ -203,6 +204,11 @@
                 </div>
             </template>
         </div>
+
+        <p x-show="stops.length > 1" class="p-3 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 flex items-center justify-between gap-3 text-sm font-bold text-teal-900 dark:text-teal-100">
+            <span>أجرة الخط كاملاً، من أول محطة إلى آخرها:</span>
+            <span class="shrink-0" x-text="wholeFare() === null ? 'اكتب الأجرة بالأرقام' : wholeFare() + ' ₪'"></span>
+        </p>
 
         <div x-show="stops.length === 0" class="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
             لم تختر أي محطات بعد. اختر نقطتين على الأقل من القائمة أعلاه لبناء المسار.
@@ -430,8 +436,19 @@ function routeBuilder(init) {
             this.renderMarkers();
         },
 
+        // What a rider pays for the whole route, or null while a fare can't be read. An empty fare counts as none.
+        wholeFare() {
+            return addAmounts(this.stops.slice(1).map(stop => stop.fare_ils));
+        },
+
         removeStop(index) {
-            this.stops.splice(index, 1);
+            const [removed] = this.stops.splice(index, 1);
+
+            // The way past the removed stop still costs both of its segments. A fare that can't be read stays, to be corrected.
+            const next = this.stops[index];
+            if (index > 0 && next) {
+                next.fare_ils = addAmounts([removed.fare_ils, next.fare_ils]) ?? `${removed.fare_ils} + ${next.fare_ils}`;
+            }
             this.stops.forEach((s, i) => s.order = i + 1);
             this.renderMarkers();
         },
@@ -439,6 +456,11 @@ function routeBuilder(init) {
         async saveRoute() {
             if (this.stops.length < 2) {
                 alert('يجب تحديد نقطتين على الأقل (نقطة بداية ونقطة وصول).');
+                return;
+            }
+
+            if (this.wholeFare() === null) {
+                alert('اكتب أجرة كل مقطع بالأرقام، مثل 5 أو 2.5.');
                 return;
             }
 

@@ -155,7 +155,7 @@
                     </div>
                     <div class="col-span-2 pt-1 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center justify-between">
                         <span class="text-slate-400 text-[11px]">الأجرة المحسوبة للمسار:</span>
-                        <span class="font-black text-teal-600 dark:text-teal-400 font-mono text-xs" x-text="b.fare_ils ? b.fare_ils + ' ₪' : 'حسب الاتفاق'"></span>
+                        <span class="font-black text-teal-600 dark:text-teal-400 font-mono text-xs" x-text="fareText(b.fare_ils)"></span>
                     </div>
                 </div>
 

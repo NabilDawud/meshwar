@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\DemoBooking;
 use App\Models\DriverRoute;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Notifications\MishwarNotification;
 use App\Services\GazetteerService;
 use App\Services\RouteDriftService;
@@ -13,6 +14,7 @@ use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -26,7 +28,7 @@ class BookingController extends Controller
 
     /**
      * Reserve a seat on a transit route.
-     * Atomic transaction with lockForUpdate to strictly enforce vehicle seat capacity.
+     * Every booking of one vehicle waits for the one before it, so its seats are never sold twice.
      */
     public function store(Request $request): JsonResponse
     {
@@ -41,13 +43,15 @@ class BookingController extends Controller
 
         $validated = $request->validate([
             'route_id' => ['required', 'exists:driver_routes,id'],
-            'travel_date' => ['nullable', 'date', 'after_or_equal:today'],
+            'travel_date' => ['nullable', 'date', 'after_or_equal:today', 'before_or_equal:'.today()->addDays(Booking::MAX_DAYS_AHEAD)->toDateString()],
             'seats' => ['nullable', 'integer', 'min:1', 'max:10'],
             'pickup_stop' => ['nullable', 'string', 'max:150'],
             'dropoff_stop' => ['nullable', 'string', 'max:150'],
             'client_mutation_id' => ['nullable', 'string', 'max:64'],
+            'book_again' => ['nullable', 'boolean'],
         ], [
             'travel_date.after_or_equal' => 'مضى موعد هذه الرحلة. اختر اليوم أو يوماً بعده.',
+            'travel_date.before_or_equal' => 'يمكنك الحجز حتى '.Booking::MAX_DAYS_AHEAD.' يوماً من اليوم. اختر يوماً أقرب.',
         ]);
 
         $seatsRequested = (int) ($validated['seats'] ?? 1);
@@ -88,40 +92,37 @@ class BookingController extends Controller
 
         return DB::transaction(function () use ($user, $validated, $seatsRequested, $mutationId, $travelDate, $isToday) {
             /** @var DriverRoute $route */
-            $route = DriverRoute::with('driver.vehicle')->lockForUpdate()->findOrFail($validated['route_id']);
-            $pickup = $validated['pickup_stop'] ?? $route->start_point;
-            $dropoff = $validated['dropoff_stop'] ?? null;
+            $route = DriverRoute::query()->lockForUpdate()->findOrFail($validated['route_id']);
+            $pickup = $validated['pickup_stop'] ?? $route->stops[0]['name'] ?? null;
+            $dropoff = $validated['dropoff_stop'] ?? Arr::last($route->stops)['name'] ?? null;
             $closed = $this->gazetteer->closedReason($pickup, $dropoff);
 
             if ($closed !== null) {
                 return response()->json(['ok' => false, 'error' => "{$closed} اختر محطة أخرى."], 422);
             }
 
-            if ($route->driver?->suspended_at !== null) {
-                return response()->json(['ok' => false, 'error' => 'هذا السائق لم يعد متاحاً على مشوار. اختر سيارة أخرى.'], 422);
+            // The driver's other routes use the same vehicle, so locking this route alone is not enough
+            $vehicle = Vehicle::with('driver.driverRoutes', 'driver.schedules')
+                ->where('driver_id', $route->driver_id)
+                ->lockForUpdate()
+                ->first();
+            $day = Carbon::parse($travelDate);
+            $problem = $vehicle === null
+                ? 'لا توجد مركبة على هذا الخط الآن. اختر مركبة أخرى.'
+                : $vehicle->whyNotRunning($route, $day) ?? $route->whyNoTripBetween($pickup, $dropoff);
+
+            if ($problem !== null) {
+                return response()->json(['ok' => false, 'error' => $problem], 422);
             }
 
-            $vehicle = $route->driver?->vehicle;
+            $taken = Booking::query()
+                ->whereIn('route_id', $vehicle->driver->driverRoutes->modelKeys())
+                ->onDay($day)
+                ->takingSeats()
+                ->lockForUpdate()
+                ->get();
 
-            $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;
-
-            // Atomic sum of already confirmed seats for this travel_date
-            $bookedSeatsQuery = Booking::where('route_id', $route->id)
-                ->where('status', 'confirmed')
-                ->lockForUpdate();
-
-            if ($isToday) {
-                $bookedSeatsQuery->where(function ($q) use ($travelDate) {
-                    $q->whereDate('travel_date', $travelDate)
-                        ->orWhereNull('travel_date');
-                });
-            } else {
-                $bookedSeatsQuery->whereDate('travel_date', $travelDate);
-            }
-
-            $bookedSeats = (int) $bookedSeatsQuery->sum('seats');
-
-            $freeSeats = max(0, $totalCapacity - $bookedSeats);
+            $freeSeats = $vehicle->freeSeats($taken->groupBy('route_id')->map->sum('seats'));
 
             if ($freeSeats < $seatsRequested) {
                 return response()->json([
@@ -131,8 +132,21 @@ class BookingController extends Controller
                 ], 422);
             }
 
+            $sameTrip = $taken->where('rider_id', $user->id)
+                ->where('route_id', $route->id)
+                ->where('pickup_stop', $pickup)
+                ->where('dropoff_stop', $dropoff);
+
+            if ($sameTrip->isNotEmpty() && ! ($validated['book_again'] ?? false)) {
+                return response()->json([
+                    'ok' => false,
+                    'already_booked' => true,
+                    'error' => "لديك حجز على هذه الرحلة في اليوم نفسه، وعدد مقاعده {$sameTrip->sum('seats')}.",
+                ], 409);
+            }
+
             // The fare always comes from the driver's own stops, never from the rider's phone
-            $fare = $route->calculateSegmentFare($validated['pickup_stop'] ?? null, $dropoff, $seatsRequested);
+            $fare = $route->calculateSegmentFare($pickup, $dropoff, $seatsRequested);
 
             /** @var Booking $booking */
             $booking = Booking::create([
@@ -242,8 +256,6 @@ class BookingController extends Controller
 
         $dayOfWeek = $parsedDate->dayOfWeek;
         $isToday = $parsedDate->isToday();
-        $todayDate = today()->toDateString();
-        $tomorrowDate = today()->addDay()->toDateString();
 
         $route = $user->routeOn($dayOfWeek);
 
@@ -251,21 +263,16 @@ class BookingController extends Controller
             return response()->json(['error' => 'لا يوجد مسار مسجل للسائق'], 404);
         }
 
-        $bookingsQuery = Booking::where('route_id', $route->id)
-            ->with(['rider', 'locationShare'])
-            ->latest();
-
-        if ($isToday) {
-            $bookingsQuery->where(function ($q) use ($targetDate) {
-                $q->whereDate('travel_date', $targetDate)
-                    ->orWhereNull('travel_date');
-            });
-        } else {
-            $bookingsQuery->whereDate('travel_date', $targetDate);
-        }
-
-        $bookings = $bookingsQuery
+        $onThisVehicle = Booking::query()->whereIn('route_id', $user->driverRoutes->modelKeys());
+        $ofThisDay = (clone $onThisVehicle)
+            ->onDay($parsedDate)
+            ->with(['rider', 'locationShare', 'route'])
+            ->latest('id')
             ->get()
+            ->sort(fn (Booking $a, Booking $b): int => [$a->route->first_trip_time, $a->route_id] <=> [$b->route->first_trip_time, $b->route_id])
+            ->values();
+
+        $bookings = $ofThisDay
             ->map(function (Booking $b) {
                 // Privacy Enforcement: phone unlocked if status is confirmed, boarded, or completed
                 $canCall = in_array($b->status, ['confirmed', 'boarded', 'completed']);
@@ -279,6 +286,7 @@ class BookingController extends Controller
                     'can_call' => $canCall,
                     'seats' => $b->seats,
                     'travel_date' => $b->travel_date ? Carbon::parse($b->travel_date)->toDateString() : $b->created_at->toDateString(),
+                    'route_name' => $b->route->name,
                     'pickup_stop' => $b->pickup_stop,
                     'dropoff_stop' => $b->dropoff_stop,
                     'closed_stop_reason' => $this->closedStopReason($b),
@@ -299,37 +307,7 @@ class BookingController extends Controller
                 ];
             });
 
-        // Calculate counts for manifest day tabs
-        $todayCount = (int) Booking::where('route_id', $route->id)
-            ->whereIn('status', ['confirmed', 'boarded'])
-            ->where(function ($q) use ($todayDate) {
-                $q->whereDate('travel_date', $todayDate)
-                    ->orWhereNull('travel_date');
-            })
-            ->count();
-
-        $tomorrowCount = (int) Booking::where('route_id', $route->id)
-            ->whereIn('status', ['confirmed', 'boarded'])
-            ->whereDate('travel_date', $tomorrowDate)
-            ->count();
-
-        $vehicle = $user->vehicle;
-        $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;
-
-        $targetBookedSeatsQuery = Booking::where('route_id', $route->id)
-            ->where('status', 'confirmed');
-
-        if ($isToday) {
-            $targetBookedSeatsQuery->where(function ($q) use ($targetDate) {
-                $q->whereDate('travel_date', $targetDate)
-                    ->orWhereNull('travel_date');
-            });
-        } else {
-            $targetBookedSeatsQuery->whereDate('travel_date', $targetDate);
-        }
-
-        $targetBookedSeats = (int) $targetBookedSeatsQuery->sum('seats');
-        $targetFreeSeats = max(0, $totalCapacity - $targetBookedSeats);
+        $takenByRoute = $ofThisDay->whereIn('status', Booking::TAKING_SEATS)->groupBy('route_id')->map->sum('seats');
 
         return response()->json([
             'ok' => true,
@@ -337,11 +315,11 @@ class BookingController extends Controller
             'route_name' => $route->name,
             'target_date' => $targetDate,
             'is_today' => $isToday,
-            'today_count' => $todayCount,
-            'tomorrow_count' => $tomorrowCount,
+            'today_count' => (clone $onThisVehicle)->takingSeats()->onDay(today())->count(),
+            'tomorrow_count' => (clone $onThisVehicle)->takingSeats()->onDay(today()->addDay())->count(),
             'is_trip_active' => (bool) $route->is_trip_active,
-            'booked_seats' => $targetBookedSeats,
-            'free_seats' => $targetFreeSeats,
+            'booked_seats' => $takenByRoute->sum(),
+            'free_seats' => $user->vehicle?->freeSeats($takenByRoute) ?? 0,
             'manifest' => $bookings,
         ]);
     }
@@ -487,7 +465,7 @@ class BookingController extends Controller
 
         if (isset($validated['fare_ils']) && is_numeric($validated['fare_ils'])) {
             $updates['fare_ils'] = (float) $validated['fare_ils'];
-        } elseif (($booking->fare_ils === null || (float) $booking->fare_ils <= 0) && $booking->route) {
+        } elseif ($booking->fare_ils === null) {
             $updates['fare_ils'] = $booking->route->calculateSegmentFare(
                 $booking->pickup_stop,
                 $booking->dropoff_stop,

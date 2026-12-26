@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Services\GazetteerService;
+use App\Services\SegmentFares;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 
 class DriverRoute extends Model
 {
@@ -89,13 +91,15 @@ class DriverRoute extends Model
     }
 
     /**
-     * The stops people can use now. A closed stop stays saved, so it comes back when it opens again.
+     * The stops people can use now, with their fares added up. A closed stop stays saved, so it comes back when it opens again.
      *
      * @return Attribute<list<mixed>, never>
      */
     protected function stops(): Attribute
     {
-        return Attribute::get(fn (?string $saved): array => app(GazetteerService::class)->usable($this->fromJson($saved) ?? []));
+        return Attribute::get(fn (?string $saved): array => SegmentFares::closeGaps(
+            app(GazetteerService::class)->usable(SegmentFares::addUp($this->fromJson($saved) ?? [])),
+        ));
     }
 
     /**
@@ -170,38 +174,11 @@ class DriverRoute extends Model
     }
 
     /**
-     * Get confirmed active bookings on this route.
-     */
-    public function confirmedBookings(): HasMany
-    {
-        return $this->hasMany(Booking::class, 'route_id')->where('status', 'confirmed');
-    }
-
-    /**
      * Get weekly schedule assignments using this route.
      */
     public function schedules(): HasMany
     {
         return $this->hasMany(DriverSchedule::class, 'route_id');
-    }
-
-    /**
-     * Get total seats currently booked.
-     */
-    public function bookedSeatsCount(): int
-    {
-        return (int) $this->confirmedBookings()->sum('seats');
-    }
-
-    /**
-     * Calculate remaining free seats based on driver's vehicle capacity.
-     */
-    public function freeSeatsCount(): int
-    {
-        $vehicle = $this->driver?->vehicle;
-        $totalCapacity = $vehicle ? (int) $vehicle->seat_count : 0;
-
-        return max(0, $totalCapacity - $this->bookedSeatsCount());
     }
 
     /**
@@ -331,54 +308,37 @@ class DriverRoute extends Model
     }
 
     /**
-     * Calculate dynamic segment fare between pickup and dropoff stops.
-     * Symmetrical across outbound and return directions.
+     * Why nobody can ride this route from one stop to another, or null when they can.
+     */
+    public function whyNoTripBetween(string $pickup, string $dropoff): ?string
+    {
+        $names = array_column($this->stops, 'name');
+        $strange = array_values(array_diff([$pickup, $dropoff], $names))[0] ?? null;
+
+        return match (true) {
+            $strange !== null => "محطة «{$strange}» ليست على هذا الخط. اختر محطة من محطات الخط.",
+            $pickup === $dropoff => 'اخترت المحطة نفسها للركوب والنزول. اختر محطتين مختلفتين.',
+            ! $this->isTwoWay() && array_search($pickup, $names, true) > array_search($dropoff, $names, true) => "هذا الخط باتجاه واحد، ولا يعود من «{$pickup}» إلى «{$dropoff}».",
+            default => null,
+        };
+    }
+
+    /**
+     * What a trip costs, the same in both directions. Without a name it starts at the first stop or ends at the last.
+     * 0 means that nobody knows: the driver typed no fare, or a stop is not on this route.
      */
     public function calculateSegmentFare(?string $pickup, ?string $dropoff, int $seats = 1): float
     {
-        $seats = max(1, $seats);
-        $stops = $this->stops ?? [];
+        $stops = $this->stops;
+        $from = blank($pickup) ? ($stops[0] ?? null) : ($this->findStopMatch($pickup)['stop'] ?? null);
+        $to = blank($dropoff) ? Arr::last($stops) : ($this->findStopMatch($dropoff)['stop'] ?? null);
 
-        if (empty($stops) || ! is_array($stops)) {
-            return round(5.0 * $seats, 2);
+        // From the last stop, or to the first one, people ride the whole way back
+        if ($from === $to && (blank($pickup) || blank($dropoff))) {
+            [$from, $to] = [$stops[0] ?? null, Arr::last($stops)];
         }
 
-        $pickupMatch = $this->findStopMatch($pickup);
-        $dropoffMatch = $this->findStopMatch($dropoff);
-
-        $pickupFare = null;
-        if ($pickupMatch !== null) {
-            $pickupFare = (float) ($pickupMatch['stop']['fare_ils'] ?? 0.0);
-        } elseif ($pickup === null || trim($pickup) === '' || trim($pickup) === trim($this->start_point ?? '')) {
-            $pickupFare = (float) ($stops[0]['fare_ils'] ?? 0.0);
-        }
-
-        $dropoffFare = null;
-        if ($dropoffMatch !== null) {
-            $dropoffFare = (float) ($dropoffMatch['stop']['fare_ils'] ?? 0.0);
-        } elseif ($dropoff === null || trim($dropoff) === '') {
-            $lastStop = end($stops);
-            $dropoffFare = (float) ($lastStop['fare_ils'] ?? 5.0);
-        }
-
-        // If both stops resolved
-        if ($pickupFare !== null && $dropoffFare !== null) {
-            $unitFare = abs($dropoffFare - $pickupFare);
-        } elseif ($dropoffFare !== null) {
-            $unitFare = $dropoffFare;
-        } elseif ($pickupFare !== null) {
-            $unitFare = $pickupFare;
-        } else {
-            $lastStop = end($stops);
-            $unitFare = (float) ($lastStop['fare_ils'] ?? 5.0);
-        }
-
-        // If unit fare evaluates to 0 (same stop or zero fare), ensure base minimum fare (2.0 ILS)
-        if ($unitFare <= 0) {
-            $unitFare = 2.0;
-        }
-
-        return round($unitFare * $seats, 2);
+        return $from && $to ? round(SegmentFares::between($from, $to) * $seats, 2) : 0.0;
     }
 
     /**
