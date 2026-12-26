@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Rides;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\StreetPassenger;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Services\DemoCars;
@@ -45,9 +46,10 @@ class ActiveVehicleController extends Controller
     public function mapPins(Request $request): JsonResponse
     {
         $takenByRoute = $this->takenSeatsByRoute(GazaTime::today());
+        $streetByDriver = StreetPassenger::seatsByDriver(GazaTime::today());
 
         $pins = $this->vehiclesOnTheMap()
-            ->map(function (Vehicle $vehicle) use ($takenByRoute) {
+            ->map(function (Vehicle $vehicle) use ($takenByRoute, $streetByDriver) {
                 $route = $vehicle->driver->todaysRoute();
 
                 return [
@@ -56,7 +58,7 @@ class ActiveVehicleController extends Controller
                     'lng' => round($route->last_longitude, 5),
                     'vehicle_type' => $vehicle->type,
                     'vehicle_type_arabic' => $vehicle->type_arabic,
-                    'free_seats' => $vehicle->freeSeats($takenByRoute),
+                    'free_seats' => $vehicle->freeSeats($takenByRoute, $streetByDriver),
                     'route_name' => $route->name,
                     'last_landmark' => $route->last_landmark,
                     'position_age_arabic' => $route->position_age_arabic,
@@ -129,6 +131,7 @@ class ActiveVehicleController extends Controller
         $isFutureDate = $parsedDate->isAfter(GazaTime::today());
 
         $takenByRoute = $this->takenSeatsByRoute($parsedDate);
+        $streetByDriver = StreetPassenger::seatsByDriver($parsedDate);
 
         $available = Vehicle::runningOn($parsedDate)
             ->loadMissing('driver.ratingsReceived')
@@ -140,7 +143,7 @@ class ActiveVehicleController extends Controller
         $demoVehicles = $available->isEmpty() ? $demo->forRiders($from, $to) : collect();
 
         $filtered = $available
-            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $dayOfWeek, $isFutureDate, $takenByRoute) {
+            ->filter(function (Vehicle $vehicle) use ($from, $to, $time, $sameDirectionOnly, $targetDate, $dayOfWeek, $isFutureDate, $takenByRoute, $streetByDriver) {
                 $route = $vehicle->resolved_route;
 
                 $vehicle->rating_score = $this->calculateDriverRatingScore($vehicle->driver);
@@ -200,7 +203,7 @@ class ActiveVehicleController extends Controller
 
                 $vehicle->target_date = $targetDate;
                 $vehicle->is_future_date = $isFutureDate;
-                $vehicle->free_seats = $vehicle->freeSeats($takenByRoute);
+                $vehicle->free_seats = $vehicle->freeSeats($takenByRoute, $streetByDriver);
 
                 return true;
             })

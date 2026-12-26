@@ -105,13 +105,17 @@ class Vehicle extends Model
     }
 
     /**
-     * Seats nobody has booked on a day. All routes of the driver share them, so no seat is sold twice.
+     * Seats that are neither booked on a day nor taken by a street passenger. All routes of the driver share them, so no
+     * seat is sold twice.
      *
      * @param  Collection<int, int>  $takenByRoute
+     * @param  Collection<int, int>  $streetByDriver  from StreetPassenger::seatsByDriver()
      */
-    public function freeSeats(Collection $takenByRoute): int
+    public function freeSeats(Collection $takenByRoute, Collection $streetByDriver): int
     {
-        return max(0, $this->seat_count - $this->driver->driverRoutes->sum(fn (DriverRoute $route): int => (int) $takenByRoute->get($route->id, 0)));
+        $booked = $this->driver->driverRoutes->sum(fn (DriverRoute $route): int => (int) $takenByRoute->get($route->id, 0));
+
+        return max(0, $this->seat_count - $booked - (int) $streetByDriver->get($this->driver_id, 0));
     }
 
     /**

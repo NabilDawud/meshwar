@@ -8,6 +8,7 @@ use App\Models\DriverRoute;
 use App\Models\LocationShare;
 use App\Models\SpecialOffer;
 use App\Models\SpecialRequest;
+use App\Models\StreetPassenger;
 use App\Models\User;
 use App\Notifications\MishwarNotification;
 use Illuminate\Database\Eloquent\Builder;
@@ -94,6 +95,7 @@ class AccountSuspensionService
     private function forgetLocations(User $account): void
     {
         DriverRoute::query()->where('driver_id', $account->id)->update(DriverRoute::NO_LIVE_TRIP);
+        StreetPassenger::allGetOff([$account->id]);
 
         LocationShare::query()
             ->where(fn (Builder $share) => $share->where('rider_id', $account->id)->orWhere('driver_id', $account->id))

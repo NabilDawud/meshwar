@@ -36,6 +36,7 @@
                 <span class="text-xl font-black text-teal-600 dark:text-teal-400 font-mono" x-text="stats.total_earned_ils ?? '—'"></span>
                 <span class="text-[10px] font-bold text-teal-700 dark:text-teal-300">₪</span>
             </div>
+            <span x-show="stats.street_ils > 0" x-cloak class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">منها بدون حجز: <span x-text="stats.street_ils"></span> ₪</span>
         </div>
 
         <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\DriverRoute;
 use App\Models\LocationShare;
+use App\Models\StreetPassenger;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -33,13 +34,14 @@ class ForgetLocationsCommand extends Command
             ->where('expires_at', '<=', now())
             ->update(['status' => 'ended', 'last_latitude' => null, 'last_longitude' => null]);
 
-        $trips = DriverRoute::query()
+        $overTrips = DriverRoute::query()
             ->whereNotNull('last_latitude')
             ->where(fn (Builder $query) => $query
                 ->where('is_trip_active', false)
                 ->orWhereNull('last_position_at')
-                ->orWhere('last_position_at', '<=', now()->subHours(DriverRoute::SILENT_TRIP_HOURS)))
-            ->update(DriverRoute::NO_LIVE_TRIP);
+                ->orWhere('last_position_at', '<=', now()->subHours(DriverRoute::SILENT_TRIP_HOURS)));
+        StreetPassenger::allGetOff((clone $overTrips)->pluck('driver_id'));
+        $trips = $overTrips->update(DriverRoute::NO_LIVE_TRIP);
 
         $this->info("Expired shares ended: {$shares}. Finished trips cleared: {$trips}.");
 
