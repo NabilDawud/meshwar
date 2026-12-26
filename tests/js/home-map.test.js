@@ -15,7 +15,8 @@ const place = ({ lng, lat }) => ({ lng, lat });
 
 /**
  * The script of the home page itself. `moves` lists the places that the map was asked to show, each time it moved.
- * `vehicles` says what the map shows now. The server gives `answer`.
+ * `vehicles` says what the map shows now, `tapVehicle` opens the small window of the first one, and `openWindows` gives the
+ * words in the windows that are still open. The server gives `answer`.
  */
 function homePage(data, answer = { ok: false }) {
     const blade = readFileSync(new URL('../../resources/views/rider/home.blade.php', import.meta.url), 'utf8');
@@ -26,6 +27,7 @@ function homePage(data, answer = { ok: false }) {
     const element = () => {
         const classes = new Set();
         const children = [];
+        const listeners = [];
 
         return {
             classes,
@@ -33,8 +35,9 @@ function homePage(data, answer = { ok: false }) {
             classList: { toggle: (name, isOn) => (isOn ? classes.add(name) : classes.delete(name)) },
             appendChild: (child) => children.push(child),
             cloneNode: element,
+            click: () => listeners.forEach((listener) => listener()),
             setAttribute() {},
-            addEventListener() {},
+            addEventListener: (event, listener) => listeners.push(listener),
             scrollIntoView() {},
         };
     };
@@ -51,7 +54,7 @@ function homePage(data, answer = { ok: false }) {
         }
         getLngLat = () => this.place;
         setPopup(popup) {
-            this.words = popup.content.children.map(({ textContent }) => textContent);
+            this.popup = popup;
 
             return this;
         }
@@ -60,7 +63,11 @@ function homePage(data, answer = { ok: false }) {
 
             return this;
         }
-        remove = () => onMap.delete(this);
+        remove() {
+            this.popup.isOpen = false;
+            onMap.delete(this);
+        }
+        words = () => this.popup.content.children.map(({ textContent }) => textContent);
     }
     class Popup {
         setDOMContent(content) {
@@ -90,7 +97,14 @@ function homePage(data, answer = { ok: false }) {
     return {
         page,
         moves: () => JSON.parse(JSON.stringify(moves)),
-        vehicles: () => [...onMap].map(({ drawing, words }) => ({ isOld: drawing.classes.has('is-old'), age: words.at(-1).split('، ')[1] })),
+        vehicles: () => [...onMap].map((marker) => ({ isOld: marker.drawing.classes.has('is-old'), age: marker.words().at(-1).split('، ')[1] })),
+        placesOnMap: () => JSON.parse(JSON.stringify([...onMap].map((marker) => marker.place))),
+        tapVehicle: () => {
+            const [marker] = onMap;
+            marker.popup.isOpen = true;
+            marker.drawing.click();
+        },
+        openWindows: () => [...onMap].filter(({ popup }) => popup.isOpen).map((marker) => [...marker.words()]),
     };
 }
 
@@ -185,4 +199,44 @@ test('a vehicle on the map looks live again when a new position arrives', async 
     await page.fetchMapPins();
 
     assert.deepEqual(vehicles().map(({ isOld }) => isOld), [false]);
+});
+
+test('the small window of a vehicle stays open and gets the new words when the positions refresh', async () => {
+    const pin = { ...port, route_name: 'ميناء ⇄ ساحة', last_landmark: 'ميناء غزة', position_age_arabic: 'منذ 3 دقائق' };
+    const moved = { ...pin, lng: 34.44, lat: 31.51, free_seats: 2, last_landmark: 'ساحة', position_age_arabic: 'الآن' };
+    const { page, tapVehicle, openWindows, placesOnMap } = homePage({ mapPins: [pin], countAgesAt: null }, { ok: true, data: { pins: [moved] } });
+    await page.toggleMap();
+    tapVehicle();
+
+    await page.fetchMapPins();
+
+    assert.deepEqual(openWindows(), [['باص، مقعدان شاغران', 'ميناء ⇄ ساحة', 'أقرب محطة: ساحة، الآن']]);
+    assert.deepEqual(placesOnMap(), [place(moved)]);
+});
+
+test('a vehicle tapped on the map is marked in the list', async () => {
+    const { page, tapVehicle } = homePage({ mapPins: [port, khanYounis] });
+    await page.toggleMap();
+
+    tapVehicle();
+
+    assert.equal(page.selectedVehicleId, port.vehicle_id);
+});
+
+test('a vehicle leaves the map when its trip ends', async () => {
+    const { page, placesOnMap } = homePage({ mapPins: [port, khanYounis] }, { ok: true, data: { pins: [khanYounis] } });
+    await page.toggleMap();
+
+    await page.fetchMapPins();
+
+    assert.deepEqual(placesOnMap(), [place(khanYounis)]);
+});
+
+test('the demo cars leave the map when a real vehicle arrives', async () => {
+    const { page, placesOnMap } = homePage({ mapPins: [], demoCars: [demoCar] }, { ok: true, data: { pins: [port] } });
+    await page.toggleMap();
+
+    await page.fetchMapPins();
+
+    assert.deepEqual(placesOnMap(), [place(port)]);
 });

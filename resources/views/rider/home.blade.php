@@ -186,7 +186,7 @@ function riderHome() {
     // Kept out of the data that Alpine watches, because the map changes itself all the time
     let mapTools = null;
     let map = null;
-    let markers = [];
+    const markers = new Map();
     let hasChosenView = false;
 
     // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
@@ -445,68 +445,80 @@ function riderHome() {
             }
         },
 
+        // The marker stays while its vehicle does, so that an open window stays open when the positions refresh
+        showMarker(key, { lng, lat }, texts, offset, draw) {
+            if (!markers.has(key)) {
+                const popup = document.createElement('div');
+                popup.className = 'p-1 text-sm';
+                const lines = texts.map(() => document.createElement('div'));
+                lines.forEach(line => popup.appendChild(line));
+
+                const el = draw();
+                const marker = new mapTools.Marker({ element: el })
+                    .setLngLat([lng, lat])
+                    .setPopup(new mapTools.Popup({ offset }).setDOMContent(popup))
+                    .addTo(map);
+                markers.set(key, { marker, el, lines });
+            }
+
+            const { marker, el, lines } = markers.get(key);
+            marker.setLngLat([lng, lat]);
+            // Drivers type these names, so each line is added as text and never as HTML
+            texts.forEach((text, index) => {
+                lines[index].textContent = text;
+            });
+
+            return el;
+        },
+
         renderVehicleMarkers() {
             if (!map) return;
 
-            // Clear existing markers
-            markers.forEach(m => m.remove());
-            markers = [];
+            // A demo car stands at its first stop, and only on a map without real cars
+            const demoCars = this.mapPins.length === 0 ? this.demoCars : [];
+            const keys = [...this.mapPins.map(pin => `vehicle ${pin.vehicle_id}`), ...demoCars.map((car, index) => `demo ${index}`)];
+            markers.forEach(({ marker }, key) => {
+                if (keys.includes(key)) return;
+                marker.remove();
+                markers.delete(key);
+            });
 
-            // Draw pins for all active vehicles using the lightweight mapPins endpoint
             this.mapPins.forEach(pin => {
-                const el = this.$refs.marker.content.firstElementChild.cloneNode(true);
-                el.setAttribute('aria-label', `${pin.vehicle_type_arabic}، ${pin.route_name}`);
-                el.classList.toggle('is-old', isOldPosition(pin, this.countAgesAt ?? Date.now()));
-
-                // Drivers type these names, so each line is added as text and never as HTML
-                const popup = document.createElement('div');
-                popup.className = 'p-1 text-sm';
-                [
+                const el = this.showMarker(`vehicle ${pin.vehicle_id}`, pin, [
                     `${pin.vehicle_type_arabic}، ${counted(pin.free_seats, 'freeSeats')}`,
                     pin.route_name,
                     `أقرب محطة: ${pin.last_landmark}، ${positionAge(pin, this.countAgesAt)}`
-                ].forEach(text => {
-                    const line = document.createElement('div');
-                    line.textContent = text;
-                    popup.appendChild(line);
+                ], 15, () => {
+                    const el = this.$refs.marker.content.firstElementChild.cloneNode(true);
+                    el.addEventListener('click', () => {
+                        this.selectedVehicleId = pin.vehicle_id;
+                    });
+
+                    return el;
                 });
 
-                const marker = new mapTools.Marker({ element: el })
-                    .setLngLat([pin.lng, pin.lat])
-                    .setPopup(new mapTools.Popup({ offset: 15 }).setDOMContent(popup))
-                    .addTo(map);
-
-                el.addEventListener('click', () => {
-                    this.selectedVehicleId = pin.vehicle_id;
-                });
-
-                markers.push(marker);
+                el.setAttribute('aria-label', `${pin.vehicle_type_arabic}، ${pin.route_name}`);
+                el.classList.toggle('is-old', isOldPosition(pin, this.countAgesAt ?? Date.now()));
             });
 
-            // A demo car stands at its first stop, and only on a map without real cars
-            (this.mapPins.length === 0 ? this.demoCars : []).forEach(car => {
-                const el = document.createElement('div');
-                el.className = 'demo-label min-w-11 h-11 flex items-center justify-center cursor-pointer';
-                el.innerText = car.label;
+            demoCars.forEach((car, index) => {
+                this.showMarker(`demo ${index}`, car.stops[0], [
+                    `${car.vehicle_type_arabic} للتجربة فقط`,
+                    car.route_name,
+                    'لا توجد سيارة هنا، ولن تأتي.'
+                ], 22, () => {
+                    const el = document.createElement('div');
+                    el.className = 'demo-label min-w-11 h-11 flex items-center justify-center cursor-pointer';
+                    el.innerText = car.label;
 
-                const popup = document.createElement('div');
-                popup.className = 'p-1 text-sm';
-                [`${car.vehicle_type_arabic} للتجربة فقط`, car.route_name, 'لا توجد سيارة هنا، ولن تأتي.'].forEach(text => {
-                    const line = document.createElement('div');
-                    line.textContent = text;
-                    popup.appendChild(line);
+                    return el;
                 });
-
-                markers.push(new mapTools.Marker({ element: el })
-                    .setLngLat([car.stops[0].lng, car.stops[0].lat])
-                    .setPopup(new mapTools.Popup({ offset: 22 }).setDOMContent(popup))
-                    .addTo(map));
             });
 
             // Only the first time, so that the map never moves away from what somebody is looking at
-            if (!hasChosenView && markers.length > 0) {
+            if (!hasChosenView && markers.size > 0) {
                 hasChosenView = true;
-                mapTools.showAll(map, markers.map(marker => marker.getLngLat()));
+                mapTools.showAll(map, [...markers.values()].map(({ marker }) => marker.getLngLat()));
             }
         },
 
