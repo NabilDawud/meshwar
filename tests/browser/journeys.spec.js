@@ -72,6 +72,55 @@ test('a rider books a seat, and the driver sees it', async ({ browser }) => {
     await expect(driver.getByRole('heading', { name: RIDER })).toBeVisible();
 });
 
+/**
+ * Weak internet: the cars of tomorrow stay on their way until the test lets them arrive.
+ */
+async function holdTomorrow(rider) {
+    let letArrive;
+    const isAllowed = new Promise((resolve) => { letArrive = resolve; });
+    const tomorrow = await rider.evaluate(() => window.gazaDay(1));
+    await rider.route(`**/api/rides/active-vehicles?*date=${tomorrow}*`, async (request) => {
+        await isAllowed;
+        await request.continue();
+    });
+
+    return async () => {
+        const answer = rider.waitForResponse(`**/api/rides/active-vehicles?*date=${tomorrow}*`);
+        letArrive();
+        await (await answer).finished();
+    };
+}
+
+test('no car of today can be booked while the cars of tomorrow are on their way', async ({ browser }) => {
+    const rider = await phoneOf(browser, 'rider', { serviceWorkers: 'block' });
+    const car = rider.getByRole('article').filter({ hasText: ROUTE });
+    await rider.goto('/');
+    await expect(car).toBeVisible();
+    const letTomorrowArrive = await holdTomorrow(rider);
+
+    await rider.getByRole('button', { name: 'غداً', exact: true }).click();
+
+    await expect(rider.getByText('نبحث عن المركبات...')).toBeVisible();
+    await expect(rider.getByRole('heading', { level: 1 })).toHaveText('مركبات غزة');
+    await expect(car).toHaveCount(0);
+    await letTomorrowArrive();
+    await expect(car).toContainText('رحلة غداً');
+});
+
+test('a late answer for another day does not replace the day the rider chose last', async ({ browser }) => {
+    const rider = await phoneOf(browser, 'rider', { serviceWorkers: 'block' });
+    const car = rider.getByRole('article').filter({ hasText: ROUTE });
+    await rider.goto('/');
+    await expect(car).toBeVisible();
+    const letTomorrowArrive = await holdTomorrow(rider);
+
+    await rider.getByRole('button', { name: 'غداً', exact: true }).click();
+    await rider.getByRole('button', { name: 'اليوم', exact: true }).click();
+    await letTomorrowArrive();
+
+    await expect(car).toContainText('لم تبدأ رحلتها بعد');
+});
+
 test('a seat booked without internet is sent once, when the connection is back', async ({ browser }) => {
     const rider = await phoneOf(browser, 'rider');
     const driver = await phoneOf(browser, 'driver');
