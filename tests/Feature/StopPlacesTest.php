@@ -24,6 +24,21 @@ class StopPlacesTest extends TestCase
     #[TestWith(['gaza_palestine_square', 31.50626, 34.4616, 'node/14189516474'])]
     #[TestWith(['gaza_al_saraya', 31.51447, 34.45081, 'node/9238527542'])]
     #[TestWith(['gaza_al_shifa', 31.5241, 34.44347, 'way/41253979'])]
+    #[TestWith(['al_nuseirat_entrance', 31.44332, 34.39781, 'way/1226733161'])]
+    #[TestWith(['al_bureij_entrance', 31.44484, 34.40008, 'way/41306630'])]
+    #[TestWith(['al_zawaida_junction', 31.42404, 34.37463, 'way/41308557'])]
+    #[TestWith(['deir_al_balah_al_baraka', 31.41836, 34.3493, 'way/41304910'])]
+    #[TestWith(['deir_al_balah_qarara', 31.38962, 34.34463, 'way/41305802'])]
+    #[TestWith(['khan_younis_mawasi', 31.35962, 34.26285, 'way/41314757'])]
+    #[TestWith(['deir_al_balah_beach', 31.42564, 34.33861, 'way/1226064260'])]
+    #[TestWith(['gaza_al_nabulsi', 31.50275, 34.41457, 'way/297805857'])]
+    #[TestWith(['north_beit_lahia', 31.54796, 34.50096, 'way/41244022'])]
+    #[TestWith(['gaza_netzarim', 31.4696, 34.43146, 'way/1224881645'])]
+    #[TestWith(['gaza_kuwait_roundabout', 31.47979, 34.44228, 'way/796306632'])]
+    #[TestWith(['north_jabalia_camp', 31.53063, 34.49656, 'way/41243894'])]
+    #[TestWith(['north_al_falouja', 31.53848, 34.4891, 'way/223566331'])]
+    #[TestWith(['north_beit_hanoun', 31.53197, 34.51959, 'way/41243075'])]
+    #[TestWith(['rafah_tal_al_sultan_coast', 31.33115, 34.23016, 'way/1218159989'])]
     public function test_stop_is_where_the_map_has_it(string $id, float $lat, float $lng, string $osm): void
     {
         $stop = collect(File::json(base_path('data/gaza-gazetteer.json')))->firstWhere('id', $id);
@@ -128,6 +143,18 @@ class StopPlacesTest extends TestCase
         $response = $this->get($page);
 
         $response->assertOk()->assertSee('x-for="group in stopGroups(landmarks)"', escape: false);
+    }
+
+    /**
+     * Neither the map nor another public source shows where these are, so they keep the place they had.
+     */
+    public function test_only_three_stops_have_no_place_on_the_map(): void
+    {
+        $stops = collect(File::json(base_path('data/gaza-gazetteer.json')));
+
+        $unknown = $stops->reject(fn (array $stop): bool => isset($stop['osm']))->pluck('id')->sort()->values()->all();
+
+        $this->assertSame(['deir_al_balah_al_nakheel', 'rafah_al_awda', 'rafah_khirbat_al_adas'], $unknown);
     }
 
     public function test_every_link_to_the_map_can_be_opened(): void
