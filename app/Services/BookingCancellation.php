@@ -52,10 +52,10 @@ class BookingCancellation
         $bookings
             ->filter(fn (Booking $booking): bool => $booking->moveOn('confirmed', ['status' => 'cancelled_by_driver', 'cancellation_reason' => $reason]))
             ->each(fn (Booking $booking) => $booking->rider->notify(new MishwarNotification(
-                title: 'أُلغي الحجز ⚠️',
+                title: 'أُلغي الحجز',
                 message: "أُلغي حجزك ليوم {$booking->day()->toDateString()} على رحلة {$booking->route->name}. {$reason}",
                 type: 'booking',
-                icon: '⚠️',
+                icon: 'warn',
                 actionUrl: route('rider.bookings'),
                 extra: ['booking_id' => $booking->id, 'status' => $booking->status],
             )));

@@ -5,10 +5,541 @@
 @source '../../storage/framework/views/*.php';
 @source '../views/**/*.blade.php';
 
+/*
+ * The whole look of Mishwar is decided here. Teal is the road and what people press. Yellow is only ever a vehicle on its
+ * way. Brick red is only danger, or something that ends. tests/js/colours.test.js checks that all text can be read.
+ */
+:root {
+    color-scheme: light dark;
+
+    --ground: #F3F7F6;
+    --sheet: #FFFFFF;
+    --ink: #10292B;
+    --soft: #4A6264;
+    --road: #0B5C57;
+    --on-road: #FFFFFF;
+    --edge: #C9D6D4;
+    --live: #FFC421;
+    --on-live: #10292B;
+    --warn: #A3281C;
+    --warn-ground: #FBEAE7;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --ground: #0D1D20;
+        --sheet: #13282C;
+        --ink: #E9F2F1;
+        --soft: #A5BBBB;
+        --road: #7CD9CC;
+        --on-road: #0A2426;
+        --edge: #2C4549;
+        --live: #FFC421;
+        --on-live: #10292B;
+        --warn: #FF9E90;
+        --warn-ground: #3A201E;
+    }
+}
+
+/* The colours and sizes that come with Tailwind are switched off, so a page can't bring its own */
 @theme {
-    --font-sans: 'Cairo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'IBM Plex Sans Arabic', Tahoma, sans-serif;
-    --color-primary: #0d9488;
-    --color-primary-hover: #0f766e;
+    --color-*: initial;
+    --color-white: #FFFFFF;
+    --color-black: #000000;
+    --color-transparent: transparent;
+    --color-current: currentColor;
+
+    --text-*: initial;
+    --text-sm: 0.875rem;
+    --text-sm--line-height: 1.6;
+    --text-base: 1rem;
+    --text-base--line-height: 1.65;
+    --text-lg: 1.125rem;
+    --text-lg--line-height: 1.55;
+    --text-xl: 1.25rem;
+    --text-xl--line-height: 1.5;
+    --text-2xl: 1.5rem;
+    --text-2xl--line-height: 1.45;
+    --text-4xl: 2.125rem;
+    --text-4xl--line-height: 1.2;
+
+    --font-sans: 'Cairo Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, sans-serif;
+}
+
+@theme inline {
+    --color-ground: var(--ground);
+    --color-sheet: var(--sheet);
+    --color-ink: var(--ink);
+    --color-soft: var(--soft);
+    --color-road: var(--road);
+    --color-on-road: var(--on-road);
+    --color-edge: var(--edge);
+    --color-live: var(--live);
+    --color-on-live: var(--on-live);
+    --color-warn: var(--warn);
+    --color-warn-ground: var(--warn-ground);
+}
+
+@layer base {
+    html {
+        overscroll-behavior-y: none;
+        -webkit-tap-highlight-color: transparent;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--font-sans);
+        line-height: 1.65;
+        font-variant-numeric: tabular-nums;
+    }
+
+    *, ::before, ::after {
+        border-color: var(--edge);
+    }
+
+    button, a, input, select, textarea, summary {
+        touch-action: manipulation;
+    }
+
+    /* Nothing people press is smaller than a fingertip */
+    button, summary:where(:not([class*='maplibregl'])) {
+        min-width: 44px;
+        min-height: 44px;
+        cursor: pointer;
+    }
+
+    button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    /* The map has a summary of its own */
+    summary:where(:not([class*='maplibregl'])) {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        list-style: none;
+    }
+
+    summary::-webkit-details-marker {
+        display: none;
+    }
+
+    /* Drawn arrow that turns when the part below it is open */
+    summary:where(:not([class*='maplibregl']))::after {
+        content: '';
+        width: 0.6rem;
+        height: 0.6rem;
+        margin-inline: auto 0.4rem;
+        flex: none;
+        border-block-end: 2px solid;
+        border-inline-end: 2px solid;
+        rotate: 45deg;
+        translate: 0 -25%;
+        transition: rotate 150ms;
+    }
+
+    [dir='rtl'] summary::after {
+        rotate: -45deg;
+    }
+
+    details[open] > summary::after {
+        rotate: 225deg;
+        translate: 0 25%;
+    }
+
+    [dir='rtl'] details[open] > summary::after {
+        rotate: 135deg;
+    }
+
+    input[type='checkbox'] {
+        width: 1.5rem;
+        height: 1.5rem;
+        flex: none;
+        accent-color: var(--road);
+    }
+
+    ::placeholder {
+        color: var(--soft);
+        opacity: 1;
+    }
+}
+
+@layer components {
+    /* The one thing a screen is for */
+    .button, .button-second, .button-stop {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 52px;
+        padding: 0.25rem 1.25rem;
+        border: 2px solid var(--road);
+        border-radius: 12px;
+        background: var(--road);
+        color: var(--on-road);
+        font-size: 1.0625rem;
+        font-weight: 700;
+        line-height: 1.4;
+        text-align: center;
+    }
+
+    .button-second {
+        min-height: 48px;
+        background: transparent;
+        color: var(--road);
+        font-size: 1rem;
+    }
+
+    /* Ends, cancels or deletes something */
+    .button-stop {
+        min-height: 48px;
+        border-color: var(--warn);
+        background: transparent;
+        color: var(--warn);
+        font-size: 1rem;
+    }
+
+    .text-button {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.375rem;
+        min-height: 44px;
+        color: var(--road);
+        font-weight: 700;
+    }
+
+    .icon-button {
+        display: inline-grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        flex: none;
+    }
+
+    /* One of a few things to choose from. The page says which one with aria-pressed. */
+    .choice {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 44px;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: 10px;
+        background: var(--sheet);
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .choice[aria-pressed='true'] {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: var(--ground);
+    }
+
+    /* Phones zoom into a field with smaller text than this */
+    .field {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        min-height: 48px;
+        padding: 0.375rem 0.75rem;
+        border: 1px solid var(--soft);
+        border-radius: 10px;
+        background: var(--sheet);
+        color: var(--ink);
+        font-size: 1rem;
+        font-weight: 400;
+    }
+
+    /* The arrow of a list of choices, drawn with its text colour */
+    select.field {
+        padding-inline-end: 2.25rem;
+        appearance: none;
+        background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%);
+        background-position: right 1.25rem center, right 0.875rem center;
+        background-repeat: no-repeat;
+        background-size: 6px 6px;
+        text-overflow: ellipsis;
+    }
+
+    [dir='rtl'] select.field {
+        background-position: left 0.875rem center, left 1.25rem center;
+    }
+
+    /* Part of a page, from one edge of the screen to the other */
+    .part {
+        padding: 1rem;
+        border-block-end: 1px solid var(--edge);
+        background: var(--sheet);
+    }
+
+    .notice {
+        padding: 0.75rem 1rem;
+        border-inline-start: 4px solid var(--soft);
+        background: var(--sheet);
+    }
+
+    .notice-warn {
+        padding: 0.75rem 1rem;
+        border-inline-start: 4px solid var(--warn);
+        background: var(--warn-ground);
+    }
+
+    /* Only for trying the app. Grey, so nobody takes it for a real vehicle. */
+    .demo {
+        padding: 1rem;
+        border: 2px dashed var(--soft);
+        background: var(--ground);
+    }
+
+    .demo-label {
+        padding: 0.125rem 0.625rem;
+        border-radius: 6px;
+        background: var(--soft);
+        color: var(--ground);
+        font-size: 0.875rem;
+        font-weight: 700;
+    }
+
+    .icon {
+        display: block;
+        flex: none;
+        width: 24px;
+        height: 24px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .tab {
+        position: relative;
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        min-height: 64px;
+        color: var(--soft);
+        font-size: 0.875rem;
+        line-height: 1.3;
+        white-space: nowrap;
+    }
+
+    .tab[aria-current='page'] {
+        color: var(--road);
+        font-weight: 800;
+    }
+
+    .tab[aria-current='page']::before {
+        content: '';
+        position: absolute;
+        inset-block-start: -1px;
+        width: 44px;
+        height: 4px;
+        border-radius: 0 0 4px 4px;
+        background: currentColor;
+    }
+
+    /* From the bottom of the screen, where the thumb is */
+    .sheet {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        align-items: end;
+        justify-content: center;
+        background: rgb(0 0 0 / 0.55);
+    }
+
+    .sheet > * {
+        width: 100%;
+        max-width: 32rem;
+        max-height: 92dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 1rem;
+        padding-block-end: max(1rem, env(safe-area-inset-bottom));
+        border-radius: 16px 16px 0 0;
+        background: var(--sheet);
+    }
+
+    /* Where from and where to: the trip people look for is a small road itself */
+    .trip-ends {
+        position: relative;
+    }
+
+    .trip-ends::before {
+        content: '';
+        position: absolute;
+        inset-block: 26px;
+        inset-inline-start: 7px;
+        width: 4px;
+        background: var(--road);
+    }
+
+    .trip-ends > label {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 0.875rem;
+        min-height: 48px;
+    }
+
+    .trip-ends > label::before {
+        content: '';
+        position: relative;
+        width: 18px;
+        height: 18px;
+        flex: none;
+        border: 4px solid var(--road);
+        border-radius: 50%;
+        background: var(--sheet);
+    }
+
+    .trip-ends > label:last-child::before {
+        background: var(--road);
+    }
+
+    .trip-ends select {
+        flex: 1;
+        min-width: 0;
+        min-height: 48px;
+        border-block-end: 1px solid var(--edge);
+        appearance: none;
+        background: var(--sheet);
+        font-size: 1rem;
+        font-weight: 700;
+        text-overflow: ellipsis;
+    }
+
+    .trip-ends > label:last-child select {
+        border: 0;
+    }
+
+    .trip-ends .icon {
+        position: absolute;
+        inset-inline-end: 0;
+        width: 20px;
+        height: 20px;
+        pointer-events: none;
+    }
+
+    /* The line of a route, on every screen that shows one */
+    .line {
+        position: relative;
+        height: 40px;
+        margin-inline: 20px;
+    }
+
+    .line > * {
+        position: absolute;
+        inset-block-start: 50%;
+        translate: 50% -50%;
+    }
+
+    [dir='ltr'] .line > * {
+        translate: -50% -50%;
+    }
+
+    .line > .line-all, .line > .line-ride {
+        height: 4px;
+        border-radius: 5px;
+        background: var(--edge);
+        translate: 0 -50%;
+    }
+
+    .line > .line-all {
+        inset-inline: 0;
+    }
+
+    .line > .line-ride {
+        height: 10px;
+        background: var(--road);
+    }
+
+    .stop {
+        width: 12px;
+        height: 12px;
+        flex: none;
+        border: 3px solid var(--soft);
+        border-radius: 50%;
+        background: var(--sheet);
+    }
+
+    .stop.is-in-ride {
+        width: 18px;
+        height: 18px;
+        border: 4px solid var(--road);
+    }
+
+    .stop.is-near-danger {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        border: 0;
+        border-radius: 6px;
+        color: var(--warn);
+    }
+
+    .car {
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border: 3px solid var(--sheet);
+        border-radius: 50%;
+        background: var(--live);
+        color: var(--on-live);
+    }
+
+    .car.is-old {
+        border: 2px dashed var(--soft);
+        background: var(--sheet);
+        color: var(--soft);
+    }
+
+    /* The same road, from top to bottom */
+    .way > li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 0.875rem;
+        min-height: 52px;
+    }
+
+    .way.is-long > li {
+        min-height: 42px;
+    }
+
+    .way > li::before {
+        content: '';
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 15px;
+        width: 10px;
+        background: var(--road);
+    }
+
+    .way > li:first-of-type::before {
+        inset-block-start: 50%;
+    }
+
+    .way > li:last-of-type::before {
+        inset-block-end: 50%;
+    }
+
+    .way-stop {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        flex: none;
+    }
 }
 
 /* Alpine.js cloak directive support */
@@ -16,42 +547,28 @@
     display: none !important;
 }
 
-html, body {
-    overscroll-behavior-y: none;
-    -webkit-overflow-scrolling: touch;
-    -webkit-tap-highlight-color: transparent;
-    font-family: var(--font-sans);
-    line-height: 1.65;
-}
-
-/* iOS input auto-zoom prevention: enforce minimum 16px */
-input, select, textarea {
-    font-size: 16px !important;
-}
-
-button, a, input, select {
-    touch-action: manipulation;
-}
-
-/* The phone draws its own parts, such as the icons of date and time fields, in the same mode as the page */
-:root {
-    color-scheme: light dark;
-}
-
 /* Whoever uses a keyboard sees where they are, on every page */
 :focus-visible {
-    outline: 3px solid var(--color-teal-500) !important;
+    outline: 3px solid var(--ink) !important;
     outline-offset: 2px;
 }
 
 /* The box of a marker is always white */
 .maplibregl-popup-content {
-    color: var(--color-slate-800);
+    color: #10292B;
+    font-family: var(--font-sans);
 }
 
 /* OpenStreetMap only has bright pictures, which hurt the eyes at night. The markers stand above them and keep their colours. */
 @media (prefers-color-scheme: dark) {
     .maplibregl-canvas {
         filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+        animation: none !important;
+        transition: none !important;
     }
 }

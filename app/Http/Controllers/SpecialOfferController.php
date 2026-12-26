@@ -89,10 +89,10 @@ class SpecialOfferController extends Controller
         $rider = $specialRequest->rider;
         if ($rider) {
             $rider->notify(new MishwarNotification(
-                title: 'عرض سعر جديد لمشوارك الخاص 💼',
+                title: 'عرض سعر جديد لمشوارك الخاص',
                 message: "قدم السائق {$user->name} عرضاً بقيمة {$offer->price_ils} ₪ لطلبك ({$specialRequest->origin_name} إلى {$specialRequest->destination_name}).",
                 type: 'offer',
-                icon: '💼',
+                icon: 'chat',
                 actionUrl: route('rides.requests'),
                 extra: ['request_id' => $specialRequest->id, 'offer_id' => $offer->id]
             ));

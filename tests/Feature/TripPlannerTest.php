@@ -267,9 +267,10 @@ class TripPlannerTest extends TestCase
         $page = $this->get('/plan');
 
         $page->assertOk()
-            ->assertSeeInOrder(['type="date"', 'type="time"'], escape: false)
-            ->assertSeeInOrder(['2027-01-02', '2027-01-16', '].map(days => gazaDay(days))'], escape: false);
-        $this->get('/offline/plan')->assertOk()->assertSee('type="date"', escape: false)->assertDontSee('2027-01-02');
+            ->assertSee('daysFrom(today, 14)', escape: false)
+            ->assertSee('timeChoices(30)', escape: false)
+            ->assertSee('2027-01-02');
+        $this->get('/offline/plan')->assertOk()->assertSee('daysFrom(today, 14)', escape: false)->assertDontSee('2027-01-02');
     }
 
     public function test_phone_gets_the_hours_of_every_day_of_the_week(): void

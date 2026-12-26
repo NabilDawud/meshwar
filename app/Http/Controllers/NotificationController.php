@@ -34,7 +34,7 @@ class NotificationController extends Controller
                 'title' => $n->data['title'] ?? 'إشعار جديد',
                 'message' => $n->data['message'] ?? '',
                 'type' => $n->data['type'] ?? 'general',
-                'icon' => $n->data['icon'] ?? '🔔',
+                'icon' => $this->drawing($n->data['icon'] ?? ''),
                 'action_url' => MishwarNotification::pathOnly($n->data['action_url'] ?? null),
                 'time_ago' => $n->created_at->diffForHumans(),
                 'created_at' => $n->created_at->toISOString(),
@@ -92,5 +92,13 @@ class NotificationController extends Controller
             'ok' => true,
             'unread_count' => 0,
         ]);
+    }
+
+    /**
+     * Notifications from before the drawn icons still carry an emoji.
+     */
+    private function drawing(string $icon): string
+    {
+        return preg_match('/^[a-z]+$/', $icon) === 1 ? $icon : 'bell';
     }
 }

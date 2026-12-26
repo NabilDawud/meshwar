@@ -157,7 +157,7 @@ class GazaTimeTest extends TestCase
         $this->createRoute($driver);
 
         $this->get('/')->assertOk()->assertSee('2027-01-03')->assertDontSee('2027-01-02');
-        $this->actingAs($driver)->get('/driver')->assertOk()->assertSee('دوام اليوم (الأحد)', false);
+        $this->actingAs($driver)->get('/driver')->assertOk()->assertSee('أول رحلة الأحد الساعة');
         $this->actingAs($driver)->get('/driver/manifest')->assertOk()->assertSee("todayDate: '2027-01-03'", false);
     }
 }

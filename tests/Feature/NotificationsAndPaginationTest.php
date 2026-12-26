@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\MishwarNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class NotificationsAndPaginationTest extends TestCase
@@ -332,7 +333,8 @@ class NotificationsAndPaginationTest extends TestCase
         $this->assertEquals(1, $this->driver->unreadNotifications()->count());
         $ratingNotif = $this->driver->unreadNotifications()->first();
         $this->assertStringContainsString('تقييم جديد', $ratingNotif->data['title']);
-        $this->assertStringContainsString('5/5', $ratingNotif->data['title']);
+        $this->assertStringContainsString('5 من 5', $ratingNotif->data['title']);
+        $this->assertSame('star', $ratingNotif->data['icon']);
         $this->assertEquals('rating', $ratingNotif->data['type']);
     }
 
@@ -483,5 +485,16 @@ class NotificationsAndPaginationTest extends TestCase
             ->assertJsonPath('total', 3)
             ->assertJsonPath('last_page', 2);
         $this->assertCount(2, $driverHistoryRes->json('trips'));
+    }
+
+    #[TestWith(['van', 'van'])]
+    #[TestWith(['🚐', 'bell'])]
+    public function test_notification_from_before_the_drawn_icons_gets_the_bell(string $saved, string $shown): void
+    {
+        $this->rider->notify(new MishwarNotification('تجربة', 'رسالة', icon: $saved));
+
+        $response = $this->actingAs($this->rider)->getJson(route('api.notifications.index'));
+
+        $response->assertOk()->assertJsonPath('notifications.0.icon', $shown);
     }
 }

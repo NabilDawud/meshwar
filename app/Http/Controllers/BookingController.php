@@ -170,12 +170,12 @@ class BookingController extends Controller
             $driver = $route->driver;
             if ($driver) {
                 $dateLabel = $isToday ? 'اليوم' : "يوم {$travelDate}";
-                $notifTitle = $isToday ? 'حجز مقعد جديد 🚐' : 'حجز مسبق جديد 📅';
+                $notifTitle = $isToday ? 'حجز مقعد جديد' : 'حجز مسبق جديد';
                 $driver->notify(new MishwarNotification(
                     title: $notifTitle,
                     message: "حجز {$user->name} على رحلتك {$dateLabel}، من {$booking->pickup_stop} إلى {$booking->dropoff_stop}. المقاعد: {$seatsRequested}.",
                     type: 'booking',
-                    icon: $isToday ? '🚐' : '📅',
+                    icon: $isToday ? 'van' : 'week',
                     actionUrl: route('driver.manifest', ['date' => $travelDate]),
                     extra: ['booking_id' => $booking->id, 'travel_date' => $travelDate]
                 ));
@@ -355,10 +355,10 @@ class BookingController extends Controller
 
             $day = $booking->day()->toDateString();
             $booking->route->driver->notify(new MishwarNotification(
-                title: 'ألغى راكب حجزه ⚠️',
+                title: 'ألغى راكب حجزه',
                 message: "ألغى الراكب {$user->name} حجزه ليوم {$day} ({$booking->pickup_stop} إلى {$booking->dropoff_stop}). المقاعد التي عادت متاحة: {$booking->seats}.",
                 type: 'booking',
-                icon: '⚠️',
+                icon: 'warn',
                 actionUrl: route('driver.manifest', ['date' => $day]),
                 extra: ['booking_id' => $booking->id, 'status' => $booking->status],
             ));
@@ -395,10 +395,10 @@ class BookingController extends Controller
         $rider = $booking->rider;
         if ($rider) {
             $rider->notify(new MishwarNotification(
-                title: 'إلغاء الحجز من قِبل السائق ⚠️',
+                title: 'إلغاء الحجز من قِبل السائق',
                 message: "تم إلغاء حجزك على رحلة {$booking->route->name}. السبب: {$reason}",
                 type: 'booking',
-                icon: '⚠️',
+                icon: 'warn',
                 actionUrl: route('rider.bookings'),
                 extra: ['booking_id' => $booking->id, 'status' => 'cancelled_by_driver']
             ));
@@ -443,10 +443,10 @@ class BookingController extends Controller
         $rider = $booking->rider;
         if ($rider) {
             $rider->notify(new MishwarNotification(
-                title: 'تم تأكيد صعودك للمركبة 🚐',
+                title: 'تم تأكيد صعودك للمركبة',
                 message: "أكد السائق {$user->name} صعودك للمركبة. نتمنى لك رحلة آمنة ومريحة.",
                 type: 'booking',
-                icon: '✅',
+                icon: 'check',
                 actionUrl: route('rider.bookings'),
                 extra: ['booking_id' => $booking->id, 'status' => 'boarded']
             ));
@@ -504,10 +504,10 @@ class BookingController extends Controller
         $rider = $booking->rider;
         if ($rider) {
             $rider->notify(new MishwarNotification(
-                title: 'اكتملت رحلتك بنجاح! ⭐',
+                title: 'اكتملت رحلتك بنجاح!',
                 message: "وصلت بالسلامة مع السائق {$booking->route?->driver?->name}. شاركنا تقييمك للرحلة لمساعدتنا في تحسين الخدمة.",
                 type: 'rating',
-                icon: '⭐',
+                icon: 'star',
                 actionUrl: route('rides.history'),
                 extra: ['booking_id' => $booking->id]
             ));
@@ -585,6 +585,9 @@ class BookingController extends Controller
                 'last_landmark' => $isLive ? $route->last_landmark : null,
                 'last_position_at' => $isLive ? $route->last_position_at->toISOString() : null,
                 'position_age_arabic' => $isLive ? $route->position_age_arabic : null,
+                'is_two_way' => $route->isTwoWay(),
+                'active_direction' => $route->active_direction,
+                'stops' => $isRideActive ? array_map(fn (array $stop): array => Arr::only($stop, ['name', 'status']), $route->stops) : [],
                 'drifting' => $driftInfo['drifting'],
                 'drift_alert' => $driftInfo['alert'] ?? null,
             ] : null,

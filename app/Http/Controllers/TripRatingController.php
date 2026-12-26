@@ -115,12 +115,11 @@ class TripRatingController extends Controller
         // Notify driver of the new rating
         $driver = User::find($driverId);
         if ($driver) {
-            $stars = str_repeat('⭐', $validated['rating']);
             $driver->notify(new MishwarNotification(
-                title: "تقييم جديد: {$stars} ({$validated['rating']}/5)",
-                message: "حصلت على تقييم {$validated['rating']} نجوم من الراكب {$user->name}".($tripRating->comment ? ": \"{$tripRating->comment}\"" : '.'),
+                title: "تقييم جديد: {$validated['rating']} من 5",
+                message: "قيّمك الراكب {$user->name}".($tripRating->comment ? ": \"{$tripRating->comment}\"" : '.'),
                 type: 'rating',
-                icon: '⭐',
+                icon: 'star',
                 actionUrl: route('driver.history'),
                 extra: ['rating_id' => $tripRating->id, 'rating' => $tripRating->rating]
             ));

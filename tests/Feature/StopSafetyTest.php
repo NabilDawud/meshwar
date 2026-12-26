@@ -225,8 +225,8 @@ class StopSafetyTest extends TestCase
 
         $dashboard = $this->actingAs($route->driver)->get(route('driver.dashboard'))->assertOk();
 
-        $stops = Str::of($dashboard->getContent())->after('محطات التوقف وأجرة كل مقطع من المحطة السابقة')->stripTags()->squish()->value();
-        $this->assertStringStartsWith(': 1 '.self::NABULSI.' نقطة بداية 2 '.self::BEACH.' 7 ₪ أجرة الخط كاملاً، من أول محطة إلى آخرها: 7 ₪', $stops);
+        $stops = Str::of($dashboard->getContent())->after('أجرة المحطات')->stripTags()->squish()->value();
+        $this->assertStringStartsWith(self::NABULSI.' البداية '.self::BEACH.' 7 ₪', $stops);
     }
 
     public function test_driver_sees_what_the_warning_on_their_own_stops_means(): void
@@ -235,7 +235,7 @@ class StopSafetyTest extends TestCase
         $this->markStops(['gaza_al_nabulsi' => 'warning']);
 
         $this->actingAs($route->driver)->get(route('driver.dashboard'))->assertOk()
-            ->assertSeeInOrder(['⚠️ '.self::NABULSI, self::NEAR_DANGER]);
+            ->assertSeeInOrder([self::NABULSI, 'قرب منطقة خطرة', self::NEAR_DANGER]);
     }
 
     #[TestWith(['driver.dashboard'])]

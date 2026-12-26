@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" class="h-full bg-slate-50 dark:bg-slate-900">
+<html lang="ar" dir="rtl" class="h-full">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('title', 'المواصلات في غزة - مشوار')</title>
@@ -123,7 +123,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="مشوار">
-    <meta name="theme-color" content="#0d9488">
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#13282C" media="(prefers-color-scheme: dark)">
     <link rel="manifest" href="/manifest.json">
 
     <!-- Styles, scripts and the Cairo font. All of them come from Mishwar itself. -->
@@ -136,199 +137,112 @@
 
     @stack('styles')
 </head>
-<body class="flex flex-col min-h-dvh text-slate-800 dark:text-slate-100 antialiased selection:bg-teal-500 selection:text-white" style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
-    <!-- Top Header -->
-    <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-800/90 backdrop-blur border-b border-slate-200 dark:border-slate-700 px-4 h-14 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-            <a href="{{ Auth::check() && Auth::user()->role === 'driver' ? route('driver.dashboard') : route('home') }}" class="flex items-center gap-2 font-bold text-lg text-teal-600 dark:text-teal-400">
-                <span class="text-2xl">🚐</span>
-                <span>مشوار</span>
-            </a>
-            <span class="text-xs px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-900/60 dark:text-teal-300 font-medium">غزة</span>
-        </div>
+@php
+    $user = Auth::user();
+    $isDriver = $user?->role === 'driver';
+    $tabs = match (true) {
+        $isDriver => [
+            ['driver.dashboard', 'van', 'رحلتي', request()->routeIs('driver.dashboard')],
+            ['driver.manifest', 'people', 'الركاب', request()->routeIs('driver.manifest')],
+            ['driver.offers', 'chat', 'الطلبات', request()->routeIs('driver.offers', 'chat.*')],
+            ['driver.schedule', 'week', 'الجدول', request()->routeIs('driver.schedule')],
+        ],
+        default => [
+            ['home', 'home', 'الرئيسية', request()->is('/', 'rides', 'offline/home')],
+            ['rides.plan', 'route', 'المخطط', request()->is('plan', 'offline/plan')],
+            ...($user || $isSavedCopy ? [['rider.bookings', 'ticket', 'حجوزاتي', request()->is('bookings', 'offline/bookings')]] : [['login', 'person', 'تسجيل الدخول', request()->routeIs('login')]]),
+            ...($user ? [
+                ['rides.requests', 'chat', 'مشوار خاص', request()->routeIs('rides.requests*', 'chat.*')],
+                ['rides.history', 'clock', 'رحلاتي', request()->routeIs('rides.history')],
+            ] : []),
+        ],
+    };
+@endphp
+<body class="flex flex-col min-h-dvh antialiased" style="padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);">
+    @include('layouts.icons')
 
-        <div class="flex items-center gap-2">
-            @auth
-                <!-- Notification Bell Center -->
-                <div class="relative" x-data="notificationCenter()" @click.away="open = false">
-                    <button 
-                        @click="toggle()" 
-                        class="relative p-2 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition"
-                        aria-label="الإشعارات"
-                        :aria-expanded="open"
-                    >
-                        <span class="text-lg">🔔</span>
+    <header class="sticky top-0 z-40 h-14 ps-4 pe-1.5 flex items-center justify-between bg-sheet border-b border-edge">
+        <a href="{{ $isDriver ? route('driver.dashboard') : route('home') }}" class="min-h-11 flex items-center text-2xl font-extrabold text-road">مشوار</a>
+
+        @auth
+            <div class="flex">
+                <div x-data="notificationCenter()" @keydown.escape.window="open = false">
+                    <button type="button" @click="toggle()" :aria-expanded="open" aria-label="الإشعارات" class="icon-button relative">
+                        <x-icon name="bell" />
                         <template x-if="unreadCount > 0">
-                            <span 
-                                class="absolute -top-0.5 -right-0.5 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center font-mono shadow-sm animate-pulse"
-                                x-text="unreadCount > 99 ? '+99' : unreadCount"
-                            ></span>
+                            <span class="absolute top-1 end-0.5 min-w-5 h-5 px-1 rounded-full bg-warn text-sheet text-sm leading-5 font-bold text-center" x-text="unreadCount > 99 ? '+99' : unreadCount"></span>
                         </template>
                     </button>
 
-                    <!-- Mobile Backdrop Overlay -->
-                    <div 
-                        x-show="open" 
-                        x-cloak 
-                        @click="open = false" 
-                        aria-hidden="true"
-                        class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 sm:hidden"
-                    ></div>
+                    <template x-teleport="body">
+                        <div x-show="open" x-cloak class="sheet">
+                            <section role="dialog" aria-modal="true" aria-labelledby="news-title" @click.outside="open = false" class="flex flex-col">
+                                <div class="flex items-center justify-between gap-3">
+                                    <h2 id="news-title" class="text-xl font-extrabold">الإشعارات</h2>
+                                    <button type="button" @click="open = false" aria-label="إغلاق" class="icon-button"><x-icon name="close" /></button>
+                                </div>
 
-                    <!-- Dropdown Panel -->
-                    <div 
-                        x-show="open" 
-                        x-cloak 
-                        x-transition:enter="transition ease-out duration-150 transform"
-                        x-transition:enter-start="opacity-0 translate-y-2 sm:translate-y-0 sm:scale-95"
-                        x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave="transition ease-in duration-100 transform"
-                        x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
-                        x-transition:leave-end="opacity-0 translate-y-2 sm:translate-y-0 sm:scale-95"
-                        class="fixed left-3 right-3 top-16 sm:absolute sm:inset-auto sm:left-0 sm:top-full sm:mt-2 sm:w-96 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden z-50 flex flex-col max-h-[78vh]"
-                    >
-                        <!-- Header -->
-                        <div class="p-3.5 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between bg-slate-50 dark:bg-slate-900/40">
-                            <div class="flex items-center gap-2">
-                                <span class="font-black text-xs text-slate-800 dark:text-slate-100">الإشعارات والتنبيهات</span>
-                                <template x-if="unreadCount > 0">
-                                    <span class="px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-bold text-[10px]" x-text="counted(unreadCount, 'news')"></span>
-                                </template>
-                            </div>
-                            <template x-if="unreadCount > 0">
-                                <button @click="markAllAsRead()" class="text-[11px] font-bold text-teal-600 dark:text-teal-400 hover:underline">
-                                    تحديد الكل كمقروء
+                                <button type="button" x-show="unreadCount > 0" @click="markAllAsRead()" class="text-button self-start">
+                                    <x-icon name="check" class="size-5" /> تحديد الكل كمقروء
                                 </button>
-                            </template>
-                        </div>
 
-                        <!-- Notification List -->
-                        <div class="overflow-y-auto flex-1 divide-y divide-slate-100 dark:divide-slate-700/60">
-                            <template x-for="item in notifications" :key="item.id">
-                                <button 
-                                    type="button"
-                                    @click="handleClick(item)"
-                                    class="w-full text-start p-3.5 hover:bg-slate-50 dark:hover:bg-slate-700/50 cursor-pointer transition flex items-start gap-3"
-                                    :class="item.read ? 'opacity-70' : 'bg-teal-50/40 dark:bg-teal-950/20'"
-                                >
-                                    <span class="text-xl shrink-0 p-1 rounded-xl bg-slate-100 dark:bg-slate-700" x-text="item.icon || '🔔'"></span>
-                                    <span class="flex-1 min-w-0">
-                                        <span class="flex items-center justify-between gap-1">
-                                            <span class="font-bold text-xs text-slate-800 dark:text-slate-100 truncate" x-text="item.title"></span>
-                                            <span class="text-[10px] text-slate-400 shrink-0 font-medium" x-text="item.time_ago"></span>
-                                        </span>
-                                        <span class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed line-clamp-2" x-text="item.message"></span>
-                                    </span>
-                                    <span x-show="!item.read" role="img" aria-label="لم تُقرأ" class="w-2 h-2 rounded-full bg-teal-500 shrink-0 mt-1.5"></span>
-                                </button>
-                            </template>
+                                <div class="-mx-4 divide-y divide-edge">
+                                    <template x-for="item in notifications" :key="item.id">
+                                        <button type="button" @click="handleClick(item)" class="w-full px-4 py-3 text-start flex items-start gap-3" :class="item.read ? 'text-soft' : 'bg-ground'">
+                                            <svg class="icon mt-0.5" viewBox="0 0 24 24" aria-hidden="true"><use :href="'#icon-' + item.icon"></use></svg>
+                                            <span class="flex-1 min-w-0">
+                                                <span class="flex items-start justify-between gap-2">
+                                                    <span class="font-bold" x-text="item.title"></span>
+                                                    <span class="shrink-0 text-sm text-soft" x-text="item.time_ago"></span>
+                                                </span>
+                                                <span class="block text-sm" x-text="item.message"></span>
+                                            </span>
+                                            <span x-show="!item.read" role="img" aria-label="لم تُقرأ" class="w-3 h-3 rounded-full bg-warn shrink-0 mt-2"></span>
+                                        </button>
+                                    </template>
+                                </div>
 
-                            <div x-show="notifications.length === 0" class="p-8 text-center text-xs text-slate-400 flex flex-col items-center gap-1.5">
-                                <span class="text-2xl">📭</span>
-                                <span>لا توجد إشعارات حالياً</span>
-                            </div>
-                        </div>
+                                <p x-show="notifications.length === 0" class="py-6 text-center text-soft">لا توجد إشعارات. تصلك هنا أخبار الحجوزات والعروض والرسائل.</p>
 
-                        <!-- Footer -->
-                        <div class="p-2.5 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 flex items-center justify-between text-[11px]">
-                            <button @click="requestWebNotifications()" class="text-slate-500 dark:text-slate-400 hover:text-teal-600 flex items-center gap-1 font-bold">
-                                <span>🔔 تفعيل إشعارات المتصفح</span>
-                            </button>
-                            <button @click="open = false" class="text-slate-400 hover:text-slate-600 font-bold">
-                                إغلاق
-                            </button>
+                                <button type="button" @click="requestWebNotifications()" class="button-second mt-3">تفعيل تنبيهات هذا الهاتف</button>
+                            </section>
                         </div>
-                    </div>
+                    </template>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <a href="{{ route('profile.show') }}" class="flex items-center gap-1.5 p-1 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-800 transition group" title="الملف الشخصي وتعديل البيانات">
-                        @if(Auth::user()->avatar)
-                            <img src="{{ Auth::user()->avatar }}" alt="{{ Auth::user()->name }}" class="w-8 h-8 rounded-full border border-teal-500 shrink-0">
-                        @else
-                            <div class="w-8 h-8 rounded-full bg-teal-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                                {{ mb_substr(Auth::user()->name, 0, 1) }}
-                            </div>
-                        @endif
-                        <span class="text-xs text-slate-700 dark:text-slate-300 font-bold group-hover:text-teal-600 hidden sm:inline truncate max-w-[120px]">{{ Auth::user()->name }}</span>
-                    </a>
-                    <form method="POST" action="{{ route('logout') }}" class="inline" onsubmit="return phoneStorage.signOut()">
-                        @csrf
-                        <button type="submit" class="text-xs text-rose-600 dark:text-rose-400 font-medium px-2 py-1 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/40 transition">خروج</button>
-                    </form>
-                </div>
-            @elseif(! $isSavedCopy)
-                <a href="{{ route('login') }}" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-teal-600 text-white hover:bg-teal-700 transition">
-                    تسجيل الدخول
-                </a>
-            @endauth
-        </div>
+                <button type="button" x-data @click="$dispatch('open-menu')" aria-label="حسابي" class="icon-button">
+                    <x-icon name="person" />
+                </button>
+            </div>
+        @elseif(! $isSavedCopy)
+            <a href="{{ route('login') }}" class="text-button px-2.5">تسجيل الدخول</a>
+        @endauth
     </header>
 
     <!-- Main Content Area -->
-    <main class="flex-1 flex flex-col w-full max-w-lg mx-auto">
+    <main class="flex-1 flex flex-col w-full max-w-lg mx-auto pb-6">
         @includeWhen($isSavedCopy, 'layouts.saved-copy-note')
         @include('layouts.waiting-panel')
         {{ $slot ?? '' }}
         @yield('content')
     </main>
 
-    <!-- Bottom Navigation Bar (Fixed for Mobile) -->
-    <nav class="sticky bottom-0 z-40 bg-white/95 dark:bg-slate-800/95 backdrop-blur border-t border-slate-200 dark:border-slate-700 px-4 h-16 flex items-center justify-around">
-        <a href="{{ route('home') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->is('/', 'offline/home') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-            <span class="text-lg">🗺️</span>
-            <span>الرئيسية</span>
-        </a>
-
-        <a href="{{ route('rides.plan') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->is('plan', 'offline/plan') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-            <span class="text-lg">🧭</span>
-            <span>المخطط</span>
-        </a>
-
-        @auth
-            @if(Auth::user()->role === 'driver')
-                <a href="{{ route('driver.offers') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('driver.offers') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                    <span class="text-lg">💼</span>
-                    <span>الطلبات</span>
-                </a>
-                <a href="{{ route('driver.manifest') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('driver.manifest') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                    <span class="text-lg">📋</span>
-                    <span>البيان</span>
-                </a>
-                <a href="{{ route('driver.history') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('driver.history') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                    <span class="text-lg">📊</span>
-                    <span>السجل</span>
-                </a>
-                <a href="{{ route('driver.dashboard') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('driver.dashboard') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                    <span class="text-lg">🚗</span>
-                    <span>لوحة السائق</span>
-                </a>
-            @else
-                <a href="{{ route('rides.requests') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('rides.requests*') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                    <span class="text-lg">🚕</span>
-                    <span>مشوار خاص</span>
-                </a>
-                <a href="{{ route('rider.bookings') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('rider.bookings') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                    <span class="text-lg">🎟️</span>
-                    <span>حجوزاتي</span>
-                </a>
-                <a href="{{ route('rides.history') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('rides.history') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                    <span class="text-lg">📜</span>
-                    <span>رحلاتي</span>
-                </a>
-            @endif
-        @elseif($isSavedCopy)
-            <a href="{{ route('rider.bookings') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->is('offline/bookings') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                <span class="text-lg">🎟️</span>
-                <span>حجوزاتي</span>
+    <nav aria-label="أقسام التطبيق" class="sticky bottom-0 z-40 bg-sheet border-t border-edge flex justify-around">
+        @foreach($tabs as [$name, $icon, $text, $isOpen])
+            <a href="{{ route($name) }}" @if($isOpen) aria-current="page" @endif class="tab">
+                <x-icon :name="$icon" />
+                {{ $text }}
             </a>
-        @else
-            <a href="{{ route('login') }}" class="flex flex-col items-center justify-center text-xs gap-1 {{ request()->routeIs('login') ? 'text-teal-600 dark:text-teal-400 font-bold' : 'text-slate-500 dark:text-slate-400' }}">
-                <span class="text-lg">👤</span>
-                <span>تسجيل الدخول</span>
-            </a>
-        @endauth
+        @endforeach
+        @if($isDriver)
+            <button type="button" x-data @click="$dispatch('open-menu')" @if(! in_array(true, array_column($tabs, 3), true)) aria-current="page" @endif class="tab">
+                <x-icon name="more" />
+                المزيد
+            </button>
+        @endif
     </nav>
+
+    @includeWhen($user, 'layouts.menu')
 
     <!-- Offline pages. The version makes every phone save them again after a deployment. -->
     <script>
@@ -426,7 +340,7 @@
 
                 await showAlert({
                     id: 'alerts-on',
-                    title: 'تم تفعيل التنبيهات في مشوار ✅',
+                    title: 'تم تفعيل التنبيهات في مشوار',
                     message: 'ستصلك تنبيهات الحجوزات والعروض والرسائل ما دام مشوار مفتوحاً.',
                 }, await navigator.serviceWorker.ready);
             }

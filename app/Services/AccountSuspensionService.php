@@ -116,12 +116,12 @@ class AccountSuspensionService
             $date = $booking->day()->toDateString();
 
             $this->otherPersonOnBooking($booking, $account)?->notify(new MishwarNotification(
-                title: 'أُلغي الحجز ⚠️',
+                title: 'أُلغي الحجز',
                 message: $driverIsGone
                     ? "أُلغي حجزك ليوم {$date} على رحلة {$booking->route->name}. ".Booking::DRIVER_GONE
                     : "الراكب {$account->name} لم يعد متاحاً على مشوار، فأُلغي حجزه ليوم {$date} على رحلة {$booking->route->name}. مقاعده متاحة الآن.",
                 type: 'booking',
-                icon: '⚠️',
+                icon: 'warn',
                 actionUrl: $driverIsGone ? route('rider.bookings') : route('driver.manifest', ['date' => $date]),
                 extra: ['booking_id' => $booking->id, 'status' => $booking->status],
             ));
@@ -138,11 +138,11 @@ class AccountSuspensionService
             $trip->offers()->update(['status' => 'rejected']);
 
             $otherPerson?->notify(new MishwarNotification(
-                title: 'أُلغي المشوار الخاص ⚠️',
+                title: 'أُلغي المشوار الخاص',
                 message: ($driverIsGone ? 'السائق' : 'الراكب')." {$account->name} لم يعد متاحاً على مشوار، فأُلغي المشوار الخاص ليوم {$trip->departure_date->toDateString()} ({$trip->origin_name} إلى {$trip->destination_name})."
                     .($driverIsGone ? ' يمكنك إرسال طلب جديد.' : ''),
                 type: 'offer',
-                icon: '⚠️',
+                icon: 'warn',
                 actionUrl: $driverIsGone ? route('rides.requests') : route('driver.offers'),
                 extra: ['request_id' => $trip->id],
             ));

@@ -8,6 +8,7 @@ use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\CreatesTransitData;
 use Tests\TestCase;
 
@@ -23,7 +24,7 @@ class PagesForEveryoneTest extends TestCase
         'visitor' => ['/', '/plan', '/login'],
         'rider' => ['/', '/plan', '/bookings', '/requests', '/requests/{request}', '/chat/{offer}', '/trips', '/profile'],
         'driver' => ['/driver', '/driver/schedule', '/driver/route', '/driver/route?new=1', '/driver/vehicle', '/driver/manifest', '/driver/offers', '/driver/history', '/profile'],
-        'admin' => ['/admin', '/admin/accounts', '/admin/demo', '/admin/log'],
+        'admin' => ['/admin', '/admin/stops/{stop}/warning', '/admin/accounts', '/admin/demo', '/admin/log'],
     ];
 
     /**
@@ -102,6 +103,74 @@ class PagesForEveryoneTest extends TestCase
         $this->assertStringNotContainsString("' → '", $html);
     }
 
+    #[DataProvider('pages')]
+    public function test_page_lets_people_zoom_in(string $visitor, string $address): void
+    {
+        $viewport = $this->open($visitor, $address)->querySelector('meta[name=viewport]')->getAttribute('content');
+
+        $this->assertStringNotContainsString('user-scalable', $viewport);
+        $this->assertStringNotContainsString('maximum-scale', $viewport);
+    }
+
+    #[DataProvider('pages')]
+    public function test_page_takes_its_colours_and_text_sizes_from_the_shared_style(string $visitor, string $address): void
+    {
+        $html = $this->open($visitor, $address)->saveHtml();
+
+        preg_match_all('/[\w:-]*-(?:slate|gray|teal|amber|rose|emerald|indigo|blue|red)-\d+|\btext-xs\b|\btext-\[\d+px\]|\bfont-mono\b/', $html, $ownStyle);
+        $this->assertSame([], array_values(array_unique($ownStyle[0])));
+    }
+
+    /**
+     * The sign in front of a stop near a danger area stays, because a list of choices can't hold a drawn icon.
+     */
+    #[DataProvider('pages')]
+    public function test_page_has_drawn_icons_and_no_emoji(string $visitor, string $address): void
+    {
+        $page = $this->open($visitor, $address);
+
+        preg_match_all('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}\x{23E9}-\x{23FA}\x{2B50}]/u', str_replace('⚠️', '', $page->saveHtml()), $emoji);
+        $unknown = $this->describe($page, 'svg use[href]', fn (Element $use): bool => $page->querySelector('symbol'.$use->getAttribute('href')) === null);
+        $this->assertSame([], array_values(array_unique($emoji[0])));
+        $this->assertSame([], $unknown);
+    }
+
+    /**
+     * The phone draws date and time fields itself, in Arabic digits or with AM and PM.
+     */
+    #[DataProvider('pages')]
+    public function test_page_has_no_date_or_time_field_drawn_by_the_phone(string $visitor, string $address): void
+    {
+        $page = $this->open($visitor, $address);
+
+        $this->assertCount(0, $page->querySelectorAll('input[type=date], input[type=time], input[type=datetime-local]'));
+    }
+
+    /**
+     * @param  list<string>  $expected
+     */
+    #[TestWith(['visitor', '/', ['الرئيسية', 'المخطط', 'تسجيل الدخول']])]
+    #[TestWith(['rider', '/', ['الرئيسية', 'المخطط', 'حجوزاتي', 'مشوار خاص', 'رحلاتي']])]
+    #[TestWith(['driver', '/driver', ['رحلتي', 'الركاب', 'الطلبات', 'الجدول', 'المزيد']])]
+    public function test_tabs_at_the_bottom_are_what_people_use_most(string $visitor, string $address, array $expected): void
+    {
+        $page = $this->open($visitor, $address);
+
+        $tabs = array_map(fn (Element $tab): string => trim($tab->textContent), iterator_to_array($page->querySelectorAll('nav > a, nav > button')));
+        $this->assertSame($expected, $tabs);
+        $this->assertCount(1, $page->querySelectorAll('nav [aria-current=page]'));
+    }
+
+    public function test_menu_of_a_driver_leads_to_everything_without_a_tab(): void
+    {
+        $page = $this->open('driver', '/driver');
+
+        $links = array_map(fn (Element $link): string => $link->getAttribute('href'), iterator_to_array($page->querySelectorAll('[role=dialog][aria-labelledby=menu-title] a')));
+        foreach (['driver.route', 'driver.vehicle', 'driver.history', 'profile.show', 'home', 'rides.plan'] as $name) {
+            $this->assertContains(route($name), $links);
+        }
+    }
+
     public function test_every_page_has_its_own_title(): void
     {
         $titles = [];
@@ -129,7 +198,7 @@ class PagesForEveryoneTest extends TestCase
     {
         $user = $this->signIn($visitor);
 
-        if (str_contains($address, '{')) {
+        if (str_contains($address, '{request}') || str_contains($address, '{offer}')) {
             $request = $this->createSpecialRequest($user);
             $address = strtr($address, [
                 '{request}' => $request->id,
@@ -137,6 +206,7 @@ class PagesForEveryoneTest extends TestCase
             ]);
         }
 
+        $address = str_replace('{stop}', 'gaza_seaport', $address);
         $html = $this->get($address)->assertOk()->getContent();
 
         return HTMLDocument::createFromString(str_replace(['<template', '</template'], ['<div', '</div'], $html), LIBXML_NOERROR);

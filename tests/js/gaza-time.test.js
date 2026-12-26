@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gazaClock, gazaDay } from '../../resources/js/gaza-time.js';
+import { dayText, daysFrom, gazaClock, gazaDay, timeChoices } from '../../resources/js/gaza-time.js';
 
 const at = (time) => Date.parse(time);
 
@@ -24,4 +24,29 @@ test('a moment shows the clock and the day in Gaza, whatever the clock of the ph
 test('nothing is shown for a moment that is missing', () => {
     assert.equal(gazaClock(null), '');
     assert.equal(gazaDay(0, null), '');
+});
+
+test('names a day in words, with the digits 1 2 3', () => {
+    const now = Date.parse('2027-01-02T09:00:00Z');
+
+    assert.equal(dayText('2027-01-02', now), 'اليوم');
+    assert.equal(dayText('2027-01-03', now), 'غداً');
+    assert.equal(dayText('2027-01-04', now), 'بعد غد');
+    assert.equal(dayText('2027-01-05', now), 'الثلاثاء، 5 يناير');
+    assert.equal(dayText('2026-12-31', now), 'الخميس، 31 ديسمبر');
+    assert.equal(dayText('', now), '');
+});
+
+test('lists the days people can choose', () => {
+    const days = daysFrom('2027-01-30', 3);
+
+    assert.deepEqual(days, ['2027-01-30', '2027-01-31', '2027-02-01', '2027-02-02']);
+});
+
+test('lists times from early morning on, and keeps one that was saved before', () => {
+    assert.deepEqual(timeChoices(30).slice(0, 3), ['04:00', '04:30', '05:00']);
+    assert.equal(timeChoices(30).length, 48);
+    assert.equal(timeChoices(30).at(-1), '03:30');
+    assert.ok(timeChoices(30, '06:10').includes('06:10'));
+    assert.equal(timeChoices(30, '06:30').length, 48);
 });

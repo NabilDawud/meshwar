@@ -3,7 +3,7 @@
 @section('title', 'مركبتي - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4" x-data="vehicleForm({
+<div class="flex flex-col" x-data="vehicleForm({
     type: @js(old('type', $vehicle->type ?? 'ajala')),
     seatCount: @js((int) old('seat_count', $vehicle->seat_count ?? 10)),
     licensePlate: @js(old('license_plate', $vehicle->license_plate ?? '')),
@@ -12,185 +12,64 @@
 })">
     @include('layouts.unsaved-draft')
 
-    <!-- Header -->
-    <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
-        <a href="{{ route('driver.dashboard') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1">
-            <span>→</span>
-            <span>العودة للوحة القيادة</span>
-        </a>
-        <h1 class="text-base font-black text-slate-800 dark:text-slate-100">تسجيل المركبة</h1>
-    </div>
+    <h1 class="px-4 pt-3 pb-2 text-xl font-extrabold">مركبتي</h1>
 
-    <!-- Offline & Wi-Fi Policy Alert Banner -->
-    <div class="p-3.5 rounded-2xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 text-xs text-teal-800 dark:text-teal-200 flex items-start gap-2.5">
-        <span class="text-xl">📶</span>
-        <div class="flex-1 leading-relaxed">
-            نصغّر الصور على هاتفك قبل إرسالها، لتصل بسرعة حتى مع إنترنت ضعيف.
-        </div>
-    </div>
-
-    <form @submit.prevent="saveVehicle" class="flex flex-col gap-4">
+    <form @submit.prevent="saveVehicle" class="part border-t flex flex-col gap-5">
         @csrf
 
-        <!-- Vehicle Type Selector -->
-        <div class="flex flex-col gap-2">
-            <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                نوع المركبة <span class="text-rose-500">*</span>
-            </label>
+        <div role="group" aria-labelledby="type-title" class="flex flex-col gap-1">
+            <h2 id="type-title" class="font-bold">ما نوعها؟</h2>
             <div class="grid grid-cols-3 gap-2">
-                <!-- Ajala -->
-                <button 
-                    type="button" 
-                    @click="type = 'ajala'"
-                    :class="type === 'ajala' ? 'border-amber-600 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
-                    class="p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 transition active:scale-95 text-center"
-                >
-                    <span class="text-2xl">🛞</span>
-                    <span class="font-bold text-xs">عجلة</span>
-                    <span class="text-[10px] text-slate-400">مقطورة ركاب</span>
-                </button>
-
-                <!-- Car -->
-                <button 
-                    type="button" 
-                    @click="type = 'car'"
-                    :class="type === 'car' ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/40 text-teal-900 dark:text-teal-200' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
-                    class="p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 transition active:scale-95 text-center"
-                >
-                    <span class="text-2xl">🚗</span>
-                    <span class="font-bold text-xs">سيارة</span>
-                    <span class="text-[10px] text-slate-400">4-7 ركاب</span>
-                </button>
-
-                <!-- Bus -->
-                <button 
-                    type="button" 
-                    @click="type = 'bus'"
-                    :class="type === 'bus' ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300'"
-                    class="p-3 rounded-2xl border-2 flex flex-col items-center gap-1.5 transition active:scale-95 text-center"
-                >
-                    <span class="text-2xl">🚐</span>
-                    <span class="font-bold text-xs">باص</span>
-                    <span class="text-[10px] text-slate-400">ميكروباص / كبير</span>
-                </button>
+                @foreach(['ajala' => 'عجلة', 'car' => 'سيارة', 'bus' => 'باص'] as $type => $name)
+                    <button type="button" @click="type = '{{ $type }}'" :aria-pressed="type === '{{ $type }}'" class="choice">{{ $name }}</button>
+                @endforeach
             </div>
         </div>
 
-        <!-- Seat Count Stepper -->
-        <div class="flex flex-col gap-1.5">
-            <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                سعة الركاب المتاحة (عدد المقاعد) <span class="text-rose-500">*</span>
-            </label>
-            <div class="flex items-center gap-3">
-                <button 
-                    type="button" 
-                    @click="seatCount = Math.max(1, seatCount - 1)"
-                    aria-label="مقعد أقل"
-                    class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold text-xl flex items-center justify-center active:scale-95 transition"
-                >
-                    -
-                </button>
-
-                <div class="flex-1 h-12 rounded-2xl bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-slate-700 flex items-center justify-center font-mono font-black text-xl text-teal-600 dark:text-teal-400">
-                    <span x-text="counted(seatCount, 'seats')"></span>
-                </div>
-
-                <button 
-                    type="button" 
-                    @click="seatCount = Math.min(60, seatCount + 1)"
-                    aria-label="مقعد إضافي"
-                    class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 font-bold text-xl flex items-center justify-center active:scale-95 transition"
-                >
-                    +
-                </button>
+        <div role="group" aria-labelledby="seats-title" class="flex items-center justify-between gap-3">
+            <h2 id="seats-title" class="font-bold">مقاعد الركاب</h2>
+            <div class="flex items-center gap-2">
+                <button type="button" @click="seatCount = Math.max(1, seatCount - 1)" :disabled="seatCount <= 1" aria-label="مقعد أقل" class="choice"><x-icon name="minus" /></button>
+                <output class="w-24 text-center text-lg font-extrabold" x-text="counted(seatCount, 'seats')"></output>
+                <button type="button" @click="seatCount = Math.min(60, seatCount + 1)" :disabled="seatCount >= 60" aria-label="مقعد إضافي" class="choice"><x-icon name="plus" /></button>
             </div>
         </div>
 
-        <!-- License Plate -->
-        <div class="flex flex-col gap-1.5">
-            <label for="plate" class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                رقم اللوحة أو علامة مميزة للمركبة
-            </label>
-            <input 
-                type="text" 
-                id="plate" 
-                x-model="licensePlate" 
-                placeholder="مثال: غزة - 7890 أو عجلة أبو العبد"
-                class="w-full h-12 px-4 rounded-2xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-sm focus:border-teal-500 focus:outline-none transition"
-            >
-        </div>
+        <label class="flex flex-col gap-1 font-bold">
+            رقم اللوحة، أو علامة تميّزها
+            <input type="text" id="plate" x-model="licensePlate" placeholder="مثال: غزة - 7890 أو عجلة أبو العبد" class="field">
+        </label>
 
-        <!-- Maintenance Status Toggle -->
-        <div class="flex items-center justify-between p-3.5 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-            <div>
-                <span class="font-bold text-xs text-slate-800 dark:text-slate-100 block">حالة المركبة</span>
-                <span class="text-[11px] text-slate-400" x-text="status === 'active' ? 'جاهزة لنقل الركاب' : 'في الصيانة، ولا يمكن حجزها'"></span>
+        <div role="group" aria-labelledby="status-title" class="flex flex-col gap-1">
+            <h2 id="status-title" class="font-bold">هل تعمل الآن؟</h2>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" @click="status = 'active'" :aria-pressed="status === 'active'" class="choice">نعم، جاهزة</button>
+                <button type="button" @click="status = 'maintenance'" :aria-pressed="status !== 'active'" class="choice">لا، في الصيانة</button>
             </div>
-            <button 
-                type="button" 
-                @click="status = status === 'active' ? 'maintenance' : 'active'"
-                :class="status === 'active' ? 'bg-teal-600 text-white' : 'bg-rose-600 text-white'"
-                class="px-3 py-1.5 rounded-xl text-xs font-bold transition active:scale-95"
-            >
-                <span x-text="status === 'active' ? 'نشطة' : 'صيانة'"></span>
-            </button>
+            <p x-show="status !== 'active'" x-cloak class="text-sm text-soft">لا يستطيع الركاب حجزها وهي في الصيانة.</p>
         </div>
 
-        <!-- Vehicle Recognition Photos (Up to 4) -->
         <div class="flex flex-col gap-2">
-            <div class="flex items-center justify-between">
-                <label class="font-bold text-xs text-slate-700 dark:text-slate-200">
-                    صور التعرف بالشارع (حتى 4 صور)
-                </label>
-                <span class="text-[11px] text-slate-400" x-text="photos.length + ' / 4'"></span>
+            <div>
+                <h2 class="font-bold">صورها <span class="font-normal text-soft" x-text="photos.length + ' من 4'"></span></h2>
+                <p class="text-sm text-soft">يعرفك الركاب منها في الشارع. نصغّرها على هاتفك قبل إرسالها، لتصل حتى مع إنترنت ضعيف.</p>
             </div>
-
-            <!-- Photos Grid -->
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
                 <template x-for="(photo, index) in photos" :key="index">
-                    <div class="relative aspect-video rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 group">
+                    <div class="relative aspect-video rounded-xl overflow-hidden bg-ground border border-edge">
                         <img :src="photo" alt="صورة المركبة" class="w-full h-full object-cover">
-                        <button 
-                            type="button" 
-                            @click="removePhoto(index)"
-                            :aria-label="'احذف الصورة ' + (index + 1)"
-                            class="absolute top-1.5 end-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center text-xs font-bold shadow-md hover:bg-rose-700"
-                        >
-                            ✕
-                        </button>
+                        <button type="button" @click="removePhoto(index)" :aria-label="'احذف الصورة ' + (index + 1)" class="icon-button absolute top-1 end-1 rounded-xl bg-sheet text-warn"><x-icon name="close" /></button>
                     </div>
                 </template>
-
-                <!-- Add Photo Button -->
-                <label 
-                    x-show="photos.length < 4"
-                    class="aspect-video rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-teal-500 bg-white dark:bg-slate-800/60 flex flex-col items-center justify-center gap-1 cursor-pointer transition active:scale-95"
-                >
-                    <span class="text-xl">📷</span>
-                    <span class="text-[10px] font-bold text-slate-500">إضافة صورة</span>
-                    <input 
-                        type="file" 
-                        accept="image/*" 
-                        capture="environment"
-                        @change="handlePhotoUpload($event)"
-                        class="sr-only"
-                    >
+                <label x-show="photos.length < 4" class="aspect-video rounded-xl border-2 border-dashed border-soft flex flex-col items-center justify-center gap-1 font-bold text-road cursor-pointer has-focus-visible:outline-3">
+                    <x-icon name="camera" />
+                    أضف صورة
+                    <input type="file" accept="image/*" capture="environment" @change="handlePhotoUpload($event)" class="sr-only">
                 </label>
             </div>
-            <p class="text-[11px] text-slate-400">
-                الصور تُساعد الركاب على تمييز عجلتك أو سيارتك فور وقوفك عند النقطة.
-            </p>
         </div>
 
-        <!-- Submit Button -->
-        <button 
-            type="submit" 
-            :disabled="isSubmitting"
-            class="mt-2 w-full min-h-[48px] bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white font-bold rounded-2xl text-sm transition shadow-sm flex items-center justify-center gap-2 disabled:opacity-50"
-        >
-            <span x-show="!isSubmitting">حفظ بيانات المركبة</span>
-            <span x-show="isSubmitting">جاري الحفظ...</span>
-        </button>
+        <button type="submit" :disabled="isSubmitting" class="button" x-text="isSubmitting ? 'نحفظ...' : 'احفظ المركبة'">احفظ المركبة</button>
     </form>
 </div>
 

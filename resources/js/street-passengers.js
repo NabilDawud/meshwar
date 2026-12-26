@@ -1,5 +1,6 @@
 import { gazaDay } from './gaza-time.js';
 import { fareBetween, latinDigits, readAmount } from './numbers.js';
+import { peopleAtStops } from './route-line.js';
 
 const WAITING = 'street_';
 
@@ -7,7 +8,8 @@ const onBoardOf = (entry) => entry.seats - entry.got_off;
 const sum = (numbers) => Math.round(numbers.reduce((total, number) => total + number, 0) * 100) / 100;
 
 /**
- * The passengers a driver picks up without a booking. The card sits inside the driver home, which knows isTripActive.
+ * The passengers a driver picks up without a booking. It sits inside the driver home, which
+ * knows isTripActive, lastLandmark and the direction.
  *
  * What the driver taps is on the list at once and waits in the outbox until the server has it. Every change of an entry
  * replaces the one still waiting and carries it along, so only one message per entry is ever sent.
@@ -15,6 +17,7 @@ const sum = (numbers) => Math.round(numbers.reduce((total, number) => total + nu
 export const streetPassengers = ({ url, today, stops, seatCount }) => ({
     saved: [],
     entries: [],
+    rides: [],
     today,
     phoneDay: gazaDay(),
     answers: 0,
@@ -61,6 +64,7 @@ export const streetPassengers = ({ url, today, stops, seatCount }) => ({
         this.saved = data.passengers;
         this.app = data.app;
         this.private = data.private;
+        this.rides = data.rides;
         this.freeSeats = data.free_seats;
         this.refresh();
     },
@@ -100,6 +104,24 @@ export const streetPassengers = ({ url, today, stops, seatCount }) => ({
         });
 
         this.entries = [...entries.values()];
+    },
+
+    /**
+     * The stops in the order of this trip, with who gets on and off at each and where the vehicle was last seen.
+     */
+    way() {
+        const ordered = this.isTwoWay && this.activeDirection === 'return' ? stops.slice().reverse() : stops;
+        const here = this.isTripActive ? ordered.findIndex((stop) => stop.name === this.lastLandmark) : -1;
+        const people = peopleAtStops(ordered.map((stop) => stop.name), this.rides);
+
+        return ordered.map((stop, index) => {
+            const { willGetOn, gotOn, willGetOff, gotOff } = people[index];
+            const words = [['يصعد', willGetOn], ['صعد', gotOn], ['ينزل', willGetOff], ['نزل', gotOff]]
+                .filter(([, number]) => number > 0)
+                .map(([verb, number]) => `${verb} ${this.peopleText(number)}`);
+
+            return { ...stop, people: words, isHere: index === here, isPassed: index < here };
+        });
     },
 
     onBoard() {

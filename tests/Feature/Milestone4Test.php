@@ -292,7 +292,7 @@ class Milestone4Test extends TestCase
         $response = $this->get('/plan');
 
         $response->assertStatus(200)
-            ->assertSee('مخطط الرحلات والتبديل')
+            ->assertSee('مخطط الرحلات')
             ->assertSee('offline-planner.js');
     }
 

@@ -1,237 +1,95 @@
 @extends('layouts.app')
 
-@section('title', 'مقارنة عروض السائقين - مشوار')
+@section('title', 'عروض السائقين - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="requestDetailState(@js((int) $id))">
-    <!-- Navigation Back -->
-    <div class="flex items-center justify-between">
-        <a href="{{ route('rides.requests') }}" class="text-xs font-bold text-teal-600 dark:text-teal-400 flex items-center gap-1 hover:underline">
-            <span>→</span>
-            <span>العودة لطلبات المشاوير</span>
-        </a>
-        <h1 class="text-xs text-slate-600 dark:text-slate-300 font-bold">طلب مشوار خاص #{{ $id }}</h1>
-    </div>
+<div class="flex flex-col" x-data="requestDetailState(@js((int) $id))">
+    <a href="{{ route('rides.requests') }}" class="text-button self-start px-4">→ كل مشاويرك</a>
 
     @include('layouts.load-problem', ['reload' => 'fetchDetails()'])
 
-    <!-- Success / Action Alert -->
-    <div x-show="actionMessage" x-cloak class="p-4 rounded-2xl bg-teal-50 dark:bg-teal-950/40 border border-teal-300 dark:border-teal-700 text-teal-800 dark:text-teal-200 text-xs font-bold flex items-center justify-between">
-        <span x-text="actionMessage"></span>
-        <button @click="actionMessage = null" aria-label="إخفاء" class="px-2">✕</button>
+    <div x-show="actionMessage" x-cloak role="status" class="notice border-b border-b-edge flex items-center justify-between gap-3">
+        <span class="font-semibold" x-text="actionMessage"></span>
+        <button type="button" @click="actionMessage = null" aria-label="إخفاء" class="icon-button"><x-icon name="close" /></button>
     </div>
 
-    <!-- Loading State -->
-    <div x-show="loading && !requestData" class="p-12 text-center text-slate-400 text-xs">
-        <span class="text-3xl block mb-2 animate-bounce">⏳</span>
-        جاري تحميل تفاصيل الطلب وعروض السائقين...
-    </div>
+    <h1 class="sr-only">طلب مشوار خاص رقم {{ $id }}</h1>
+    <p x-show="loading && !requestData" role="status" class="p-4 text-soft">نحمّل الطلب والعروض...</p>
 
-    <!-- Request Overview Card -->
     <template x-if="requestData">
-        <div class="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-3 shadow-sm">
-            <div class="flex items-start justify-between gap-2">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="text-xl">🚕</span>
-                    <div class="min-w-0 break-words">
-                        <div class="flex flex-wrap items-center gap-x-2">
-                            <span class="font-black text-base text-slate-800 dark:text-slate-100" x-text="requestData.origin_name"></span>
-                            <span class="text-slate-400 text-xs">←</span>
-                            <span class="font-black text-base text-slate-800 dark:text-slate-100" x-text="requestData.destination_name"></span>
-                        </div>
-                        <span class="text-[11px] text-slate-400" x-text="'تاريخ النشر: ' + gazaDay(0, requestData.created_at)"></span>
-                    </div>
-                </div>
-
-                <span class="shrink-0 text-xs px-2.5 py-1 rounded-full font-bold"
-                    :class="{
-                        'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300': requestData.status === 'open',
-                        'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300': requestData.status === 'accepted',
-                        'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300': requestData.status === 'cancelled'
-                    }"
-                    x-text="requestData.status_arabic">
-                </span>
+        <section aria-label="طلبك" class="part border-t flex flex-col gap-3">
+            <div>
+                <h2 class="text-lg font-extrabold" x-text="'من ' + requestData.origin_name + ' إلى ' + requestData.destination_name"></h2>
+                <p><span x-text="dayText(requestData.departure_date)"></span>، <span x-text="requestData.departure_window"></span>، <span x-text="counted(requestData.seats_needed, 'seats')"></span></p>
+                <b :class="['open', 'accepted'].includes(requestData.status) ? 'text-road' : 'text-soft'" x-text="requestData.status_arabic"></b>
             </div>
-
-            <!-- Details Grid -->
-            <div class="grid grid-cols-3 gap-2 text-xs p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-center">
-                <div>
-                    <span class="text-slate-400 block text-[10px]">تاريخ الانطلاق</span>
-                    <span class="font-bold text-slate-800 dark:text-slate-200 font-mono" x-text="requestData.departure_date"></span>
-                </div>
-                <div>
-                    <span class="text-slate-400 block text-[10px]">الوقت المفضل</span>
-                    <span class="font-bold text-slate-800 dark:text-slate-200" x-text="requestData.departure_window"></span>
-                </div>
-                <div>
-                    <span class="text-slate-400 block text-[10px]">المقاعد المطلوبة</span>
-                    <span class="font-bold text-slate-800 dark:text-slate-200" x-text="requestData.seats_needed"></span>
-                </div>
-            </div>
-
-            <template x-if="requestData.notes">
-                <p class="text-xs text-slate-500 bg-slate-50 dark:bg-slate-900/40 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800" x-text="'ملاحظاتك: ' + requestData.notes"></p>
-            </template>
+            <p x-show="requestData.notes" class="notice bg-ground" x-text="requestData.notes"></p>
 
             <template x-if="requestData.can_cancel && !isCancelWaiting">
-                <button type="button" @click="cancelRequest()" :disabled="submitting" class="min-h-[44px] w-full rounded-2xl border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-sm font-bold disabled:opacity-50">
-                    إلغاء الطلب
-                </button>
+                <button type="button" @click="cancelRequest()" :disabled="submitting" class="button-stop">إلغاء الطلب</button>
             </template>
             <template x-if="requestData.can_cancel && isCancelWaiting">
-                <p class="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs leading-relaxed text-amber-900 dark:text-amber-100">
-                    طلب الإلغاء محفوظ على هاتفك، ولم يصل إلى السائقين بعد. سنرسله عند عودة الإنترنت.
-                </p>
+                <p class="notice bg-ground">طلب الإلغاء محفوظ على هاتفك، ولم يصل إلى السائقين بعد. سنرسله عند عودة الإنترنت.</p>
             </template>
-        </div>
+        </section>
     </template>
 
-    <!-- Side-by-Side Offers Header -->
-    <div class="flex items-center justify-between pt-2">
-        <h2 class="text-sm font-black text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-            <span>🏷️</span>
-            <span>عروض السائقين المقدمة</span>
-            <span class="text-xs px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300 font-bold" x-text="requestData ? requestData.offers.length : 0"></span>
-        </h2>
-        <span class="text-[11px] text-slate-400">قارن السعر والمركبة واختر الأنسب</span>
-    </div>
+    <h2 x-show="requestData" x-cloak class="px-4 pt-4 pb-2 text-lg font-extrabold" x-text="requestData?.offers.length ? 'العروض: ' + counted(requestData.offers.length, 'offers') : 'العروض'"></h2>
 
-    <!-- Empty Offers State -->
     <template x-if="requestData && requestData.status === 'open' && requestData.offers.length === 0">
-        <div class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-2">
-            <span class="text-3xl">⏳</span>
-            <p class="font-bold text-xs text-slate-700 dark:text-slate-200">في انتظار عروض السائقين الأولى</p>
-            <p class="text-[11px] text-slate-400 max-w-xs">نخبر السائقين الذين يمر خطهم بالمكانين، ويرى كل السائقين طلبك في صفحتهم. تظهر العروض هنا تلقائياً.</p>
-        </div>
+        <p class="px-4">لا عروض بعد. نخبر السائقين الذين يمر خطهم بالمكانين، ويرى كل السائقين طلبك في صفحتهم. تظهر العروض هنا وحدها.</p>
     </template>
 
-    <!-- Side-by-Side Offers List -->
-    <div class="flex flex-col gap-4" x-show="requestData && requestData.offers.length > 0">
+    <div x-show="requestData && requestData.offers.length > 0" class="border-t border-edge">
         <template x-for="offer in requestData ? requestData.offers : []" :key="offer.id">
-            <div class="p-5 rounded-3xl bg-white dark:bg-slate-800 border flex flex-col gap-3.5 shadow-sm transition"
-                :class="{
-                    'border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/20 dark:bg-emerald-950/20': offer.status === 'accepted',
-                    'border-slate-200 dark:border-slate-700': offer.status === 'pending',
-                    'opacity-60 border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/50': offer.status === 'rejected'
-                }">
-                <!-- Top Header: Driver & Price -->
-                <div class="flex items-start justify-between">
-                    <!-- Driver Info -->
-                    <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-teal-100 dark:bg-teal-900/50 border border-teal-200 dark:border-teal-700 flex items-center justify-center text-xl font-black text-teal-700 dark:text-teal-300">
-                            👨‍✈️
-                        </div>
-                        <div>
-                            <div class="flex items-center gap-1.5">
-                                <span class="font-bold text-sm text-slate-800 dark:text-slate-100" x-text="offer.driver.name"></span>
-                                <template x-if="offer.driver.rating && offer.driver.rating > 0">
-                                    <span class="text-[11px] text-amber-500 flex items-center gap-0.5">
-                                        <span>★</span>
-                                        <span class="font-mono font-bold" x-text="offer.driver.rating"></span>
-                                    </span>
-                                </template>
-                                <template x-if="!offer.driver.rating || offer.driver.rating === 0">
-                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300">
-                                        جديد
-                                    </span>
-                                </template>
-                            </div>
-                            <span class="text-[11px] text-slate-400 font-mono" x-text="'عرض مقدم: ' + gazaClock(offer.created_at)"></span>
-                        </div>
+            <article class="part flex flex-col gap-3" :class="offer.status === 'rejected' && 'bg-ground'">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-lg font-extrabold" x-text="offer.driver.name"></h3>
+                        <p class="text-sm text-soft" x-text="offer.driver.rating > 0 ? `تقييمه ${offer.driver.rating} من 5` : 'سائق جديد'"></p>
                     </div>
-
-                    <!-- Price in ILS -->
-                    <div class="text-left">
-                        <div class="flex items-baseline gap-1 text-teal-600 dark:text-teal-400 font-black">
-                            <span class="text-2xl font-mono" x-text="offer.price_ils"></span>
-                            <span class="text-xs">₪</span>
-                        </div>
-                        <span class="text-[10px] text-slate-400 block">شامل كامل المشوار</span>
-                    </div>
+                    <p class="shrink-0 text-end">
+                        <b class="block text-2xl font-extrabold" x-text="offer.price_ils + ' ₪'"></b>
+                        <span class="text-sm text-soft">للمشوار كله</span>
+                    </p>
                 </div>
 
-                <!-- Vehicle Details & Photo -->
                 <template x-if="offer.vehicle">
-                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
-                        <div class="flex flex-col gap-1 text-xs">
-                            <div class="flex items-center gap-2">
-                                <span class="font-bold text-slate-700 dark:text-slate-300" x-text="offer.vehicle.type_arabic"></span>
-                                <span class="text-[10px] text-slate-400">·</span>
-                                <span class="text-slate-500" x-text="counted(offer.vehicle.seat_count, 'seats')"></span>
-                            </div>
-                            <span class="text-[11px] text-slate-400 font-mono" x-text="'لوحة: ' + offer.vehicle.license_plate"></span>
-                        </div>
-
-                        <!-- Recognition Photo -->
+                    <div class="flex items-center justify-between gap-3">
+                        <p><span x-text="offer.vehicle.type_arabic"></span>، <span x-text="counted(offer.vehicle.seat_count, 'seats')"></span><span class="block text-sm text-soft" x-text="'اللوحة: ' + offer.vehicle.license_plate"></span></p>
                         <template x-if="offer.vehicle.photo">
-                            <button type="button" class="relative shrink-0" aria-label="تكبير صورة المركبة" @click="selectedPhoto = offer.vehicle.photo">
-                                <img :src="offer.vehicle.photo" alt="صورة المركبة" class="w-16 h-12 object-cover rounded-xl border border-slate-200 dark:border-slate-700">
-                                <span class="absolute bottom-0 right-0 bg-slate-900/70 text-[9px] text-white px-1 rounded-tl-md">معاينة</span>
+                            <button type="button" class="shrink-0" aria-label="كبّر صورة المركبة" @click="selectedPhoto = offer.vehicle.photo">
+                                <img :src="offer.vehicle.photo" alt="صورة المركبة" class="w-24 h-16 object-cover rounded-xl border border-edge">
                             </button>
                         </template>
                     </div>
                 </template>
 
-                <!-- Driver's Note -->
-                <template x-if="offer.notes">
-                    <p class="text-xs text-slate-600 dark:text-slate-300 italic bg-amber-50/50 dark:bg-amber-950/20 p-2.5 rounded-xl border border-amber-200/60 dark:border-amber-800/40" x-text="'ملاحظة السائق: ' + offer.notes"></p>
-                </template>
+                <p x-show="offer.notes" class="notice bg-ground" x-text="offer.notes"></p>
 
-                <!-- Status Badge (if accepted / rejected) -->
-                <template x-if="offer.status === 'accepted'">
-                    <div class="p-2.5 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 text-xs font-bold flex items-center justify-between">
-                        <span class="flex items-center gap-1.5">
-                            <span>✓</span>
-                            <span>تم قبول هذا العرض وتأكيد المشوار</span>
-                        </span>
-                        <span class="text-[10px] text-emerald-700 dark:text-emerald-300">تمت مشاركة رقمك للتنسيق</span>
-                    </div>
-                </template>
+                <p x-show="offer.status === 'accepted'" class="font-bold text-road">قبلت هذا العرض، ويرى السائق رقمك الآن.</p>
+                <p x-show="offer.status === 'rejected'" class="text-soft" x-text="requestData.accepted_offer_id ? 'اخترت عرض سائق آخر.' : 'هذا العرض لم يعد متاحاً.'"></p>
 
-                <template x-if="offer.status === 'rejected'">
-                    <div class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-medium text-center"
-                        x-text="requestData.accepted_offer_id ? 'تم اختيار عرض سائق آخر لهذا الطلب' : 'هذا العرض لم يعد متاحاً'"></div>
+                <template x-if="requestData.status === 'open' && offer.status === 'pending'">
+                    <button type="button" @click="acceptOffer(offer)" :disabled="submitting" class="button">اقبل هذا العرض</button>
                 </template>
-
-                <!-- Action Buttons: Call, Chat & Accept -->
-                <div class="pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-2">
-                    <!-- Tap-to-Call Driver (Always available to rider on offers) -->
+                <div class="flex gap-2.5">
+                    <a :href="'/chat/' + offer.id" class="button-second flex-1 px-2"><x-icon name="chat" class="size-5" /> <span>محادثة <span x-text="offer.messages_count || ''"></span></span></a>
                     <template x-if="offer.driver.phone">
-                        <a :href="'tel:' + offer.driver.phone" class="px-3 py-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-800 text-xs font-bold rounded-xl flex items-center gap-1.5 transition active:scale-95 shadow-sm">
-                            <span>📞</span>
-                            <span>اتصال</span>
-                        </a>
-                    </template>
-
-                    <!-- Direct Chat Thread Link -->
-                    <a :href="'/chat/' + offer.id" class="flex-1 px-3 py-2 bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-800 dark:text-slate-100 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition active:scale-95">
-                        <span>💬</span>
-                        <span>محادثة السائق</span>
-                        <template x-if="offer.messages_count > 0">
-                            <span class="px-1.5 py-0.2 rounded-full bg-teal-600 text-white text-[10px]" x-text="offer.messages_count"></span>
-                        </template>
-                    </a>
-
-                    <!-- Accept Offer Button (Shown only when request is still open) -->
-                    <template x-if="requestData.status === 'open' && offer.status === 'pending'">
-                        <button @click="acceptOffer(offer)" :disabled="submitting" class="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-black rounded-xl shadow-sm transition active:scale-95 flex items-center gap-1">
-                            <span>✓</span>
-                            <span>قبول العرض</span>
-                        </button>
+                        <a :href="'tel:' + offer.driver.phone" class="button-second flex-1 px-2"><x-icon name="phone" class="size-5" /> اتصل</a>
                     </template>
                 </div>
-            </div>
+            </article>
         </template>
     </div>
 
-    <!-- Vehicle Photo Modal -->
-    <div x-show="selectedPhoto" x-cloak class="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div @click.away="selectedPhoto = null" class="max-w-md w-full bg-white dark:bg-slate-800 rounded-3xl p-4 flex flex-col gap-3 shadow-2xl">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">صورة التعرف على المركبة</span>
-                <button @click="selectedPhoto = null" aria-label="إغلاق" class="text-slate-400 font-bold p-1">✕</button>
+    <div x-show="selectedPhoto" x-cloak @keydown.escape.window="selectedPhoto = null" class="sheet">
+        <div role="dialog" aria-modal="true" aria-labelledby="photo-title" @click.outside="selectedPhoto = null" class="flex flex-col gap-3">
+            <div class="flex items-center justify-between gap-3">
+                <h2 id="photo-title" class="text-xl font-extrabold">صورة المركبة</h2>
+                <button type="button" @click="selectedPhoto = null" aria-label="إغلاق" class="icon-button"><x-icon name="close" /></button>
             </div>
-            <img :src="selectedPhoto" alt="صورة المركبة" class="w-full h-64 object-cover rounded-2xl border border-slate-200 dark:border-slate-700">
+            <img :src="selectedPhoto" alt="صورة المركبة" class="w-full h-64 object-cover rounded-xl border border-edge">
         </div>
     </div>
 </div>
@@ -330,7 +188,7 @@ function requestDetailState(requestId) {
 
             if (ok) {
                 this.show(data.request);
-                this.actionMessage = '🎉 تم قبول العرض وتأكيد المشوار بنجاح! تم فتح بيانات التواصل مع السائق.';
+                this.actionMessage = 'تم قبول العرض وتأكيد المشوار بنجاح! تم فتح بيانات التواصل مع السائق.';
             } else {
                 alert('لم يتأكد قبول العرض. ' + problem);
                 this.fetchDetails();

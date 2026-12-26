@@ -142,6 +142,17 @@ class AdminStopsTest extends TestCase
         $normal->assertOk()->assertDontSee('name="danger_checked"', escape: false)->assertViewHas('suggestedDate', now('Asia/Gaza')->toDateString());
     }
 
+    public function test_days_to_choose_go_from_today_back_to_the_last_check(): void
+    {
+        $this->travelTo('2026-12-27 09:00:00');
+        $this->markStops(['gaza_seaport' => 'warning']);
+        $this->actingAs($this->createAdmin());
+
+        $page = $this->get('/admin/stops/gaza_seaport/closed');
+
+        $page->assertOk()->assertViewHas('daysToChoose', ['2026-12-27' => 'اليوم', '2026-12-26' => 'أمس', '2026-12-25' => '2026-12-25']);
+    }
+
     #[TestWith([null, 'missing'])]
     #[TestWith(['2027-01-11', 'after today'])]
     #[TestWith(['2026-12-24', 'before the last check'])]

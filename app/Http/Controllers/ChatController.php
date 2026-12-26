@@ -149,10 +149,10 @@ class ChatController extends Controller
         if ($recipient) {
             $preview = mb_substr($validated['message'], 0, 40).(mb_strlen($validated['message']) > 40 ? '...' : '');
             $recipient->notify(new MishwarNotification(
-                title: "رسالة جديدة من {$user->name} 💬",
+                title: "رسالة جديدة من {$user->name}",
                 message: $preview,
                 type: 'chat',
-                icon: '💬',
+                icon: 'chat',
                 actionUrl: route('chat.thread', $offer->id),
                 extra: ['offer_id' => $offer->id, 'sender_id' => $user->id]
             ));

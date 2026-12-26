@@ -47,7 +47,7 @@ class StopController extends Controller
             'opensDanger' => $opensDanger,
             // A stop in the danger area needs a date the admin chose, not one that was already filled in
             'suggestedDate' => $opensDanger ? null : GazaTime::today()->toDateString(),
-            'today' => GazaTime::today()->toDateString(),
+            'daysToChoose' => $this->daysToChoose($stop['status_checked_on'] ?? null),
             'driversAffected' => $this->driversUsing($stop),
             'ridersAffected' => Booking::query()
                 ->upcoming()
@@ -115,5 +115,27 @@ class StopController extends Controller
     private function describe(string $status, ?string $checkedOn): string
     {
         return StopStatus::LABELS[$status].($checkedOn ? "، فحص {$checkedOn}" : '');
+    }
+
+    /**
+     * The days a check can be dated: from today back to the last one, or two months back.
+     *
+     * @return array<string, string>
+     */
+    private function daysToChoose(?string $lastCheck): array
+    {
+        $days = [];
+
+        for ($ago = 0; $ago <= 60; $ago++) {
+            $day = GazaTime::today()->subDays($ago)->toDateString();
+
+            if ($lastCheck !== null && $day < $lastCheck) {
+                break;
+            }
+
+            $days[$day] = ['اليوم', 'أمس'][$ago] ?? $day;
+        }
+
+        return $days;
     }
 }

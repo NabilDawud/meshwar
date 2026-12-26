@@ -17,9 +17,9 @@ class OfflinePagesTest extends TestCase
     use CreatesTransitData;
     use RefreshDatabase;
 
-    #[TestWith(['home', 'بحث في رحلات ومركبات غزة'])]
+    #[TestWith(['home', 'مركبات غزة'])]
     #[TestWith(['plan', 'مخطط الرحلات'])]
-    #[TestWith(['bookings', 'حجوزاتي ومتابعة الرحلة'])]
+    #[TestWith(['bookings', 'لا حجوزات لديك'])]
     #[TestWith(['other', 'هذه الصفحة لا تعمل بدون إنترنت'])]
     public function test_saved_page_shows_its_own_content_and_says_that_there_is_no_internet(string $page, string $content): void
     {

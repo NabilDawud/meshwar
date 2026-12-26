@@ -1,152 +1,52 @@
 @extends('layouts.app')
 
-@section('title', 'سجل رحلات السائق والدخل - مشوار')
+@section('title', 'رحلاتي ودخلي - مشوار')
 
 @section('content')
-<div class="p-4 flex flex-col gap-4 max-w-lg mx-auto" x-data="driverHistoryState()">
-    <!-- Header -->
-    <div class="flex items-center justify-between">
-        <div>
-            <h1 class="text-xl font-black text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                <span>📊</span>
-                <span>سجل رحلاتي وأرباحي</span>
-            </h1>
-            <p class="text-xs text-slate-500">إحصائيات الرحلات المنجزة، الدخل المحقق، وتقييمات الركاب</p>
-        </div>
-        <button @click="fetchHistory()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold hover:bg-slate-200 transition">
-            🔄 تحديث
-        </button>
+<div class="flex flex-col" x-data="driverHistoryState()">
+    <div class="px-4 py-2 flex items-center justify-between gap-3">
+        <h1 class="text-xl font-extrabold">رحلاتي ودخلي</h1>
+        <button type="button" @click="fetchHistory()" class="text-button"><x-icon name="refresh" class="size-5" /> تحديث</button>
     </div>
 
     @include('layouts.load-problem', ['reload' => 'fetchHistory(pagination.current_page)'])
 
-    <!-- Metrics Cards (Trips, Income & Ratings) -->
-    <div class="grid grid-cols-3 gap-2 text-center">
-        <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
-            <span class="text-[10px] text-slate-400 font-bold">الرحلات المنجزة</span>
-            <div class="flex items-baseline justify-center gap-0.5">
-                <span class="text-xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="stats.total_completed_trips ?? '—'"></span>
-            </div>
+    <section aria-label="المجموع" class="part border-t flex items-start justify-between gap-3">
+        <div>
+            <p class="text-soft">دخلك حتى الآن</p>
+            <p class="text-4xl font-extrabold"><span x-text="stats.total_earned_ils ?? '-'"></span> ₪</p>
+            <p x-show="stats.street_ils > 0" x-cloak class="text-sm text-soft">منها بدون حجز: <span x-text="stats.street_ils"></span> ₪</p>
         </div>
-
-        <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
-            <span class="text-[10px] text-slate-400 font-bold">إجمالي الدخل</span>
-            <div class="flex items-baseline justify-center gap-0.5">
-                <span class="text-xl font-black text-teal-600 dark:text-teal-400 font-mono" x-text="stats.total_earned_ils ?? '—'"></span>
-                <span class="text-[10px] font-bold text-teal-700 dark:text-teal-300">₪</span>
-            </div>
-            <span x-show="stats.street_ils > 0" x-cloak class="text-xs leading-relaxed text-slate-600 dark:text-slate-300">منها بدون حجز: <span x-text="stats.street_ils"></span> ₪</span>
+        <div class="text-end">
+            <p class="font-bold" x-text="stats.total_completed_trips === null || stats.total_completed_trips === undefined ? '-' : counted(stats.total_completed_trips, 'trips')"></p>
+            <p x-show="stats.ratings_count > 0" class="font-bold" x-text="`تقييمك ${stats.average_rating} من 5`"></p>
+            <p class="text-sm text-soft" x-text="counted(stats.ratings_count || 0, 'ratings')"></p>
         </div>
+    </section>
 
-        <div class="p-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-1 shadow-sm">
-            <span class="text-[10px] text-slate-400 font-bold">متوسط التقييم</span>
-            <div class="flex items-baseline justify-center gap-1">
-                <span class="text-amber-500 text-xs">★</span>
-                <span class="text-xl font-black text-slate-800 dark:text-slate-100 font-mono" x-text="stats.ratings_count > 0 ? stats.average_rating : '—'"></span>
-            </div>
-            <span class="text-[9px] text-slate-400" x-text="counted(stats.ratings_count || 0, 'ratings')"></span>
-        </div>
-    </div>
+    <p x-show="loading && trips.length === 0" role="status" class="p-4 text-soft">نحمّل رحلاتك...</p>
+    <p x-show="!loading && !loadProblem && trips.length === 0" class="p-4">لم تكتمل لك أي رحلة بعد. تظهر هنا كل رحلة بعد وصول الراكب.</p>
 
-    <!-- Loading State -->
-    <div x-show="loading && trips.length === 0" class="p-12 text-center text-slate-400 text-xs">
-        <span class="text-3xl block mb-2 animate-bounce">⏳</span>
-        جاري تحميل سجل الرحلات والأرباح...
-    </div>
-
-    <!-- Empty State -->
-    <div x-show="!loading && !loadProblem && trips.length === 0" class="p-8 text-center bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 flex flex-col items-center gap-3">
-        <span class="text-4xl">📭</span>
-        <h3 class="font-bold text-sm text-slate-700 dark:text-slate-200">لا توجد رحلات مكتملة بعد</h3>
-        <p class="text-xs text-slate-400 max-w-xs">ستظهر هنا تفاصيل أي رحلة تقوم بإتمامها وإيصال ركابها على خط السير أو في المشاوير الخاصة مع تقييمات الركاب.</p>
-        <a href="{{ route('driver.dashboard') }}" class="px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs rounded-xl shadow-sm transition">
-            الانتقال للوحة السائق
-        </a>
-    </div>
-
-    <!-- Completed Trips List -->
-    <div class="flex flex-col gap-4">
-        <template x-for="trip in trips" :key="trip.trip_type + '_' + trip.id">
-            <div class="p-5 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col gap-3 shadow-sm">
-                <!-- Trip Header: Route & Type -->
-                <div class="flex items-start justify-between">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="trip.origin"></span>
-                            <span x-show="trip.destination" class="text-slate-400 text-xs">←</span>
-                            <span class="font-black text-sm text-slate-800 dark:text-slate-100" x-text="trip.destination"></span>
-                        </div>
-                        <div class="flex items-center gap-2 text-[11px] text-slate-400 mt-0.5">
-                            <span class="font-mono" x-text="trip.date_arabic"></span>
-                            <span>•</span>
-                            <span>الراكب: <b class="text-slate-600 dark:text-slate-300" x-text="trip.rider_name"></b></span>
-                        </div>
-                    </div>
-
-                    <div class="text-left">
-                        <span class="text-[10px] px-2 py-0.5 rounded-full font-bold inline-block mb-1"
-                            :class="trip.trip_type === 'special' ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300' : 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300'"
-                            x-text="trip.type_arabic">
-                        </span>
-                        <div class="flex items-baseline justify-end gap-0.5 text-teal-600 dark:text-teal-400 font-black">
-                            <span class="text-base font-mono" x-text="trip.fare_ils"></span>
-                            <span class="text-xs">₪</span>
-                        </div>
-                    </div>
+    <template x-for="trip in trips" :key="trip.trip_type + '_' + trip.id">
+        <article class="part flex flex-col gap-2">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h2 class="text-lg font-extrabold" x-text="trip.destination ? `من ${trip.origin} إلى ${trip.destination}` : trip.origin"></h2>
+                    <p class="text-sm text-soft"><span x-text="trip.date_arabic"></span>، <span x-text="trip.rider_name"></span><span x-show="trip.trip_type === 'special'" x-text="'، ' + trip.type_arabic"></span></p>
                 </div>
-
-                <!-- Rider's Rating & Review -->
-                <template x-if="trip.rating">
-                    <div class="p-3 rounded-2xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-800/40 flex flex-col gap-1 text-xs">
-                        <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-1 text-amber-500 text-sm">
-                                <template x-for="star in 5" :key="star">
-                                    <span :class="star <= trip.rating.rating ? 'text-amber-500' : 'text-slate-300 dark:text-slate-600'">★</span>
-                                </template>
-                                <span class="font-mono font-bold text-xs text-amber-700 dark:text-amber-300 ms-1" x-text="trip.rating.rating + '/5'"></span>
-                            </div>
-                            <span class="text-[10px] text-slate-400 font-mono" x-text="gazaDay(0, trip.rating.created_at)"></span>
-                        </div>
-                        <template x-if="trip.rating.comment">
-                            <p class="text-slate-600 dark:text-slate-300 italic text-[11px]" x-text="'تعليق الراكب: ' + trip.rating.comment"></p>
-                        </template>
-                    </div>
-                </template>
-
-                <template x-if="!trip.rating">
-                    <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 text-[11px] text-slate-400 text-center">
-                        في انتظار تقييم الراكب لهذه الرحلة
-                    </div>
-                </template>
+                <b class="shrink-0 text-xl font-extrabold" x-text="trip.fare_ils + ' ₪'"></b>
             </div>
-        </template>
-    </div>
+            <template x-if="trip.rating">
+                <div>
+                    @include('rides.stars', ['count' => 'trip.rating.rating'])
+                    <p x-show="trip.rating.comment" class="text-soft" x-text="trip.rating.comment"></p>
+                </div>
+            </template>
+            <p x-show="!trip.rating" class="text-sm text-soft">لم يقيّم الراكب هذه الرحلة بعد.</p>
+        </article>
+    </template>
 
-    <!-- Pagination Controls (Powered directly by Laravel Controller Pagination) -->
-    <div x-show="pagination.last_page > 1" class="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 bg-white dark:bg-slate-800 rounded-3xl border border-slate-200 dark:border-slate-700 shadow-sm text-xs mt-1">
-        <div class="text-slate-500 font-medium">
-            عرض <span class="font-black text-slate-800 dark:text-slate-200 font-mono" x-text="pagination.from || 1"></span> إلى <span class="font-black text-slate-800 dark:text-slate-200 font-mono" x-text="pagination.to || trips.length"></span> من أصل <span class="font-black text-teal-600 dark:text-teal-400 font-mono" x-text="pagination.total"></span> رحلة
-        </div>
-        <div class="flex items-center gap-1.5">
-            <button 
-                @click="changePage(pagination.current_page - 1)" 
-                :disabled="pagination.current_page <= 1"
-                class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
-            >
-                السابق
-            </button>
-            <span class="px-3 py-1 rounded-xl bg-slate-100 dark:bg-slate-700 font-bold font-mono text-teal-700 dark:text-teal-300">
-                <span x-text="pagination.current_page"></span> / <span x-text="pagination.last_page"></span>
-            </span>
-            <button 
-                @click="changePage(pagination.current_page + 1)" 
-                :disabled="pagination.current_page >= pagination.last_page"
-                class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-bold hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
-            >
-                التالي
-            </button>
-        </div>
-    </div>
+    @include('layouts.page-buttons')
 </div>
 
 <script>

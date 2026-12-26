@@ -45,6 +45,23 @@ class StreetPassengerTest extends TestCase
         $this->assertSame('2027-01-02', $saved->travel_date->toDateString());
     }
 
+    public function test_driver_sees_where_riders_of_todays_route_get_on_and_off_without_their_names(): void
+    {
+        $driver = $this->createDriverOnTheRoad();
+        [$rider, $route] = [$this->createRider(), $driver->driverRoute];
+        $trip = ['pickup_stop' => 'دير البلح', 'dropoff_stop' => 'ميناء غزة'];
+        $this->createBooking($rider, $route, [...$trip, 'seats' => 2, 'status' => 'confirmed']);
+        $this->createBooking($rider, $route, [...$trip, 'seats' => 1, 'status' => 'cancelled_by_rider']);
+        $this->createBooking($rider, $route, [...$trip, 'seats' => 1, 'travel_date' => '2027-01-03']);
+        $this->createBooking($rider, $this->createRoute($this->createDriver()), [...$trip, 'seats' => 4]);
+
+        $response = $this->actingAs($driver)->getJson(self::URL);
+
+        $response->assertOk()->assertJsonPath('rides', [
+            ['from' => 'دير البلح', 'to' => 'ميناء غزة', 'seats' => 2, 'status' => 'confirmed'],
+        ]);
+    }
+
     public function test_seat_of_a_street_passenger_can_not_be_booked(): void
     {
         $driver = $this->createDriverOnTheRoad(['seat_count' => 4]);

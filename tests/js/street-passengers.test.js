@@ -43,7 +43,7 @@ const save = (body) => {
 const listOf = (...passengers) => ({
     ok: true,
     problem: null,
-    data: { day: TODAY, passengers, free_seats: 5, app: { passengers: 2, ils: 24, without_amount: 1 }, private: { trips: 1, ils: 40 } },
+    data: { day: TODAY, passengers, rides: [], free_seats: 5, app: { passengers: 2, ils: 24, without_amount: 1 }, private: { trips: 1, ils: 40 } },
 });
 const rows = (card) => card.entries.map(({ seats, got_off: gotOff, paid_ils: paid = null }) => [seats, gotOff, paid]);
 
@@ -330,4 +330,30 @@ test('name and number are not written where the waiting list shows them', async 
 
     const [{ label, details }] = window.outbox.items;
     assert.equal(/سامي|0599/.test(label + details), false);
+});
+
+test('road of today says who gets on and off at each stop, and leaves out who rode the other way', async () => {
+    list = listOf();
+    list.data.rides = [
+        { from: 'أ', to: 'ج', seats: 2, status: 'completed' },
+        { from: 'ج', to: 'أ', seats: 1, status: 'confirmed' },
+    ];
+    const card = Object.assign(await openCard(), { isTwoWay: true, activeDirection: 'return', lastLandmark: 'ب' });
+
+    const way = card.way();
+
+    assert.deepEqual(way.map(({ name, people }) => [name, people]), [
+        ['ج', ['يصعد راكب']],
+        ['ب', []],
+        ['أ', ['ينزل راكب']],
+    ]);
+    assert.deepEqual(way.map(({ isPassed, isHere }) => [isPassed, isHere]), [[true, false], [false, true], [false, false]]);
+});
+
+test('before the trip starts, no stop is shown as passed', async () => {
+    const card = Object.assign(await openCard({ isTripActive: false }), { isTwoWay: false, lastLandmark: 'ج' });
+
+    const way = card.way();
+
+    assert.equal(way.some(({ isPassed, isHere }) => isPassed || isHere), false);
 });

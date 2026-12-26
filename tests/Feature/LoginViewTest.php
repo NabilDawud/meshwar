@@ -15,8 +15,8 @@ class LoginViewTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('المتابعة باستخدام Google');
-        $response->assertSee('دخول كـ راكب');
-        $response->assertSee('دخول كـ سائق');
+        $response->assertSee('كراكب');
+        $response->assertSee('كسائق');
 
         // Assert that the developer debug links are never rendered
         $response->assertDontSee('اختبار شاشة التسجيل');
