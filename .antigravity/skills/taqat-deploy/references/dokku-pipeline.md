@@ -58,5 +58,5 @@ Route::get('/api/health', function () {
 When setting Dokku environment configuration:
 ```bash
 # Push config variables silently without echoing to terminal
-ssh -T dokku@taqat.academy config:set --no-restart mishwar < .env.production > /dev/null 2>&1
+ssh -T dokku@taqat.academy config:set --no-restart meshwar < .env.production > /dev/null 2>&1
 ```

@@ -1,4 +1,4 @@
-name: CI/CD Pipeline
+name: Checks
 
 on:
   push:
@@ -113,24 +113,3 @@ jobs:
       - name: Check JavaScript Packages
         if: ${{ !cancelled() }}
         run: npm audit
-
-  deploy-dokku:
-    name: Continuous Deployment to Dokku
-    needs: quality-gate
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Deploy to Dokku Server
-        if: env.HAS_KEY != ''
-        env:
-          HAS_KEY: ${{ secrets.DOKKU_SSH_PRIVATE_KEY }}
-        uses: dokku/github-action@v1.6.0
-        with:
-          git_remote_url: 'ssh://dokku@apps.taqat.academy:22/meshwar'
-          ssh_private_key: ${{ secrets.DOKKU_SSH_PRIVATE_KEY }}
-          git_branch: 'main'

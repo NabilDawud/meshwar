@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/NabilDawud/meshwar/actions/workflows/ci-cd.yml"><img src="https://github.com/NabilDawud/meshwar/actions/workflows/ci-cd.yml/badge.svg" alt="CI/CD Pipeline" /></a>
+  <a href="https://github.com/NabilDawud/meshwar/actions/workflows/ci-cd.yml"><img src="https://github.com/NabilDawud/meshwar/actions/workflows/ci-cd.yml/badge.svg" alt="Checks" /></a>
   <a href="https://meshwar.apps.taqat.academy"><img src="https://img.shields.io/badge/Live%20Demo-meshwar.apps.taqat.academy-0d9488?style=flat-square&logo=googlechrome&logoColor=white" alt="Live Demo" /></a>
   <img src="https://img.shields.io/badge/PHP-8.4-777BB4?style=flat-square&logo=php&logoColor=white" alt="PHP 8.4" />
   <img src="https://img.shields.io/badge/Laravel-13-FF2D20?style=flat-square&logo=laravel&logoColor=white" alt="Laravel 13" />
@@ -59,7 +59,7 @@ Built to handle unstable power, low bandwidth (2G/EDGE), network outages, and mo
 
 ### 6. 🚗 Diverse Vehicle Types & Trailers ('Ajala)
 - Strict 1:1 relationship between Driver and Vehicle.
-- Supports cars, microbuses, and **'Ajala (عجلة)** (passenger trailers/carts towed by vehicles) with mandatory exterior street photos so riders recognize their vehicle on the street.
+- Supports cars, microbuses, and **'Ajala (عجلة)** (passenger trailers/carts towed by vehicles) with street photos so riders recognize their vehicle.
 
 ---
 
@@ -68,13 +68,13 @@ Built to handle unstable power, low bandwidth (2G/EDGE), network outages, and mo
 | Layer | Technology |
 | :--- | :--- |
 | **Backend Framework** | Laravel 13 running on **PHP 8.4** |
-| **Web Server / Runtime** | **FrankenPHP** (Caddy-powered, worker mode enabled) |
-| **Database** | MySQL 9.7 (Production) / SQLite in-memory (Tests) |
+| **Web Server / Runtime** | **FrankenPHP** (Caddy-powered) |
+| **Database** | MySQL 8.0 (Production) / SQLite in-memory and MySQL 8.0 (Tests) |
 | **Frontend & UI** | Blade + Tailwind CSS (RTL logical properties: `ms-*`, `me-*`) + Alpine.js |
-| **Maps & Geospatial** | MapLibre GL JS + Arabic bidirectional text plugin (`@mapbox/mapbox-gl-rtl-text`) |
-| **Authentication** | Headless Fortify + Google OAuth (Laravel Socialite) |
-| **Continuous Integration** | GitHub Actions (Pint style audit, Vite build, PHPUnit 82 test suite) |
-| **Continuous Deployment** | Dokku deployment automation |
+| **Maps & Geospatial** | MapLibre GL JS + OpenStreetMap map tiles |
+| **Authentication** | Google sign-in only (Laravel Socialite), no passwords |
+| **Continuous Integration** | GitHub Actions (Pint, Vite build, Node and PHPUnit tests, package security) |
+| **Deployment** | Started by hand from the hosting platform, see [the deployment guide](docs/DEPLOYMENT.md) |
 
 ---
 
@@ -110,14 +110,12 @@ npm run build
 Mishwar adheres strictly to **Test-Driven Development (TDD)** and evidence-based verification:
 
 ```bash
-# Run the entire test suite (82 feature & unit tests)
+# Run all PHP tests
 php artisan test --compact
+
+# Run the tests of the scripts that run on the phone
+npm test
 
 # Check code formatting with Laravel Pint
 vendor/bin/pint --test
 ```
-
----
-
-## 📄 License
-This project is open-source software licensed under the [MIT License](LICENSE).
