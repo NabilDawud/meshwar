@@ -448,15 +448,17 @@ function riderHome() {
         // The marker stays while its vehicle does, so that an open window stays open when the positions refresh
         showMarker(key, { lng, lat }, texts, offset, draw) {
             if (!markers.has(key)) {
-                const popup = document.createElement('div');
-                popup.className = 'p-1 text-sm';
+                const box = document.createElement('div');
+                box.className = 'p-1 text-sm';
                 const lines = texts.map(() => document.createElement('div'));
-                lines.forEach(line => popup.appendChild(line));
+                lines.forEach(line => box.appendChild(line));
+                const popup = new mapTools.Popup({ offset }).setDOMContent(box);
+                popup.on('open', () => mapTools.showWindow(map, popup));
 
                 const el = draw();
                 const marker = new mapTools.Marker({ element: el })
                     .setLngLat([lng, lat])
-                    .setPopup(new mapTools.Popup({ offset }).setDOMContent(popup))
+                    .setPopup(popup)
                     .addTo(map);
                 markers.set(key, { marker, el, lines });
             }
