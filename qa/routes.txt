@@ -87,6 +87,10 @@ GET /admin/demo/{on|off}       Question before turning the demo cars on or off (
 POST /admin/demo/{on|off}      Turn the demo cars on or off; off also deletes every demo booking (Status: 302, requires admin)
 GET /admin/log                 Everything the admin changed, from what to what, and when (Status: 200, requires admin)
 
+# Alerts While the App Is Closed
+POST /api/notifications/phone      Save where this phone gets alerts: endpoint, keys (Status: 200, requires auth)
+POST /api/notifications/phone/off  Forget this phone: endpoint (Status: 200, requires auth)
+
 # Gazetteer & Health
 GET /api/gazetteer         Open stops from OpenStreetMap, those of Gaza City with their area; stops near the danger area carry status "warning" (Status: 200)
 GET /api/health            Health check endpoint returning {"ok": true, "commit": "..."} (Status: 200)
