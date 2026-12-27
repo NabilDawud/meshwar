@@ -17,6 +17,12 @@
   <img src="https://img.shields.io/badge/PWA-Offline%20First-059669?style=flat-square" alt="PWA Offline First" />
 </p>
 
+<p align="center">
+  فكرة وتطوير: <a href="https://github.com/NabilDawud"><strong>نبيل داود</strong></a>، صاحب المشروع
+  <br />
+  Created, developed and owned by <a href="https://github.com/NabilDawud"><strong>Nabil Dawud</strong></a>
+</p>
+
 ---
 
 ## 🌐 Live Application
