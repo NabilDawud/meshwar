@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test as base } from '@playwright/test';
 
 export const ROUTE = 'خط الاختبار';
 
@@ -20,6 +20,17 @@ export async function phoneOf(browser, role, options = {}) {
 }
 
 export const takeBlocked = () => blocked.splice(0);
+
+/**
+ * Every test fails when the content policy blocked anything. This is part of the test itself, because an afterEach in a
+ * shared file only counts for the first file that loads it.
+ */
+export const test = base.extend({
+    nothingBlocked: [async ({}, use) => {
+        await use();
+        expect(takeBlocked(), 'blocked by the content policy').toEqual([]);
+    }, { auto: true }],
+});
 
 /**
  * The same questions the app's pages send, because these tests are about what happens afterwards.
@@ -60,7 +71,3 @@ export async function openTheRoute(browser) {
 
     return stops;
 }
-
-test.afterEach(() => {
-    expect(takeBlocked(), 'blocked by the content policy').toEqual([]);
-});

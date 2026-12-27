@@ -335,7 +335,6 @@ Route::get('/api/qa-login', function (Request $request) {
             'phone' => '0599000000',
             'role' => $role,
             'google_id' => 'qa-google-'.md5($email),
-            'avatar' => 'https://ui-avatars.com/api/?name=QA&background=0D9488&color=fff',
         ]
     );
 

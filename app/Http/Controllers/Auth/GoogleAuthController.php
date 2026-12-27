@@ -131,7 +131,6 @@ class GoogleAuthController extends Controller
                 'name' => $role === 'driver' ? 'أحمد السائق' : ($role === 'rider' ? 'محمود الراكب' : 'مستخدم جديد'),
                 'phone' => $role === 'driver' ? '0599123456' : ($role === 'rider' ? '0599654321' : null),
                 'google_id' => 'mock-google-'.md5($email),
-                'avatar' => 'https://ui-avatars.com/api/?name=User&background=0D9488&color=fff',
                 'role' => $role === 'new' ? null : $role,
             ]
         );

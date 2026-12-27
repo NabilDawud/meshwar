@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { openTheRoute, phoneOf, send, takeBlocked } from './phones.js';
+import { expect } from '@playwright/test';
+import { openTheRoute, phoneOf, send, takeBlocked, test } from './phones.js';
 
 /**
  * Opens each page and waits until its own requests are answered. Whatever the content policy blocks fails the test.
@@ -56,6 +56,8 @@ test('every page of a rider and a driver works under the content policy', async 
     const { offer } = await send(driver, `/api/requests/${request.id}/offers`, { price_ils: 40 });
 
     await openAll(rider, ['/', '/plan', '/bookings', '/requests', `/requests/${request.id}`, '/trips', '/profile', `/chat/${offer.id}`]);
+    // The test accounts have no picture from Google, so the page asks for one here. It must not be blocked.
+    await rider.evaluate(() => { document.body.append(Object.assign(new Image(), { src: 'https://lh3.googleusercontent.com/a/picture' })); });
     const mapHasPictures = await drawMap(driver);
     await openAll(driver, ['/driver', '/driver/route', '/driver/schedule', '/driver/manifest', '/driver/offers', '/driver/history', '/profile', `/chat/${offer.id}`]);
     await driver.goto('/driver/route');
@@ -72,7 +74,7 @@ test('a driver adds a photo of the car, and sees it after saving', async ({ brow
     await expect(photo).toHaveAttribute('src', /^data:image/);
     await driver.getByRole('button', { name: 'احفظ المركبة' }).click();
 
-    await expect.poll(async () => (await (await driver.request.get('/api/driver/vehicle')).json()).vehicle.photos.length).toBe(1);
+    await expect(driver).toHaveURL('/driver');
     await driver.goto('/driver/vehicle');
     await expect(photo).toHaveAttribute('src', /\/photos\//);
     await expect.poll(() => photo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
-import { openTheRoute, phoneOf, ROUTE } from './phones.js';
+import { expect } from '@playwright/test';
+import { openTheRoute, phoneOf, ROUTE, test } from './phones.js';
 
 const RIDER = 'راكب تجريبي (QA)';
 

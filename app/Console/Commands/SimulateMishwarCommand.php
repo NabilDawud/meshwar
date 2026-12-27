@@ -92,7 +92,6 @@ class SimulateMishwarCommand extends Command
                         'name' => $driverName,
                         'phone' => $driverPhone,
                         'role' => 'driver',
-                        'avatar' => 'https://ui-avatars.com/api/?name='.urlencode($driverName).'&background=0D9488&color=fff',
                     ]
                 );
                 $driverUsers[] = $driver;
