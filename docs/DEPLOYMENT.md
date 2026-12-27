@@ -28,6 +28,8 @@ Every pull request to `main`, and every push to it, runs `.github/workflows/ci-c
 
 The `Dockerfile` builds the container. When it starts, it runs the database migrations first. If one fails, the web server does not start.
 
+The app runs as the normal user `www-data` (number 82), not as root. Inside `/app` it can change only `storage` and `bootstrap/cache`. If the platform puts a folder of its own in place of one of these, that folder must belong to user 82, or the app does not start. The app needs no such folder: photos, sessions and saved data are in the database.
+
 `app.json` tells the platform to ask `/api/health` on the new container for about a minute before visitors reach it. If it does not answer, the version from before should stay.
 
 ---

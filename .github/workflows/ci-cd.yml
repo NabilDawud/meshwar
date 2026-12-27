@@ -218,6 +218,7 @@ jobs:
 
       - name: Check That Nothing in It Runs With Full Rights
         run: |
+          docker exec meshwar id
           docker exec meshwar ps -o user,args
           test "$(docker exec meshwar ps -o user | tail -n +2 | sort -u)" = www-data
 
