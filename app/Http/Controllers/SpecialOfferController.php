@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\SpecialOffer;
 use App\Models\SpecialRequest;
 use App\Notifications\MishwarNotification;
+use App\Services\GazaTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -94,7 +95,8 @@ class SpecialOfferController extends Controller
                 type: 'offer',
                 icon: 'chat',
                 actionUrl: route('rides.requests'),
-                extra: ['request_id' => $specialRequest->id, 'offer_id' => $offer->id]
+                extra: ['request_id' => $specialRequest->id, 'offer_id' => $offer->id],
+                phoneUntil: GazaTime::endOf($specialRequest->departure_date),
             ));
         }
 

@@ -50,3 +50,12 @@ test('an alert goes through the service worker, because Chrome on Android accept
         body: 'من دير البلح', icon: '/images/icon-192.png', tag: 'n1', dir: 'rtl', lang: 'ar', data: { url: '/driver/manifest' },
     }]]);
 });
+
+test('an alert shows its own text when the message is not for a locked screen', async () => {
+    const shown = [];
+    const registration = { showNotification: async (...alert) => shown.push(alert) };
+
+    await showAlert({ id: 'n1', title: 'رسالة جديدة من سمر', message: 'أنا مريضة', alert_text: 'افتح المحادثة لتقرأها.' }, registration);
+
+    assert.equal(shown[0][1].body, 'افتح المحادثة لتقرأها.');
+});

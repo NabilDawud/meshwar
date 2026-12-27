@@ -5,6 +5,7 @@ namespace App\Notifications;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Notification;
 use NotificationChannels\WebPush\PushSubscription;
 use NotificationChannels\WebPush\WebPushChannel;
@@ -34,7 +35,7 @@ class SendPhoneAlert implements ShouldQueue
 
     public function handle(WebPushChannel $pushServices): void
     {
-        if ($this->notification->phoneUntil->isPast()) {
+        if ($this->notification->phoneUntil->isPast() || $this->wasRead()) {
             return;
         }
 
@@ -46,5 +47,13 @@ class SendPhoneAlert implements ShouldQueue
                 throw new RuntimeException('Push service answered '.($report->getResponse()?->getStatusCode() ?? 'nothing'));
             }
         }
+    }
+
+    /**
+     * Somebody who has read it inside the app needs no alert any more.
+     */
+    private function wasRead(): bool
+    {
+        return DatabaseNotification::query()->whereKey($this->notification->id)->whereNotNull('read_at')->exists();
     }
 }

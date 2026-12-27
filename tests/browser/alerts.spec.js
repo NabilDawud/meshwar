@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { phoneOf, test } from './phones.js';
+import { openTheRoute, phoneOf, test } from './phones.js';
 
 /**
  * Stands in for the browser's own push service, which can't be reached from a test. It keeps the address across pages, as
@@ -23,8 +23,22 @@ function pushServiceOfTheTest() {
 }
 
 const news = (page) => page.getByRole('button', { name: 'الإشعارات', exact: true });
-const turnOn = (page) => page.getByRole('button', { name: 'تفعيل تنبيهات هذا الهاتف' });
-const turnOff = (page) => page.getByRole('button', { name: 'إيقاف تنبيهات هذا الهاتف' });
+const list = (page) => page.getByRole('dialog', { name: 'الإشعارات' });
+const turnOn = (page) => list(page).getByRole('button', { name: 'تفعيل تنبيهات هذا الهاتف' });
+const turnOff = (page) => list(page).getByRole('button', { name: 'إيقاف تنبيهات هذا الهاتف' });
+const offer = (page) => page.getByRole('region', { name: 'هل نخبرك عند كل حجز جديد؟' });
+
+/** A driver with a saved route, on a phone that was never asked. */
+async function driverWithRoute(browser, setUp) {
+    await openTheRoute(browser);
+    const driver = await phoneOf(browser, 'driver', { permissions: ['notifications'] });
+    // A browser without a screen always says "denied" here, even when the test allows alerts
+    await driver.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'default' }));
+    await driver.addInitScript(setUp);
+    await driver.goto('/driver');
+
+    return driver;
+}
 
 async function phoneWithAlerts(browser) {
     const page = await phoneOf(browser, 'rider', { permissions: ['notifications'] });
@@ -87,4 +101,43 @@ test('an alert from the push service is handed to the phone as our server wrote 
 
     const { title, ...options } = alert;
     expect(shown).toEqual([[title, options]]);
+});
+
+test('a driver with a route is offered alerts once, and "not now" is respected', async ({ browser }) => {
+    const driver = await driverWithRoute(browser, pushServiceOfTheTest);
+
+    await offer(driver).getByRole('button', { name: 'ليس الآن' }).click();
+    await expect(offer(driver)).toBeHidden();
+
+    await driver.reload();
+    await news(driver).click();
+    await expect(turnOn(driver)).toBeVisible();
+    await expect(offer(driver)).toBeHidden();
+});
+
+test('accepting the offer turns the alerts on', async ({ browser }) => {
+    const driver = await driverWithRoute(browser, pushServiceOfTheTest);
+
+    await offer(driver).getByRole('button', { name: 'تفعيل تنبيهات هذا الهاتف' }).click();
+
+    await expect(offer(driver)).toBeHidden();
+    await news(driver).click();
+    await expect(turnOff(driver)).toBeVisible();
+});
+
+test('an iPhone in a Safari tab shows how to get alerts instead of a button that cannot work', async ({ browser }) => {
+    const iPhone = await driverWithRoute(browser, () => {
+        delete window.PushManager;
+        delete window.Notification;
+        Object.defineProperty(navigator, 'standalone', { value: false });
+    });
+
+    await expect(offer(iPhone).getByText('إضافة إلى الشاشة الرئيسية')).toBeVisible();
+    await expect(offer(iPhone).getByRole('button')).toHaveText(['فهمت']);
+    await offer(iPhone).getByRole('button', { name: 'فهمت' }).click();
+    await expect(offer(iPhone)).toBeHidden();
+
+    await news(iPhone).click();
+    await expect(list(iPhone).getByText('إضافة إلى الشاشة الرئيسية')).toBeVisible();
+    await expect(turnOn(iPhone)).toBeHidden();
 });

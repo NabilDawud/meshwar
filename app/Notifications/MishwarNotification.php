@@ -22,6 +22,7 @@ class MishwarNotification extends Notification
      * @param  string|null  $actionUrl  Target URL for navigation
      * @param  array  $extra  Additional payload metadata
      * @param  CarbonInterface|null  $phoneUntil  Until when it is worth an alert on a closed phone. Without it, it stays inside the app
+     * @param  string|null  $alertText  What an alert says instead of the message, because other people can read a locked screen
      */
     public function __construct(
         public string $title,
@@ -31,6 +32,7 @@ class MishwarNotification extends Notification
         public ?string $actionUrl = null,
         public array $extra = [],
         public ?CarbonInterface $phoneUntil = null,
+        public ?string $alertText = null,
     ) {}
 
     /**
@@ -57,6 +59,7 @@ class MishwarNotification extends Notification
             'icon' => $this->icon,
             'action_url' => self::pathOnly($this->actionUrl),
             'extra' => $this->extra,
+            'alert_text' => $this->alertText,
             'reaches_phone' => $this->phoneUntil !== null,
             'created_at' => now()->toISOString(),
         ];
@@ -70,7 +73,7 @@ class MishwarNotification extends Notification
         return (new WebPushMessage)
             ->title($this->title)
             // An alert may have 4 KB in all
-            ->body(Str::limit($this->message, 300))
+            ->body(Str::limit($this->alertText ?? $this->message, 300))
             ->icon('/images/icon-192.png')
             ->tag($this->id)
             ->dir('rtl')

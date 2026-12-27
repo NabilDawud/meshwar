@@ -29,6 +29,11 @@ class ChatController extends Controller
             return response()->json(['error' => 'غير مصرح لك بالاطلاع على هذه المحادثة'], 403);
         }
 
+        // Only while somebody looks at the page, because one in the background keeps asking too
+        if ($request->boolean('seen')) {
+            $user->unreadNotifications()->where('data->type', 'chat')->where('data->extra->offer_id', $offer->id)->update(['read_at' => now()]);
+        }
+
         $after = $request->integer('after');
 
         $messages = ChatMessage::where('offer_id', $offer->id)
@@ -144,7 +149,9 @@ class ChatController extends Controller
                 type: 'chat',
                 icon: 'chat',
                 actionUrl: route('chat.thread', $offer->id),
-                extra: ['offer_id' => $offer->id, 'sender_id' => $user->id]
+                extra: ['offer_id' => $offer->id, 'sender_id' => $user->id],
+                phoneUntil: now()->addDay(),
+                alertText: 'افتح المحادثة لتقرأها.',
             ));
         }
 
