@@ -53,6 +53,7 @@ class AccountSuspensionService
 
             $account->forceFill(['suspended_at' => now()])->save();
             $this->forgetLocations($account);
+            $account->pushSubscriptions()->delete();
             $cancelled = $this->cancelBookings($account) + $this->cancelPrivateTrips($account);
             $this->endOpenRequestsAndOffers($account);
 
@@ -124,6 +125,7 @@ class AccountSuspensionService
                 icon: 'warn',
                 actionUrl: $driverIsGone ? route('rider.bookings') : route('driver.manifest', ['date' => $date]),
                 extra: ['booking_id' => $booking->id, 'status' => $booking->status],
+                phoneUntil: GazaTime::endOf($booking->day()),
             ));
         })->count();
     }

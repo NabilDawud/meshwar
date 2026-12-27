@@ -2,8 +2,11 @@
 
 namespace App\Notifications;
 
+use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
+use NotificationChannels\WebPush\WebPushMessage;
 
 class MishwarNotification extends Notification
 {
@@ -18,6 +21,7 @@ class MishwarNotification extends Notification
      * @param  string  $icon  Name of a drawing in layouts/icons.blade.php
      * @param  string|null  $actionUrl  Target URL for navigation
      * @param  array  $extra  Additional payload metadata
+     * @param  CarbonInterface|null  $phoneUntil  Until when it is worth an alert on a closed phone. Without it, it stays inside the app
      */
     public function __construct(
         public string $title,
@@ -25,7 +29,8 @@ class MishwarNotification extends Notification
         public string $type = 'general',
         public string $icon = 'bell',
         public ?string $actionUrl = null,
-        public array $extra = []
+        public array $extra = [],
+        public ?CarbonInterface $phoneUntil = null,
     ) {}
 
     /**
@@ -35,7 +40,7 @@ class MishwarNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return $this->phoneUntil === null ? ['database'] : ['database', PhoneChannel::class];
     }
 
     /**
@@ -52,8 +57,26 @@ class MishwarNotification extends Notification
             'icon' => $this->icon,
             'action_url' => self::pathOnly($this->actionUrl),
             'extra' => $this->extra,
+            'reaches_phone' => $this->phoneUntil !== null,
             'created_at' => now()->toISOString(),
         ];
+    }
+
+    /**
+     * What the phone shows while the app is closed. The push service drops it when it is not worth reading any more.
+     */
+    public function toWebPush(): WebPushMessage
+    {
+        return (new WebPushMessage)
+            ->title($this->title)
+            // An alert may have 4 KB in all
+            ->body(Str::limit($this->message, 300))
+            ->icon('/images/icon-192.png')
+            ->tag($this->id)
+            ->dir('rtl')
+            ->lang('ar')
+            ->data(['url' => self::pathOnly($this->actionUrl) ?? '/'])
+            ->options(['TTL' => (int) now()->diffInSeconds($this->phoneUntil), 'urgency' => 'high']);
     }
 
     /**

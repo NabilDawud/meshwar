@@ -59,7 +59,7 @@
                 location.reload();
             },
 
-            signOut() {
+            signOut(form) {
                 if (!navigator.onLine) {
                     alert('لا يمكن تسجيل الخروج بدون إنترنت. حاول مرة أخرى عند عودة الاتصال.');
                     return false;
@@ -71,6 +71,8 @@
                     return false;
                 }
 
+                // So the server stops the alerts on this phone
+                form.phone_address.value = localStorage.getItem('mishwar_alerts') ?? '';
                 this.forget();
                 return true;
             }
@@ -204,7 +206,8 @@
 
                                 <p x-show="notifications.length === 0" class="py-6 text-center text-soft">لا توجد إشعارات. تصلك هنا أخبار الحجوزات والعروض والرسائل.</p>
 
-                                <button type="button" @click="requestWebNotifications()" class="button-second mt-3">تفعيل تنبيهات هذا الهاتف</button>
+                                <button type="button" x-show="!alerts.isOn" @click="requestWebNotifications()" :disabled="isAsking" class="button-second mt-3">تفعيل تنبيهات هذا الهاتف</button>
+                                <button type="button" x-show="alerts.isOn" x-cloak @click="alerts.turnOff()" class="button-second mt-3">إيقاف تنبيهات هذا الهاتف</button>
                             </section>
                         </div>
                     </template>
@@ -264,8 +267,18 @@
             unreadCount: 0,
             notifications: [],
             news: new News(),
+            alerts: phoneAlerts(@js(\App\Notifications\PhoneChannel::publicKey())),
+            isAsking: false,
+
+            // Whether alerts can also come while the app is closed
+            get reachesClosedApp() {
+                return this.alerts.key !== null && 'PushManager' in window && 'serviceWorker' in navigator;
+            },
 
             init() {
+                if (this.reachesClosedApp) {
+                    this.alerts.check();
+                }
                 this.fetchNotifications();
                 // Periodic background poll every 20s
                 repeatEvery(20000, async () => {
@@ -321,7 +334,7 @@
 
                 if ('Notification' in window && Notification.permission === 'granted') {
                     const registration = await navigator.serviceWorker.ready;
-                    for (const item of items) {
+                    for (const item of this.alerts.toShow(items)) {
                         await showAlert(item, registration);
                     }
                 }
@@ -338,10 +351,23 @@
                     return;
                 }
 
+                if (this.reachesClosedApp) {
+                    this.isAsking = true;
+                    const isOn = await this.alerts.turnOn();
+                    this.isAsking = false;
+
+                    if (!isOn) {
+                        alert('لم نتمكن من تفعيل التنبيهات. تحقق من الإنترنت ثم حاول مرة أخرى.');
+                        return;
+                    }
+                }
+
                 await showAlert({
                     id: 'alerts-on',
                     title: 'تم تفعيل التنبيهات في مشوار',
-                    message: 'ستصلك تنبيهات الحجوزات والعروض والرسائل ما دام مشوار مفتوحاً.',
+                    message: this.alerts.isOn
+                        ? 'يصلك خبر الحجز أو إلغائه حتى لو كان مشوار مغلقاً، وخبر العروض والرسائل ما دام مفتوحاً.'
+                        : 'ستصلك تنبيهات الحجوزات والعروض والرسائل ما دام مشوار مفتوحاً.',
                 }, await navigator.serviceWorker.ready);
             }
         };

@@ -35,3 +35,13 @@ test('tapping an alert goes back to its page when that is already open', async (
     assert.deepEqual(phone.opened, []);
     assert.deepEqual(phone.focused, ['/chat/7']);
 });
+
+test('an alert that arrives while the app is closed is shown as the server wrote it', async () => {
+    const phone = await phoneWithWindows();
+    const alert = { title: 'أُلغي الحجز', body: 'أُلغي حجزك', tag: 'n1', dir: 'rtl', lang: 'ar', icon: '/images/icon-192.png', data: { url: '/bookings' } };
+
+    await phone.happen(phone.listeners.push, { data: { json: () => alert } });
+
+    const { title, ...options } = alert;
+    assert.deepEqual(phone.shown, [[title, options]]);
+});

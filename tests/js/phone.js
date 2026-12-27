@@ -58,6 +58,7 @@ export class Phone {
     windows = [];
     opened = [];
     focused = [];
+    shown = [];
     now = Date.parse('2027-01-02T09:00:00Z');
 
     constructor(site) {
@@ -87,6 +88,7 @@ export class Phone {
             location: new URL(`${ORIGIN}/sw.js?v=${version}`),
             addEventListener: (name, listener) => { listeners[name] = listener; },
             skipWaiting: async () => {},
+            registration: { showNotification: async (title, options) => phone.shown.push([title, { ...options }]) },
             clients: {
                 claim: async () => {},
                 matchAll: async () => phone.windows.map((address) => ({ url: absolute(address), focus: async () => phone.focused.push(address) })),

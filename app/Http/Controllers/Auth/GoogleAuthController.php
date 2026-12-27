@@ -71,6 +71,11 @@ class GoogleAuthController extends Controller
      */
     public function logout(Request $request): RedirectResponse
     {
+        // The next person on this phone must not get the alerts of this one
+        if (is_string($address = $request->input('phone_address'))) {
+            $request->user()->deletePushSubscription($address);
+        }
+
         Auth::logout();
 
         $request->session()->invalidate();
@@ -90,6 +95,7 @@ class GoogleAuthController extends Controller
         if ($user->exists) {
             DB::table('sessions')->where('user_id', $user->id)->delete();
             DB::table('passkeys')->where('user_id', $user->id)->delete();
+            $user->pushSubscriptions()->delete();
         }
 
         $user->forceFill([

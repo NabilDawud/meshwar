@@ -1,7 +1,12 @@
+import { createECDH } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 
 const ADDRESS = 'http://127.0.0.1:8199';
 const DATABASE = 'storage/framework/testing/browser.sqlite';
+
+// New keys for each run, only so that the pages offer alerts for a closed app. No alert is ever sent.
+const alertKeys = createECDH('prime256v1');
+alertKeys.generateKeys();
 
 /**
  * The browser tests run on a copy of the app with an empty database of its own, never on the one in .env. The test sign-in
@@ -40,6 +45,8 @@ export default defineConfig({
             QA_MODE: '1',
             QUEUE_CONNECTION: 'sync',
             SESSION_DRIVER: 'database',
+            VAPID_PUBLIC_KEY: alertKeys.getPublicKey('base64url'),
+            VAPID_PRIVATE_KEY: alertKeys.getPrivateKey('base64url'),
         },
     },
 });

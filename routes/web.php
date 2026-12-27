@@ -17,6 +17,7 @@ use App\Http\Controllers\GazetteerController;
 use App\Http\Controllers\LocationShareController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OfflinePageController;
+use App\Http\Controllers\PhoneAddressController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Rides\ActiveVehicleController;
 use App\Http\Controllers\Rides\TripPlannerController;
@@ -266,6 +267,8 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
     Route::get('/api/notifications', [NotificationController::class, 'index'])->name('api.notifications.index');
     Route::post('/api/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->whereUuid('id')->name('api.notifications.read');
     Route::post('/api/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('api.notifications.read_all');
+    Route::post('/api/notifications/phone', [PhoneAddressController::class, 'store'])->name('api.notifications.phone');
+    Route::post('/api/notifications/phone/off', [PhoneAddressController::class, 'destroy'])->name('api.notifications.phone.off');
     Route::post('/api/requests/{id}/complete', [SpecialRequestController::class, 'complete'])->name('api.requests.complete');
 });
 

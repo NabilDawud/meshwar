@@ -200,6 +200,13 @@ self.addEventListener('fetch', (event) => {
 });
 
 // Someone tapped an alert. Its page may already be open, perhaps with something half written, so that one comes first.
+// Sent by our server, also while the app is closed. A phone takes the permission back when nothing is shown.
+self.addEventListener('push', (event) => {
+    const { title, ...options } = event.data.json();
+
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
 

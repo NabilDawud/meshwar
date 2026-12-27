@@ -35,6 +35,7 @@ class NotificationController extends Controller
                 'message' => $n->data['message'] ?? '',
                 'type' => $n->data['type'] ?? 'general',
                 'icon' => $this->drawing($n->data['icon'] ?? ''),
+                'reaches_phone' => $n->data['reaches_phone'] ?? false,
                 'action_url' => MishwarNotification::pathOnly($n->data['action_url'] ?? null),
                 'time_ago' => $n->created_at->diffForHumans(),
                 'created_at' => $n->created_at->toISOString(),

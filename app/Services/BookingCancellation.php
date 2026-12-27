@@ -58,6 +58,7 @@ class BookingCancellation
                 icon: 'warn',
                 actionUrl: route('rider.bookings'),
                 extra: ['booking_id' => $booking->id, 'status' => $booking->status],
+                phoneUntil: GazaTime::endOf($booking->day()),
             )));
     }
 }

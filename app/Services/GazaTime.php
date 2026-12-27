@@ -31,6 +31,14 @@ class GazaTime
     }
 
     /**
+     * The moment a saved day ends in Gaza.
+     */
+    public static function endOf(CarbonInterface $day): Carbon
+    {
+        return Carbon::parse($day->toDateString(), self::ZONE)->endOfDay();
+    }
+
+    /**
      * A saved moment as the clock in Gaza showed it.
      */
     public static function at(CarbonInterface $moment): CarbonInterface
