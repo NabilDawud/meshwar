@@ -60,4 +60,16 @@ class StayingSignedInTest extends TestCase
         $response->assertRedirect('/login');
         $this->assertSame(0, DB::table('sessions')->where('user_id', $rider->id)->count());
     }
+
+    /**
+     * A phone asks for the stops in the background, so on weak internet the answer can come after somebody has signed in.
+     * With a cookie it would put the visitor's session back.
+     */
+    public function test_late_answer_with_the_stops_cannot_end_a_new_sign_in(): void
+    {
+        $response = $this->get('/api/gazetteer');
+
+        $response->assertOk()->assertJsonPath('ok', true);
+        $this->assertSame([], $response->headers->getCookies());
+    }
 }
