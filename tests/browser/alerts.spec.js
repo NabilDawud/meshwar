@@ -76,6 +76,8 @@ test('signing out tells the server which phone to forget, and the next person st
         phone.getByRole('button', { name: 'تسجيل الخروج' }).click(),
     ]);
     expect(new URLSearchParams(signOut.postData()).get('phone_address')).toBe(address);
+    // Signing in before this is finished would be undone by it
+    await phone.waitForURL('/', { waitUntil: 'networkidle' });
 
     await phone.goto('/api/qa-login?as=driver');
     await phone.goto('/driver');

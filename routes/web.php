@@ -294,7 +294,7 @@ Route::prefix('admin')->name('admin.')->middleware([RequireAdmin::class, 'thrott
 });
 
 // Verified OpenStreetMap Gaza Gazetteer
-Route::get('/api/gazetteer', [GazetteerController::class, 'index'])->name('api.gazetteer');
+Route::get('/api/gazetteer', [GazetteerController::class, 'index'])->withoutMiddleware('web')->name('api.gazetteer');
 
 // Active Transit Vehicles & Search (Open to Guests and Riders)
 Route::get('/api/rides/active-vehicles', [ActiveVehicleController::class, 'index'])->name('api.rides.active');
