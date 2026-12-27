@@ -29,11 +29,13 @@ COPY Caddyfile /etc/caddy/Caddyfile
 
 # Install production dependencies
 ENV COMPOSER_ALLOW_SUPERUSER=1
-RUN composer install --no-dev --optimize-autoloader --no-interaction
+# Alpine's unzip lets every user change the folders it unpacks
+RUN composer install --no-dev --optimize-autoloader --no-interaction && \
+    chmod -R go-w vendor
 
-# Ensure storage and bootstrap/cache permissions
-RUN chown -R www-data:www-data storage bootstrap/cache && \
-    chmod -R 777 storage bootstrap/cache
+# A normal user runs the app. It can change only its two working folders and the web server's own two.
+RUN chown -R www-data:www-data storage bootstrap/cache /config/caddy /data/caddy
+USER www-data
 
 ENV PORT=80
 EXPOSE 80
