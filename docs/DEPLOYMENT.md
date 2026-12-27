@@ -49,5 +49,8 @@ The app runs as the normal user `www-data` (number 82), not as root. Inside `/ap
 - `GOOGLE_CLIENT_SECRET=<your-google-oauth-client-secret>`
 - `GOOGLE_REDIRECT_URI=https://meshwar.apps.taqat.academy/auth/google/callback`
 - `PORT=80`
+- `VAPID_PUBLIC_KEY=<public key>` and `VAPID_PRIVATE_KEY=<private key>`
+
+The two `VAPID` keys are for alerts that reach a phone while the app is closed. Make them once on your own computer with `php artisan webpush:vapid --show`. Keep the private one secret, and never change them: with other keys everybody has to turn alerts on again. Without them the app works, but alerts only come while it is open.
 
 Never set `QA_MODE` in production. It opens a sign-in without Google, which is for tests only.

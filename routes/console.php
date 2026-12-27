@@ -12,3 +12,7 @@ Artisan::command('inspire', function () {
 Schedule::command('meshwar:forget-locations')->everyFiveMinutes();
 Schedule::command('meshwar:forget-passengers')->hourly();
 Schedule::command('model:prune', ['--model' => [DemoBooking::class]])->hourly();
+
+// In the background, so a slow push service never delays the tasks above
+Schedule::command('queue:work database --stop-when-empty --sleep=0')->everyMinute()->runInBackground();
+Schedule::command('queue:prune-failed --hours=24')->daily();

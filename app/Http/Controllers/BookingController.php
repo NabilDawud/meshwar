@@ -177,7 +177,8 @@ class BookingController extends Controller
                     type: 'booking',
                     icon: $isToday ? 'van' : 'week',
                     actionUrl: route('driver.manifest', ['date' => $travelDate]),
-                    extra: ['booking_id' => $booking->id, 'travel_date' => $travelDate]
+                    extra: ['booking_id' => $booking->id, 'travel_date' => $travelDate],
+                    phoneUntil: GazaTime::endOf($booking->day()),
                 ));
             }
 
@@ -361,6 +362,7 @@ class BookingController extends Controller
                 icon: 'warn',
                 actionUrl: route('driver.manifest', ['date' => $day]),
                 extra: ['booking_id' => $booking->id, 'status' => $booking->status],
+                phoneUntil: GazaTime::endOf($booking->day()),
             ));
         }
 
@@ -400,7 +402,8 @@ class BookingController extends Controller
                 type: 'booking',
                 icon: 'warn',
                 actionUrl: route('rider.bookings'),
-                extra: ['booking_id' => $booking->id, 'status' => 'cancelled_by_driver']
+                extra: ['booking_id' => $booking->id, 'status' => 'cancelled_by_driver'],
+                phoneUntil: GazaTime::endOf($booking->day()),
             ));
         }
 

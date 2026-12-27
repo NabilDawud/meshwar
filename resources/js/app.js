@@ -7,6 +7,7 @@ import { acceptArabicDigits, addAmounts, fareBetween, fareText, readAmount } fro
 import { moveOlderQueues } from './older-queues.js';
 import { Outbox } from './outbox.js';
 import { passedStopQuestion } from './passed-stop.js';
+import { PhoneAlerts } from './phone-alerts.js';
 import { dialLink } from './phone-number.js';
 import { ratingId, withRatings } from './ratings.js';
 import { dangerOnTheWay, isOldPosition, peopleAtStops, routeLine } from './route-line.js';
@@ -69,6 +70,13 @@ window.dialLink = dialLink;
 window.chatMessages = { isAtBottom, mergeMessages, waitingMessages };
 window.News = News;
 window.showAlert = showAlert;
+window.phoneAlerts = (key) => new PhoneAlerts({
+    key,
+    isAllowed: () => Notification.permission === 'granted',
+    storage,
+    post: (url, body) => window.server.post(url, body),
+    pushManager: async () => (await navigator.serviceWorker.ready).pushManager,
+});
 window.ratings = { ratingId, withRatings };
 window.readAmount = readAmount;
 window.addAmounts = addAmounts;
