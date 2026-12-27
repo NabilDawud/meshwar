@@ -78,7 +78,7 @@
 </section>
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function demoBooking() {
     return {
         chosen: null,

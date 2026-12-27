@@ -95,7 +95,7 @@
 </div>
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function tripPlannerView() {
     // A saved copy can be older than today, so it asks the phone. Both count days in the same time zone.
     const today = @js($isSavedCopy ? null : \App\Services\GazaTime::today()->toDateString()) ?? gazaDay();

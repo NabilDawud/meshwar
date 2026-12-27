@@ -123,7 +123,7 @@
 </div>
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function driverManifestState() {
     // Kept out of the data that Alpine watches, because the map changes itself all the time
     let mapTools = null;

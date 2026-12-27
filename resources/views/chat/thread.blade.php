@@ -55,7 +55,7 @@
     </form>
 </div>
 
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function chatThreadState(offerId) {
     return {
         offerId: offerId,

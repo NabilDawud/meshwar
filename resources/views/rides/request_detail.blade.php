@@ -96,7 +96,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function requestDetailState(requestId) {
     return {
         requestId: requestId,

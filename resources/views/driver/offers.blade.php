@@ -106,7 +106,7 @@
     </div>
 </div>
 
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function driverOffersState() {
     return {
         requests: [],

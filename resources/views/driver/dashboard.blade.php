@@ -56,7 +56,7 @@
 
 @push('scripts')
 <script src="/js/gaza-geo-sync.js"></script>
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 const STATUS_MAP = {
     on_route: 'عامل على الخط المعتاد',
     temporary_route: 'مسار مؤقت',

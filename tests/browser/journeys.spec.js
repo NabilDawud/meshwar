@@ -1,31 +1,13 @@
 import { expect, test } from '@playwright/test';
+import { openTheRoute, phoneOf, ROUTE } from './phones.js';
 
-const ROUTE = 'خط الاختبار';
 const RIDER = 'راكب تجريبي (QA)';
 
-/** The first three open stops of the real list, so that closing a stop never breaks these tests. */
 let stops;
 
-/**
- * A phone of its own for one person, signed in with the test sign-in.
- */
-async function phoneOf(browser, role, options = {}) {
-    const phone = await browser.newContext(options);
-    const page = await phone.newPage();
-    await page.goto(`/api/qa-login?as=${role}`);
-
-    return page;
-}
-
-/**
- * The same questions the driver's pages send, because these tests are about what happens afterwards.
- */
-async function send(page, url, body) {
-    const answer = await page.evaluate(([url, body]) => window.server.post(url, body), [url, body]);
-    expect(answer, url).toMatchObject({ ok: true });
-
-    return answer.data;
-}
+test.beforeAll(async ({ browser }) => {
+    stops = await openTheRoute(browser);
+});
 
 async function bookOn(rider, day) {
     await rider.goto('/');
@@ -34,29 +16,6 @@ async function bookOn(rider, day) {
 
     return rider.getByRole('dialog', { name: 'احجز مقعداً' });
 }
-
-test.beforeAll(async ({ browser }) => {
-    const driver = await phoneOf(browser, 'driver');
-    await driver.goto('/driver');
-    const { landmarks } = await (await driver.request.get('/api/gazetteer')).json();
-    stops = landmarks.slice(0, 3);
-
-    const { routes } = await (await driver.request.get('/api/driver/routes')).json();
-    if (routes.length === 0) {
-        await send(driver, '/api/driver/vehicle', { type: 'car', seat_count: 4, license_plate: '1-2345-67' });
-        const { route } = await send(driver, '/api/driver/route', {
-            name: ROUTE,
-            first_trip_time: '07:00',
-            stops: stops.map(({ id, name_ar }, index) => ({ order: index + 1, id, name: name_ar, fare_ils: index === 0 ? 0 : 3 })),
-        });
-        // Every day, because drivers without a weekly plan are off on Fridays
-        await send(driver, '/api/driver/schedules', {
-            schedules: [0, 1, 2, 3, 4, 5, 6].map((day_of_week) => ({ day_of_week, route_id: route.id, start_time: '07:00', is_day_off: false })),
-        });
-    }
-
-    await driver.context().close();
-});
 
 test('a rider books a seat, and the driver sees it', async ({ browser }) => {
     const rider = await phoneOf(browser, 'rider');
