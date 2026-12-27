@@ -5,5 +5,22 @@
 :80 {
     root * /app/public
     encode zstd br gzip
+
+    # At the end, so that they replace the same header from PHP
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+        -X-Powered-By
+        defer
+    }
+
+    # These get another name whenever they change. A file that does not exist is not kept, because it may still come.
+    @built {
+        path /build/assets/*
+        file
+    }
+    header @built Cache-Control "public, max-age=31536000, immutable"
+
     php_server
 }

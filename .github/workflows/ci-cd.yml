@@ -158,6 +158,79 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  container:
+    name: Production Container
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: meshwar
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build the Container
+        run: docker build --tag meshwar .
+
+      # As on the live site: it converts the database first, and only then answers
+      - name: Start It on an Empty Database
+        run: |
+          {
+            echo "APP_KEY=base64:$(openssl rand -base64 32)"
+            echo "DB_CONNECTION=mysql"
+            echo "DB_HOST=host.docker.internal"
+            echo "DB_DATABASE=meshwar"
+            echo "DB_USERNAME=root"
+            echo "DB_PASSWORD="
+          } > container.env
+          docker run --detach --name meshwar --env-file container.env --add-host host.docker.internal:host-gateway --publish 8080:80 meshwar
+
+      # The same question as the server asks before it lets visitors in, with the same patience
+      - name: Wait Until It Answers
+        run: |
+          check=$(jq --compact-output '.healthchecks.web[0]' app.json)
+          for attempt in $(seq "$(jq .attempts <<< "$check")"); do
+            if curl --silent --max-time "$(jq .timeout <<< "$check")" "http://127.0.0.1:8080$(jq --raw-output .path <<< "$check")" | grep --fixed-strings "$(jq --raw-output .content <<< "$check")"; then
+              echo "Attempt $attempt answered"
+              exit 0
+            fi
+            sleep "$(jq .wait <<< "$check")"
+          done
+          echo "It never answered"
+          exit 1
+
+      - name: Check Its Answers
+        run: tests/container/answers.sh http://127.0.0.1:8080
+
+      - name: Check That It Runs the Scheduled Tasks
+        run: docker exec meshwar ps -o args | grep "^php artisan schedule:work"
+
+      # Then the server keeps the version that works
+      - name: Check That It Stops When the Database Cannot Be Converted
+        run: |
+          if timeout 60 docker run --rm --env-file container.env --env DB_HOST=127.0.0.1 meshwar; then
+            echo "It started without a database"
+            exit 1
+          elif [ $? -eq 124 ]; then
+            echo "It was still running after a minute"
+            exit 1
+          fi
+
+      - name: Show What the Container Said
+        if: ${{ failure() }}
+        run: docker logs meshwar
+
   # On its own, because a problem can be found in a package any day, without a change of ours
   package-security:
     name: Known Security Problems in Packages
