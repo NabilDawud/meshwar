@@ -1,0 +1,16 @@
+{
+    "healthchecks": {
+        "web": [
+            {
+                "type": "startup",
+                "name": "The new version answers",
+                "path": "/api/health",
+                "port": 80,
+                "content": "\"ok\":true",
+                "attempts": 20,
+                "wait": 3,
+                "timeout": 5
+            }
+        ]
+    }
+}
