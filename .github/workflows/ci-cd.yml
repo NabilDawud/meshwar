@@ -216,6 +216,24 @@ jobs:
       - name: Check That It Runs the Scheduled Tasks
         run: docker exec meshwar ps -o args | grep "^php artisan schedule:work"
 
+      - name: Check That Nothing in It Runs With Full Rights
+        run: |
+          docker exec meshwar ps -o user,args
+          test "$(docker exec meshwar ps -o user | tail -n +2 | sort -u)" = www-data
+
+      # Somebody who breaks in cannot change the app itself
+      - name: Check That It Can Change Only Its Two Working Folders
+        run: |
+          docker exec --user root meshwar find /app ! -type l '(' -user www-data -o -group www-data -o -perm -002 ')' -prune -print | sort | tee writable.txt
+          diff writable.txt <(printf '%s\n' /app/bootstrap/cache /app/storage)
+          test -z "$(docker exec --user root meshwar find /app ! -type l -perm -002 -print -quit)"
+
+      - name: Check That No Right Is Missing
+        run: |
+          if docker logs meshwar 2>&1 | grep --ignore-case --extended-regexp "permission denied|not permitted|read-only"; then
+            exit 1
+          fi
+
       # Then the server keeps the version that works
       - name: Check That It Stops When the Database Cannot Be Converted
         run: |
