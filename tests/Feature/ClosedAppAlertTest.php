@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\DriverRoute;
+use App\Models\LocationShare;
+use App\Models\User;
 use App\Notifications\MishwarNotification;
 use App\Notifications\SendPhoneAlert;
 use App\Services\AccountSuspensionService;
+use App\Services\RouteDriftService;
 use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -104,6 +108,137 @@ class ClosedAppAlertTest extends TestCase
         $response->assertOk();
         $this->assertSame(1, $rider->notifications()->count());
         Queue::assertNothingPushed();
+    }
+
+    /**
+     * @param  Closure(self, User, User): void  $act
+     */
+    #[DataProvider('newsToActOn')]
+    public function test_news_to_act_on_reaches_the_closed_phone_until_it_is_too_old(Closure $act, string $whoIsTold, string $until): void
+    {
+        Queue::fake();
+        [$driver, $rider] = $this->driverAndRiderWithPhones();
+
+        $act($this, $driver, $rider);
+
+        $alert = Queue::pushed(SendPhoneAlert::class)->sole();
+        $this->assertSame($whoIsTold, basename($alert->phone->endpoint));
+        $this->assertSame($until, $alert->notification->phoneUntil->utc()->toDateTimeString());
+    }
+
+    /**
+     * It is 09:00 on 2 January for the server, and the day in Gaza ends at 22:00.
+     *
+     * @return array<string, array{Closure(self, User, User): void, string, string}>
+     */
+    public static function newsToActOn(): array
+    {
+        $endOfTheDay = '2027-01-02 21:59:59';
+
+        return [
+            'request on the way of the driver' => [fn (self $test, User $driver, User $rider) => $test->actingAs($rider)->postJson('/api/requests', ['origin_name' => 'دير البلح', 'destination_name' => 'ميناء غزة', 'departure_date' => '2027-01-02', 'departure_window' => 'صباحاً'])->assertCreated(), 'driver', $endOfTheDay],
+            'offer for the request' => [fn (self $test, User $driver, User $rider) => $test->actingAs($driver)->postJson("/api/requests/{$test->createSpecialRequest($rider)->id}/offers", ['price_ils' => 40])->assertCreated(), 'rider', $endOfTheDay],
+            'accepted offer' => [function (self $test, User $driver, User $rider): void {
+                $offer = $test->createOffer($test->createSpecialRequest($rider), $driver);
+                $test->actingAs($rider)->postJson("/api/requests/{$offer->request_id}/offers/{$offer->id}/accept", ['price_ils' => 40])->assertOk();
+            }, 'driver', $endOfTheDay],
+            'private trip cancelled by the rider' => [function (self $test, User $driver, User $rider): void {
+                $offer = $test->createOffer($test->createSpecialRequest($rider), $driver, 'accepted');
+                $test->actingAs($rider)->postJson("/api/requests/{$offer->request_id}/cancel")->assertOk();
+            }, 'driver', $endOfTheDay],
+            'private trip cancelled by suspending the driver' => [function (self $test, User $driver, User $rider): void {
+                $test->createOffer($test->createSpecialRequest($rider), $driver, 'accepted');
+                $test->app->make(AccountSuspensionService::class)->suspend($driver, $test->createAdmin());
+            }, 'rider', $endOfTheDay],
+            'message of the rider' => [fn (self $test, User $driver, User $rider) => $test->actingAs($rider)->postJson("/api/chat/{$test->createOffer($test->createSpecialRequest($rider), $driver)->id}", ['message' => 'أين أنت؟'])->assertCreated(), 'driver', '2027-01-03 09:00:00'],
+            'message of the driver' => [fn (self $test, User $driver, User $rider) => $test->actingAs($driver)->postJson("/api/chat/{$test->createOffer($test->createSpecialRequest($rider), $driver)->id}", ['message' => 'عند الدوار'])->assertCreated(), 'rider', '2027-01-03 09:00:00'],
+            'question for the live location' => [fn (self $test, User $driver, User $rider) => $test->actingAs($driver)->postJson('/api/location-shares/request', ['booking_id' => $test->createBooking($rider, $test->routeOf($driver))->id])->assertOk(), 'rider', '2027-01-02 09:15:00'],
+            'vehicle that left its route' => [function (self $test, User $driver, User $rider): void {
+                $route = $test->routeOf($driver);
+                $test->createBooking($rider, $route);
+                $drift = $test->app->make(RouteDriftService::class);
+                $drift->follow($route, 31.4485, 34.3912);
+                $drift->follow($route, 31.4485, 34.3400);
+                $test->travel(1)->minutes();
+                $drift->follow($route, 31.4485, 34.3400);
+            }, 'rider', '2027-01-02 10:01:00'],
+        ];
+    }
+
+    /**
+     * @param  Closure(self, User, User): void  $act
+     */
+    #[DataProvider('newsThatCanWait')]
+    public function test_news_that_can_wait_stays_in_the_list_of_the_app(Closure $act, string $whoIsTold): void
+    {
+        Queue::fake();
+        [$driver, $rider] = $this->driverAndRiderWithPhones();
+
+        $act($this, $driver, $rider);
+
+        $this->assertSame(1, ['driver' => $driver, 'rider' => $rider][$whoIsTold]->notifications()->count());
+        Queue::assertNothingPushed();
+    }
+
+    /**
+     * @return array<string, array{Closure(self, User, User): void, string}>
+     */
+    public static function newsThatCanWait(): array
+    {
+        $answer = fn (string $action): Closure => function (self $test, User $driver, User $rider) use ($action): void {
+            $booking = $test->createBooking($rider, $test->routeOf($driver));
+            $share = LocationShare::create(['booking_id' => $booking->id, 'rider_id' => $rider->id, 'driver_id' => $driver->id, 'status' => 'requested', 'expires_at' => now()->addMinutes(15)]);
+            $test->actingAs($rider)->postJson("/api/location-shares/{$share->id}/respond", ['action' => $action])->assertOk();
+        };
+
+        return [
+            'boarding confirmed' => [fn (self $test, User $driver, User $rider) => $test->actingAs($driver)->postJson("/api/driver/bookings/{$test->createBooking($rider, $test->routeOf($driver))->id}/confirm")->assertOk(), 'rider'],
+            'private trip completed' => [function (self $test, User $driver, User $rider): void {
+                $offer = $test->createOffer($test->createSpecialRequest($rider), $driver, 'accepted');
+                $test->actingAs($driver)->postJson("/api/requests/{$offer->request_id}/complete")->assertOk();
+            }, 'rider'],
+            'rating' => [fn (self $test, User $driver, User $rider) => $test->actingAs($rider)->postJson('/api/trips/rate', ['trip_type' => 'line', 'trip_id' => $test->createBooking($rider, $test->routeOf($driver), ['status' => 'completed'])->id, 'rating' => 5])->assertSuccessful(), 'driver'],
+            'live location shared' => [$answer('accept'), 'driver'],
+            'live location refused' => [$answer('reject'), 'driver'],
+            'request closed with the offer of another driver' => [function (self $test, User $driver, User $rider): void {
+                $request = $test->createSpecialRequest($rider);
+                $test->createOffer($request, $driver);
+                $chosen = $test->createOffer($request, $test->createDriver());
+                $test->actingAs($rider)->postJson("/api/requests/{$request->id}/offers/{$chosen->id}/accept", ['price_ils' => 40])->assertOk();
+            }, 'driver'],
+        ];
+    }
+
+    public function test_locked_screen_shows_who_wrote_but_not_what(): void
+    {
+        [$driver, $rider] = $this->driverAndRiderWithPhones();
+        $offer = $this->createOffer($this->createSpecialRequest($rider), $driver);
+        Queue::fake();
+
+        $this->actingAs($rider)->postJson("/api/chat/{$offer->id}", ['message' => 'أنا مريض اليوم'])->assertCreated();
+
+        $shown = Queue::pushed(SendPhoneAlert::class)->sole()->notification->toWebPush()->toArray();
+        $this->assertSame("رسالة جديدة من {$rider->name}", $shown['title']);
+        $this->assertSame('افتح المحادثة لتقرأها.', $shown['body']);
+        $this->assertStringNotContainsString('مريض', json_encode($shown, JSON_UNESCAPED_UNICODE));
+        // The open app shows its own alert, and that one lands on the same screen
+        $this->actingAs($driver)->getJson('/api/notifications')
+            ->assertJsonPath('notifications.0.message', 'أنا مريض اليوم')
+            ->assertJsonPath('notifications.0.alert_text', 'افتح المحادثة لتقرأها.');
+    }
+
+    public function test_news_that_was_read_in_the_meantime_gives_no_alert(): void
+    {
+        Http::fake();
+        $driver = $this->createDriver();
+        $this->givePhone($driver);
+        $driver->notify($this->alert());
+        $driver->unreadNotifications->markAsRead();
+
+        $this->runTheQueue();
+
+        Http::assertNothingSent();
+        $this->assertSame([0, 0], [DB::table('jobs')->count(), DB::table('failed_jobs')->count()]);
     }
 
     public function test_booking_that_is_not_saved_sends_nothing(): void
@@ -258,6 +393,36 @@ class ClosedAppAlertTest extends TestCase
         $areKeysSet ? $response->assertSee($public) : $response->assertDontSee($public);
     }
 
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_rider_is_offered_alerts_once_there_is_a_booking(bool $hasBooking): void
+    {
+        $rider = $this->createRider();
+        if ($hasBooking) {
+            $this->createBooking($rider, $this->createRoute($this->createDriver()));
+        }
+
+        $response = $this->actingAs($rider)->get('/bookings');
+
+        $response->assertOk();
+        $this->assertSame($hasBooking, str_contains($response->getContent(), 'هل نخبرك إذا أُلغي حجزك؟'));
+    }
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_driver_is_offered_alerts_once_there_is_a_route(bool $hasRoute): void
+    {
+        $driver = $this->createDriver();
+        if ($hasRoute) {
+            $this->createRoute($driver);
+        }
+
+        $response = $this->actingAs($driver)->get('/driver');
+
+        $response->assertOk();
+        $this->assertSame($hasRoute, str_contains($response->getContent(), 'هل نخبرك عند كل حجز جديد؟'));
+    }
+
     public function test_list_says_which_news_also_reach_a_closed_phone(): void
     {
         $driver = $this->createDriver();
@@ -270,6 +435,25 @@ class ClosedAppAlertTest extends TestCase
         $response->assertOk()
             ->assertJsonPath('notifications.0.reaches_phone', true)
             ->assertJsonPath('notifications.1.reaches_phone', false);
+    }
+
+    /**
+     * @return array{User, User}
+     */
+    private function driverAndRiderWithPhones(): array
+    {
+        $driver = $this->createDriver();
+        $this->createRoute($driver);
+        $rider = $this->createRider();
+        $this->givePhone($driver, 'https://fcm.googleapis.com/fcm/send/driver');
+        $this->givePhone($rider, 'https://fcm.googleapis.com/fcm/send/rider');
+
+        return [$driver, $rider];
+    }
+
+    private function routeOf(User $driver): DriverRoute
+    {
+        return $driver->driverRoutes()->sole();
     }
 
     private function alert(string $message = 'حجز سمر على رحلتك'): MishwarNotification

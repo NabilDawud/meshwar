@@ -206,11 +206,17 @@
 
                                 <p x-show="notifications.length === 0" class="py-6 text-center text-soft">لا توجد إشعارات. تصلك هنا أخبار الحجوزات والعروض والرسائل.</p>
 
-                                <button type="button" x-show="!alerts.isOn" @click="requestWebNotifications()" :disabled="isAsking" class="button-second mt-3">تفعيل تنبيهات هذا الهاتف</button>
+                                <div x-show="needsHomeScreen" x-cloak class="mt-3 border-t border-edge pt-3 flex flex-col gap-2">
+                                    <h3 class="font-bold">لتصلك التنبيهات على iPhone</h3>
+                                    @include('layouts.iphone-steps')
+                                </div>
+                                <button type="button" x-show="!alerts.isOn && !needsHomeScreen" @click="requestWebNotifications()" :disabled="isAsking" class="button-second mt-3">تفعيل تنبيهات هذا الهاتف</button>
                                 <button type="button" x-show="alerts.isOn" x-cloak @click="alerts.turnOff()" class="button-second mt-3">إيقاف تنبيهات هذا الهاتف</button>
                             </section>
                         </div>
                     </template>
+
+                    @includeWhen($offersAlerts ?? false, 'layouts.alerts-offer')
                 </div>
 
                 <button type="button" x-data @click="$dispatch('open-menu')" aria-label="حسابي" class="icon-button">
@@ -226,6 +232,7 @@
     <main class="flex-1 flex flex-col w-full max-w-lg mx-auto pb-6">
         @includeWhen($isSavedCopy, 'layouts.saved-copy-note')
         @include('layouts.waiting-panel')
+        <div id="alerts-offer"></div>
         {{ $slot ?? '' }}
         @yield('content')
     </main>
@@ -273,6 +280,15 @@
             // Whether alerts can also come while the app is closed
             get reachesClosedApp() {
                 return this.alerts.key !== null && 'PushManager' in window && 'serviceWorker' in navigator;
+            },
+
+            // An iPhone only gives alerts to a website that was opened from the Home Screen
+            get needsHomeScreen() {
+                return this.alerts.key !== null && navigator.standalone === false && !('PushManager' in window);
+            },
+
+            get isOffering() {
+                return this.alerts.isOffered && (this.reachesClosedApp || this.needsHomeScreen);
             },
 
             init() {
@@ -346,7 +362,11 @@
                     return;
                 }
 
-                if (await Notification.requestPermission() !== 'granted') {
+                const answer = await Notification.requestPermission();
+                if (answer !== 'granted') {
+                    if (answer === 'denied') {
+                        this.alerts.notNow();
+                    }
                     alert('التنبيهات ممنوعة في هذا المتصفح. اسمح بها لموقع مشوار من إعداداته.');
                     return;
                 }
@@ -366,7 +386,7 @@
                     id: 'alerts-on',
                     title: 'تم تفعيل التنبيهات في مشوار',
                     message: this.alerts.isOn
-                        ? 'يصلك خبر الحجز أو إلغائه حتى لو كان مشوار مغلقاً، وخبر العروض والرسائل ما دام مفتوحاً.'
+                        ? 'تصلك أخبار الحجوزات والمشاوير الخاصة والرسائل حتى لو كان مشوار مغلقاً.'
                         : 'ستصلك تنبيهات الحجوزات والعروض والرسائل ما دام مشوار مفتوحاً.',
                 }, await navigator.serviceWorker.ready);
             }

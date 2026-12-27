@@ -89,7 +89,9 @@ Route::middleware(['auth', 'throttle:actions'])->group(function () {
         $currentDayName = $todaySchedule['day_name_arabic'] ?? DriverScheduleController::DAYS_ORDER[GazaTime::today()->dayOfWeek] ?? 'اليوم';
         $route = $user->todaysRoute();
 
-        return view('driver.dashboard', compact('vehicle', 'route', 'driverRoutes', 'schedules', 'todaySchedule', 'currentDayName'));
+        $offersAlerts = $driverRoutes->isNotEmpty();
+
+        return view('driver.dashboard', compact('vehicle', 'route', 'driverRoutes', 'schedules', 'todaySchedule', 'currentDayName', 'offersAlerts'));
     })->name('driver.dashboard');
 
     Route::get('/driver/schedule', [DriverScheduleController::class, 'showView'])->name('driver.schedule');

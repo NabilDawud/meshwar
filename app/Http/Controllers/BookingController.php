@@ -214,6 +214,7 @@ class BookingController extends Controller
 
         return view('rider.bookings', [
             'initialBookings' => $initialBookings,
+            'offersAlerts' => $initialBookings->isNotEmpty(),
             'demoBookings' => DemoBooking::query()->where('rider_id', $user->id)->madeToday()->latest('id')->get(),
         ]);
     }

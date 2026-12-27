@@ -20,9 +20,9 @@ export class News {
 /**
  * Show an alert of the phone itself. Chrome on Android only accepts it from the service worker, which also opens its page.
  */
-export function showAlert({ id, title, message, action_url }, registration) {
+export function showAlert({ id, title, message, alert_text, action_url }, registration) {
     return registration.showNotification(title, {
-        body: message,
+        body: alert_text ?? message,
         icon: '/images/icon-192.png',
         tag: id,
         dir: 'rtl',

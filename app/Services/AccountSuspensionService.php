@@ -147,6 +147,7 @@ class AccountSuspensionService
                 icon: 'warn',
                 actionUrl: $driverIsGone ? route('rides.requests') : route('driver.offers'),
                 extra: ['request_id' => $trip->id],
+                phoneUntil: GazaTime::endOf($trip->departure_date),
             ));
         })->count();
     }

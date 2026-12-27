@@ -113,7 +113,8 @@ class RouteDriftService
                 type: 'location',
                 icon: 'warn',
                 actionUrl: route('rider.bookings'),
-                extra: ['booking_id' => $booking->id, 'event' => 'left_route']
+                extra: ['booking_id' => $booking->id, 'event' => 'left_route'],
+                phoneUntil: now()->addHour(),
             ));
         }
     }

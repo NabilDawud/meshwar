@@ -268,6 +268,7 @@ class SpecialRequestController extends Controller
             icon: 'chat',
             actionUrl: route('driver.offers'),
             extra: ['request_id' => $specialRequest->id],
+            phoneUntil: GazaTime::endOf($specialRequest->departure_date),
         ));
     }
 
@@ -408,7 +409,8 @@ class SpecialRequestController extends Controller
                 type: 'offer',
                 icon: 'check',
                 actionUrl: route('driver.offers'),
-                extra: ['request_id' => $specialRequest->id, 'offer_id' => $chosenOffer->id]
+                extra: ['request_id' => $specialRequest->id, 'offer_id' => $chosenOffer->id],
+                phoneUntil: GazaTime::endOf($specialRequest->departure_date),
             ));
         }
 
@@ -498,6 +500,7 @@ class SpecialRequestController extends Controller
                     icon: 'warn',
                     actionUrl: route('driver.offers'),
                     extra: ['request_id' => $specialRequest->id],
+                    phoneUntil: GazaTime::endOf($specialRequest->departure_date),
                 ));
             }
 

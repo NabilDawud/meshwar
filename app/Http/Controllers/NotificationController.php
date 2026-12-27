@@ -33,6 +33,7 @@ class NotificationController extends Controller
                 'read' => $n->read(),
                 'title' => $n->data['title'] ?? 'إشعار جديد',
                 'message' => $n->data['message'] ?? '',
+                'alert_text' => $n->data['alert_text'] ?? null,
                 'type' => $n->data['type'] ?? 'general',
                 'icon' => $this->drawing($n->data['icon'] ?? ''),
                 'reaches_phone' => $n->data['reaches_phone'] ?? false,

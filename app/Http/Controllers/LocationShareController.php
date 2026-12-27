@@ -64,7 +64,8 @@ class LocationShareController extends Controller
                 type: 'location',
                 icon: 'pin',
                 actionUrl: route('rider.bookings'),
-                extra: ['booking_id' => $booking->id, 'share_id' => $share->id]
+                extra: ['booking_id' => $booking->id, 'share_id' => $share->id],
+                phoneUntil: $share->expires_at,
             ));
         }
 

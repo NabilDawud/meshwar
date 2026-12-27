@@ -1,5 +1,6 @@
 const SAVED_AS = 'mishwar_alerts';
 const TURNED_OFF = 'off';
+const NOT_NOW = 'mishwar_alerts_not_now';
 
 /**
  * Alerts that reach this phone while the app is closed. The browser gives the phone an address at its push service, and
@@ -12,14 +13,21 @@ export class PhoneAlerts {
     isOn = false;
 
     /**
-     * @param {{key: string|null, isAllowed: () => boolean, storage: Storage, post: Function, pushManager: () => Promise<PushManager>}} parts
+     * @param {{key: string|null, isAllowed: () => boolean, isForbidden: () => boolean, storage: Storage, post: Function, pushManager: () => Promise<PushManager>}} parts
      */
-    constructor({ key, isAllowed, storage, post, pushManager }) {
+    constructor({ key, isAllowed, isForbidden, storage, post, pushManager }) {
         Object.assign(this, { key, isAllowed, storage, post, pushManager });
+        // Mishwar offers alerts by itself only until the person has answered once
+        this.isOffered = !isForbidden() && storage.getItem(SAVED_AS) === null && storage.getItem(NOT_NOW) === null;
     }
 
     get isTurnedOff() {
         return this.storage.getItem(SAVED_AS) === TURNED_OFF;
+    }
+
+    notNow() {
+        this.storage.setItem(NOT_NOW, '1');
+        this.isOffered = false;
     }
 
     /** What every page does when it opens. */
@@ -47,6 +55,7 @@ export class PhoneAlerts {
 
             if (ok) {
                 this.storage.setItem(SAVED_AS, address.endpoint);
+                this.isOffered = false;
             } else {
                 await address.unsubscribe();
             }
@@ -62,6 +71,7 @@ export class PhoneAlerts {
     async turnOff() {
         const address = await (await this.pushManager()).getSubscription();
         this.storage.setItem(SAVED_AS, TURNED_OFF);
+        this.isOffered = false;
         this.isOn = false;
 
         if (address) {

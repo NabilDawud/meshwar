@@ -62,7 +62,7 @@ GET /api/requests/{id}     Get request details with side-by-side driver offers (
 POST /api/requests/{id}/cancel Rider cancels a request, also after agreeing with a driver; every driver who offered is told (Status: 200, requires auth)
 POST /api/requests/{id}/offers Driver submits priced offer in ILS (Status: 201, requires auth)
 POST /api/requests/{id}/offers/{offerId}/accept Rider accepts driver offer, closing request and unlocking rider phone (Status: 200, requires auth)
-GET /api/chat/{offer_id}   Fetch chat messages thread (Status: 200, requires auth)
+GET /api/chat/{offer_id}   Fetch chat messages thread; ?seen=1 marks its news as read (Status: 200, requires auth)
 POST /api/chat/{offer_id}  Send chat message with offline outbox support (Status: 201, requires auth)
 
 # Milestone 7: Trip History & 1-5 Star Ratings

@@ -119,7 +119,7 @@ function chatThreadState(offerId) {
         // The whole conversation once, and after that only what is newer
         async fetchMessages() {
             const last = this.hasWholeChat ? Math.max(0, ...this.serverMessages.map(({ id }) => id)) : 0;
-            const { ok, data, problem } = await server.get(`/api/chat/${this.offerId}?after=${last}`);
+            const { ok, data, problem } = await server.get(`/api/chat/${this.offerId}?after=${last}&seen=${document.hidden ? 0 : 1}`);
             this.loading = false;
             this.loadProblem = problem;
             if (!ok) return;

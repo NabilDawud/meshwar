@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\ChatMessage;
 use App\Models\SpecialOffer;
+use App\Notifications\MishwarNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\CreatesTransitData;
 use Tests\TestCase;
 
@@ -59,6 +61,40 @@ class ChatUpdatesTest extends TestCase
         $response = $this->actingAs($offer->driver)->getJson("/api/chat/{$offer->id}?after=1");
 
         $response->assertOk()->assertJsonPath('messages', []);
+    }
+
+    public function test_reading_a_conversation_marks_its_news_as_read_and_no_other(): void
+    {
+        [$rider, $driver] = [$this->createRider(), $this->createDriver()];
+        $offer = $this->createOffer($this->createSpecialRequest($rider), $driver);
+        $other = $this->createOffer($this->createSpecialRequest($rider), $driver);
+        foreach ([$offer, $other] as $conversation) {
+            $this->actingAs($rider)->postJson("/api/chat/{$conversation->id}", ['message' => 'مرحبا'])->assertCreated();
+        }
+        $rider->notify(new MishwarNotification('خبر', 'لغير هذا الشخص', 'chat', extra: ['offer_id' => $offer->id]));
+
+        $response = $this->actingAs($driver)->getJson("/api/chat/{$offer->id}?seen=1");
+
+        $response->assertOk();
+        $this->assertSame([$other->id], $driver->unreadNotifications()->get()->pluck('data.extra.offer_id')->all());
+        $this->assertSame(1, $rider->unreadNotifications()->count());
+    }
+
+    /**
+     * A page in the background, on a computer for example, keeps asking for messages while nobody looks at it.
+     */
+    #[TestWith([''])]
+    #[TestWith(['?seen=0'])]
+    public function test_conversation_that_nobody_looks_at_keeps_its_news_unread(string $query): void
+    {
+        [$rider, $driver] = [$this->createRider(), $this->createDriver()];
+        $offer = $this->createOffer($this->createSpecialRequest($rider), $driver);
+        $this->actingAs($rider)->postJson("/api/chat/{$offer->id}", ['message' => 'مرحبا'])->assertCreated();
+
+        $response = $this->actingAs($driver)->getJson("/api/chat/{$offer->id}{$query}");
+
+        $response->assertOk();
+        $this->assertSame(1, $driver->unreadNotifications()->count());
     }
 
     private function message(SpecialOffer $offer, string $text, int $secondsAgo): ChatMessage

@@ -73,6 +73,7 @@ window.showAlert = showAlert;
 window.phoneAlerts = (key) => new PhoneAlerts({
     key,
     isAllowed: () => Notification.permission === 'granted',
+    isForbidden: () => window.Notification?.permission === 'denied',
     storage,
     post: (url, body) => window.server.post(url, body),
     pushManager: async () => (await navigator.serviceWorker.ready).pushManager,

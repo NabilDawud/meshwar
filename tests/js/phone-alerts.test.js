@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import { PhoneAlerts } from '../../resources/js/phone-alerts.js';
 
 /** A browser that hands out a new address each time somebody subscribes, and a server that remembers what it is told. */
-function aPhone({ saved = null, address = null, isAllowed = true, givesAddress = true, isServerReachable = true } = {}) {
-    const phone = { saved, address, asked: [], subscribedWith: null, count: 0 };
+function aPhone({ saved = null, answer = null, address = null, isAllowed = true, isForbidden = false, givesAddress = true, isServerReachable = true } = {}) {
+    const phone = { saved, answer, address, asked: [], subscribedWith: null, count: 0 };
     const subscription = (endpoint) => ({
         endpoint,
         toJSON: () => ({ endpoint, keys: { p256dh: 'p', auth: 'a' } }),
@@ -15,10 +15,10 @@ function aPhone({ saved = null, address = null, isAllowed = true, givesAddress =
     phone.alerts = new PhoneAlerts({
         key: 'public-key',
         isAllowed: () => isAllowed,
+        isForbidden: () => isForbidden,
         storage: {
-            getItem: () => phone.saved,
-            setItem: (name, value) => { phone.saved = value; },
-            removeItem: () => { phone.saved = null; },
+            getItem: (name) => (name === 'mishwar_alerts' ? phone.saved : phone.answer),
+            setItem: (name, value) => { phone[name === 'mishwar_alerts' ? 'saved' : 'answer'] = value; },
         },
         post: async (url, body) => {
             phone.asked.push([url, body.endpoint]);
@@ -131,4 +131,37 @@ test('somebody who turned alerts off sees none with the app open either', () => 
     const { alerts } = aPhone({ saved: 'off' });
 
     assert.deepEqual(alerts.toShow([{ id: '1', reaches_phone: true }, { id: '2', reaches_phone: false }]), []);
+});
+
+test('alerts are offered until the person answers', async () => {
+    const phone = aPhone();
+    assert.equal(phone.alerts.isOffered, true);
+
+    phone.alerts.notNow();
+
+    assert.equal(phone.alerts.isOffered, false);
+    assert.equal(aPhone({ answer: phone.answer }).alerts.isOffered, false);
+});
+
+test('turning alerts on or off anywhere answers the offer too', async () => {
+    const on = aPhone();
+    await on.alerts.turnOn();
+    assert.equal(on.alerts.isOffered, false);
+
+    const off = aPhone({ saved: 'mine', address: 'mine' });
+    await off.alerts.turnOff();
+    assert.equal(off.alerts.isOffered, false);
+    assert.equal(aPhone({ saved: 'off' }).alerts.isOffered, false);
+});
+
+test('the offer stays when turning on failed, so the person can try again', async () => {
+    const phone = aPhone({ isServerReachable: false });
+
+    await phone.alerts.turnOn();
+
+    assert.equal(phone.alerts.isOffered, true);
+});
+
+test('nothing is offered to somebody who forbade alerts in the browser', () => {
+    assert.equal(aPhone({ isForbidden: true }).alerts.isOffered, false);
 });
