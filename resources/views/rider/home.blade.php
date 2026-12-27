@@ -213,6 +213,7 @@ function riderHome() {
         savedAt: null,
         countAgesAt: Date.now(),
         shownSearch: null,
+        lastAsked: null,
         listVersion: null,
         showBookingModal: false,
         modalVehicle: null,
@@ -285,7 +286,7 @@ function riderHome() {
         },
 
         foundText() {
-            if (this.loadProblem && this.vehicles.length === 0) return 'مركبات غزة';
+            if ((this.loading || this.loadProblem) && this.vehicles.length === 0) return 'مركبات غزة';
 
             const number = this.pagination.total;
             const day = { [this.todayDate]: 'اليوم', [this.tomorrowDate]: 'غداً', [this.dayAfterDate]: 'بعد غد' }[this.selectedDate] ?? 'يوم ' + dayText(this.selectedDate);
@@ -335,6 +336,12 @@ function riderHome() {
         },
 
         selectDate(d) {
+            if (d !== this.selectedDate) {
+                // While the cars of the new day are on their way, nobody may book one of the old day by mistake
+                this.vehicles = [];
+                this.demoCars = [];
+                this.shownSearch = null;
+            }
             this.selectedDate = d;
             this.fetchVehicles(1);
             if (this.selectedDate === this.todayDate) {
@@ -384,7 +391,10 @@ function riderHome() {
         async fetchVehicles(page = 1) {
             const search = this.searchParams(page);
             this.loading = true;
+            this.lastAsked = search;
             const { ok, data, problem } = await server.get(`{{ route('api.rides.active') }}?${search}`);
+            // On weak internet an older question can be answered after a newer one
+            if (search !== this.lastAsked) return;
             this.loading = false;
             this.loadProblem = problem;
             this.countAgesAt = ok ? null : Date.now();

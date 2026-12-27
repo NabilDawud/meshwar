@@ -14,6 +14,7 @@ Every pull request to `main`, and every push to it, runs `.github/workflows/ci-c
 4. **PHP tests:** `php artisan test --compact`, once on SQLite and once on MySQL 8.0
 5. **Production caching:** `config:cache`, `route:cache`, `view:cache`
 6. **Package security:** `composer audit` and `npm audit`, as a check of their own
+7. **Browser tests:** `npm run test:browser`, as a check of their own
 
 ---
 
