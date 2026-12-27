@@ -39,7 +39,6 @@ class DatabaseSeeder extends Seeder
                 'phone' => '0599123456',
                 'role' => 'driver',
                 'google_id' => 'seed-driver-google-1',
-                'avatar' => 'https://ui-avatars.com/api/?name=Abu+Ahmed&background=0D9488&color=fff',
             ]
         );
 
@@ -51,7 +50,6 @@ class DatabaseSeeder extends Seeder
                 'phone' => '0599654321',
                 'role' => 'driver',
                 'google_id' => 'seed-driver-google-2',
-                'avatar' => 'https://ui-avatars.com/api/?name=Khaled&background=2563EB&color=fff',
             ]
         );
 
@@ -63,7 +61,6 @@ class DatabaseSeeder extends Seeder
                 'phone' => '0569876543',
                 'role' => 'rider',
                 'google_id' => 'seed-rider-google-1',
-                'avatar' => 'https://ui-avatars.com/api/?name=Mahmoud&background=0D9488&color=fff',
             ]
         );
 

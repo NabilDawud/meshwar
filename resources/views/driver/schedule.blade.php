@@ -99,7 +99,7 @@
 </div>
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function driverSchedulePage(config) {
     return {
         routes: config.routes || [],

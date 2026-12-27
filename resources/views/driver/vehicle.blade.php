@@ -74,7 +74,7 @@
 </div>
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 // Photos need minutes on weak internet
 const PHOTOS_GIVE_UP_AFTER = 5 * 60 * 1000;
 

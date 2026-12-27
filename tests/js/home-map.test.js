@@ -20,7 +20,7 @@ const place = ({ lng, lat }) => ({ lng, lat });
  */
 function homePage(data, answer = { ok: false }) {
     const blade = readFileSync(new URL('../../resources/views/rider/home.blade.php', import.meta.url), 'utf8');
-    const script = blade.match(/<script>([\s\S]*)<\/script>/)[1]
+    const script = blade.match(/<script[^>]*>([\s\S]*)<\/script>/)[1]
         .replace(/@js\(.*\)$/m, 'null')
         .replace(/\{\{ route\('(.*?)'\) \}\}/g, '/$1');
 

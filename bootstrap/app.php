@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureRoleSelected;
 use App\Http\Middleware\RefuseListsInTheAddress;
 use App\Http\Middleware\RequireAdmin;
+use App\Http\Middleware\SendContentPolicy;
 use App\Http\Middleware\SignOutSuspendedAccount;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,6 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
             at: ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', '::1', 'fc00::/7'],
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
         );
+
+        // Around everything else, so that error pages have it too
+        $middleware->append(SendContentPolicy::class);
 
         $middleware->web(append: [
             RefuseListsInTheAddress::class,

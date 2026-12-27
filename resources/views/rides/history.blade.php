@@ -69,7 +69,7 @@
     @include('layouts.page-buttons')
 </div>
 
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function riderHistoryState() {
     return {
         trips: [],

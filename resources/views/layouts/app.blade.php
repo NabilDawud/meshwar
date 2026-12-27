@@ -8,7 +8,7 @@
     <title>@yield('title', 'المواصلات في غزة - مشوار')</title>
 
     <!-- Phones are shared, so what the app saves on one belongs to a single account. Runs before any other script. -->
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         const phoneStorage = {
             account: @js((string) Auth::id()),
             forEveryone: ['meshwar_active_vehicles_cache', 'mishwar_route_graph', 'mishwar_stops_checked_on'],
@@ -245,7 +245,7 @@
     @includeWhen($user, 'layouts.menu')
 
     <!-- Offline pages. The version makes every phone save them again after a deployment. -->
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 navigator.serviceWorker.register('/sw.js?v={{ config('app.commit') }}').catch(err => {
@@ -257,7 +257,7 @@
 
     <!-- Notification Center State -->
     @auth
-    <script>
+    <script nonce="{{ Vite::cspNonce() }}">
     function notificationCenter() {
         return {
             open: false,

@@ -27,7 +27,7 @@ class SharedPhoneTest extends TestCase
 
         $response->assertOk()
             ->assertSee("account: '{$rider->id}'", escape: false)
-            ->assertSee('onsubmit="return phoneStorage.signOut()"', escape: false);
+            ->assertSee('@submit="phoneStorage.signOut() || $event.preventDefault()"', escape: false);
     }
 
     public function test_page_for_guests_names_no_account(): void

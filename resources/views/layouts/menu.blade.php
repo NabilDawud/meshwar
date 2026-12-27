@@ -23,7 +23,7 @@
                 {{ $text }}
             </a>
         @endforeach
-        <form method="POST" action="{{ route('logout') }}" class="mt-4" onsubmit="return phoneStorage.signOut()">
+        <form method="POST" action="{{ route('logout') }}" class="mt-4" @submit="phoneStorage.signOut() || $event.preventDefault()">
             @csrf
             <button type="submit" class="button-stop w-full">تسجيل الخروج</button>
         </form>

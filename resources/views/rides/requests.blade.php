@@ -87,7 +87,7 @@
 </div>
 
 @push('scripts')
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function specialRequestsState() {
     return {
         requests: [],

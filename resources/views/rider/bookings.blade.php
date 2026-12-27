@@ -115,7 +115,7 @@
 
 @push('scripts')
 <script src="/js/gaza-geo-sync.js"></script>
-<script>
+<script nonce="{{ Vite::cspNonce() }}">
 function riderBookingsState(config) {
     const serverBookings = (config && config.initialBookings) || [];
 @if($isSavedCopy)
